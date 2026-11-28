@@ -1,0 +1,57 @@
+import Dexie, { type Table } from 'dexie';
+
+export interface LessonInfo {
+  id: string; title: string; subject: string; pdf: string; number: number;
+}
+export interface Question {
+  n: number; stem: string; choices: string[]; answer: number; comment?: string;
+}
+export interface LessonContent { text: string; questions: Question[] }
+
+class ContentDB extends Dexie {
+  catalog!: Table<LessonInfo, string>;
+  data!: Table<Blob, string>;
+  pdf!: Table<Blob, string>;
+  constructor() {
+    super('lex-tjms-conteudo');
+    this.version(1).stores({ catalog: '', data: '', pdf: '' });
+  }
+}
+export const contentDB = new ContentDB();
+
+export async function installContent(file: File) {
+  const entries = new Map<string, Blob>();
+  const decoder = new TextDecoder();
+  let pos = 0;
+  while (pos + 30 <= file.size) {
+    const header = new DataView(await file.slice(pos, pos + 30).arrayBuffer());
+    if (header.getUint32(0, true) !== 0x04034b50) break;
+    if (header.getUint16(8, true) || (header.getUint16(6, true) & 9)) throw Error('Selecione o ZIP original preparado para o Lex.');
+    const bytes = header.getUint32(18, true);
+    const length = header.getUint16(26, true);
+    const start = pos + 30 + length + header.getUint16(28, true);
+    if (start + bytes > file.size) throw Error('O arquivo está incompleto.');
+    const path = decoder.decode(await file.slice(pos + 30, pos + 30 + length).arrayBuffer());
+    entries.set(path, file.slice(start, start + bytes));
+    pos = start + bytes;
+  }
+  const manifest = entries.get('lex-tjms.json');
+  if (!manifest) throw Error('Este arquivo não é um pacote TJMS do Lex.');
+  const { format, lessons } = JSON.parse(await manifest.text()) as {format: number; lessons: LessonInfo[]};
+  if (format !== 1 || !Array.isArray(lessons) || !lessons.length) throw Error('Formato de pacote incompatível.');
+  for (const m of lessons) {
+    if (!m || !/^[a-f0-9]{64}$/.test(m.id) || typeof m.title !== 'string' || typeof m.subject !== 'string' || !entries.has('aulas/'+m.id+'.gz') || !entries.has(m.pdf)) throw Error('O pacote contém uma aula incompleta.');
+  }
+  const ids = lessons.map(m => m.id);
+  await contentDB.transaction('rw', contentDB.catalog, contentDB.data, contentDB.pdf, async () => {
+    await contentDB.catalog.bulkPut(lessons, ids);
+    await contentDB.data.bulkPut(ids.map(id => entries.get('aulas/'+id+'.gz')!), ids);
+    await contentDB.pdf.bulkPut(lessons.map(m => entries.get(m.pdf)!), ids);
+  });
+}
+
+export async function getLesson(id: string): Promise<LessonContent> {
+  const file = await contentDB.data.get(id);
+  if (!file) throw Error('Reinstale o ZIP para recuperar esta aula.');
+  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}

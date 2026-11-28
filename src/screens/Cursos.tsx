@@ -1,3 +1,4 @@
+import { TjmsContent } from "./TjmsContent";
 // Treino por edital e acesso à legislação por matéria.
 import { liveQuery } from 'dexie';
 import { motion } from 'motion/react';
@@ -85,6 +86,7 @@ const COURSE_BLOCKS: Record<string, string> = {
 };
 
 export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boolean }) {
+  const [trilha, setTrilha] = useState<'lei' | 'conteudo'>('lei');
   const version = useCorpusVersion();
   const { now } = useAmbient();
   const a = getArea(id);
@@ -159,6 +161,11 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
     <div className="stack contest-detail">
       <PageHeader title={COURSE_NAME[id]} sub={a.subtitle} right={<Flag area={id} width={36} rounded={5} wave />} />
 
+      {id === 'tjms' && <div className="row" aria-label="Trilhas do TJMS">
+        <button className="btn grow" aria-pressed={trilha === 'lei'} onClick={() => setTrilha('lei')}>Trilha da Lei Seca</button>
+        <button className="btn grow" aria-pressed={trilha === 'conteudo'} onClick={() => setTrilha('conteudo')}>Trilha de Conteúdo</button>
+      </div>}
+      {id === 'tjms' && trilha === 'conteudo' ? <TjmsContent /> : <>
       <section className="contest-cover-header" aria-label="Seu próximo treino">
         <CourseCover kind={id} />
         <div className="contest-cover-copy">
@@ -339,6 +346,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
           );
         })}
       </section>
+      </>}
     </div>
   );
 }
