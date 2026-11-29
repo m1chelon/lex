@@ -11,7 +11,23 @@ const themes = [
   { id: 'sepia', label: 'Sépia', Icon: IStudy },
 ];
 
-function Page({ doc, n, width }: { doc: PDFDocumentProxy; n: number; width: number }) {
+// Anchor ink and paper explicitly. Compress pale and dark tones to retain fine glyphs.
+function recolor(canvas:HTMLCanvasElement,theme:string) {
+  const ink=theme==='escuro'?[241,240,234]:[52,36,23];
+  const paper=theme==='escuro'?[22,26,41]:[246,232,202];
+  const ctx=canvas.getContext('2d')!;
+  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const ramp=Array.from({length:256},(_,level)=>{
+    const fraction=Math.min(1,Math.max(0,(level-84)/156));
+    return ink.map((color,i)=>Math.round(color+(paper[i]-color)*fraction));
+  });
+  for(let i=0;i<image.data.length;i+=4){
+    const rgb=ramp[Math.round(.2126*image.data[i]+.7152*image.data[i+1]+.0722*image.data[i+2])];
+    image.data[i]=rgb[0];image.data[i+1]=rgb[1];image.data[i+2]=rgb[2];
+  }
+  ctx.putImageData(image,0,0);
+}
+function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n: number; width: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -23,15 +39,18 @@ function Page({ doc, n, width }: { doc: PDFDocumentProxy; n: number; width: numb
       if (!active || !node) return;
       const scale = Math.min(2.5, window.devicePixelRatio || 1) * width / page.getViewport({ scale: 1 }).width;
       const viewport = page.getViewport({ scale });
+      node.style.visibility="hidden";
       node.width = Math.ceil(viewport.width);
       node.height = Math.ceil(viewport.height);
       task = page.render({ canvas: node, viewport });
       await task.promise;
+      if(active && theme!=='original')recolor(node,theme);
+      if(active)node.style.visibility='visible';
     }
     paint().catch(()=>{ if(active)setFailed(true); });
     return () => { active = false; task?.cancel(); };
-  },[doc,n,width]);
-  return failed ? <p>Página indisponível. Abra o PDF original acima.</p> : <canvas ref={canvas} aria-label={'Página '+n} />;
+  },[doc,n,width,theme]);
+  return failed ? <p>Página indisponível. Volte à aula e tente novamente.</p> : <canvas ref={canvas} aria-label={'Página '+n} />;
 }
 
 export default function TjmsPdf({ url, id }: {url:string; id:string}) {
@@ -90,7 +109,7 @@ export default function TjmsPdf({ url, id }: {url:string; id:string}) {
       let low=0,high=root.children.length-1;
       while(low<high){const mid=Math.ceil((low+high)/2);if((root.children[mid] as HTMLElement).offsetTop<=line)low=mid;else high=mid-1;}
       setCurrent(low+1);localStorage.setItem(pageKey,String(low+1));
-    }}>{Array.from({length:doc.numPages},(_,i)=><div className="pdf-sheet" key={i} data-page={i+1} style={{width:(100*zoom)+'%',aspectRatio:String(1/ratio)}}>{width>0 && visible.includes(i+1) && <Page doc={doc} n={i+1} width={width*zoom}/>}</div>)}</div>
+    }}>{Array.from({length:doc.numPages},(_,i)=><div className="pdf-sheet" key={i} data-page={i+1} style={{width:(100*zoom)+'%',aspectRatio:String(1/ratio)}}>{width>0 && visible.includes(i+1) && <Page key={theme} theme={theme} doc={doc} n={i+1} width={width*zoom}/>}</div>)}</div>
     <div className="pdf-pager"><button className="btn" aria-label="Página anterior" disabled={current<=1} onClick={()=>go(current-1)}><IChevL size={17}/></button><span>Página {current} de {doc.numPages}</span><button className="btn" aria-label="Próxima página" disabled={current>=doc.numPages} onClick={()=>go(current+1)}><IChevR size={17}/></button></div></>}
   </div>;
 }

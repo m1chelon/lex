@@ -100,7 +100,7 @@ function KindBadge({ ex }: { ex: Exercise }) {
   );
 }
 
-function OptionList({ options, answered, chosen, onPick }: { options: NonNullable<Exercise['options']>; answered: boolean; chosen?: string; onPick: (id: string) => void }) {
+export function OptionList({ options, answered, chosen, onPick }: { options: NonNullable<Exercise['options']>; answered: boolean; chosen?: string; onPick: (id: string) => void }) {
   // Depois da resposta, destaca o que muda entre alternativas quase iguais.
   const diff = answered ? optionDiffs(options.map((o) => o.text)) : null;
   const render = (text: string) => withDiff(text, diff);
@@ -940,7 +940,7 @@ function trailing(results: SessionState['results']) {
   return n;
 }
 
-function TucaReact({ correct, reaction, combo, method, review, confidence }: { correct: boolean; reaction?: CapiReaction; combo: number; method?: string; review: boolean; confidence?: { value: 'sabia' | 'chutei' | null; onPick: (v: 'sabia' | 'chutei') => void } }) {
+export function TucaReact({ correct, reaction, combo, method, review, confidence }: { correct: boolean; reaction?: CapiReaction; combo: number; method?: string; review: boolean; confidence?: { value: 'sabia' | 'chutei' | null; onPick: (v: 'sabia' | 'chutei') => void } }) {
   const mood = reaction === 'recovered' ? 'proud' : correct ? 'cheer' : 'sad';
   const say = confidence?.value === 'chutei'
     ? 'Vou trazer esta questão mais cedo na revisão.'
