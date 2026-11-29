@@ -84,7 +84,7 @@ export default function TjmsPdf({ url, id }: {url:string; id:string}) {
   return <div className="tj-pdf">
     <div className="pdf-tools"><div className="pdf-tones" role="group" aria-label="Aparência do PDF">{themes.map(({id:mode,label,Icon})=><button key={mode} aria-pressed={theme===mode} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><Icon size={16}/>{label}</button>)}</div>
     <label>Zoom <select aria-label="Zoom do PDF" value={zoom} onChange={e=>{const n=current;setZoom(Number(e.target.value));requestAnimationFrame(()=>go(n));}}>{[1,1.5,2].map(z=><option value={z} key={z}>{z*100}%</option>)}</select></label></div>
-    {error ? <p role="alert">Não foi possível exibir o PDF. Use “Consultar PDF original”.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
+    {error ? <p role="alert">Não foi possível exibir o PDF. Volte ao mapa e reinstale o pacote ZIP neste aparelho.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
     <div className="pdf-window" ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
       const root=e.currentTarget, line=root.scrollTop+Math.min(80,root.clientHeight/4);
       let low=0,high=root.children.length-1;
