@@ -13,3 +13,32 @@
 .tjms-content .reading-paper p,.tjms-content .stem {white-space:pre-wrap;margin:0 0 1em}
 .tjms-content .reading-paper pre {font:inherit;overflow-x:auto}
 .tjms-content input[type=number] {width:5em}
+.tjms-content {--subject-accent:#c7aa77}
+.tj-catalog-heading,.tj-actions,.tj-actions label,.subject-card>summary,.pdf-tools,.pdf-tones,.pdf-tools label,.pdf-pager {display:flex;align-items:center;gap:10px}
+.tj-catalog-heading {padding:8px 0 14px;gap:13px}
+.tj-catalog-heading>svg {color:var(--subject-accent)}
+.tj-catalog-heading small,.subject-copy small {opacity:.76}
+.tj-actions {justify-content:space-between;flex-wrap:wrap;border-block:1px solid #8892a32a;padding:10px 0;margin-bottom:15px}
+.tj-actions label,.pdf-tools label {font-size:.87rem;font-weight:650}
+.tj-actions label svg {color:var(--subject-accent)}
+.subjects-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px;align-items:start}
+.tjms-content .subject-card {min-width:0;margin:0;padding:0;border-radius:16px;background:linear-gradient(125deg,color-mix(in srgb,var(--subject-accent) 13%,transparent),transparent 85%);border:1px solid color-mix(in srgb,var(--subject-accent) 33%,transparent)}
+.subject-card[open] {grid-column:1/-1}
+.subject-card>summary {list-style:none;padding:15px 13px;min-height:78px}
+.subject-card>summary::-webkit-details-marker {display:none}
+.subject-symbol {display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;color:color-mix(in srgb,var(--subject-accent) 72%,currentColor);background:color-mix(in srgb,var(--subject-accent) 20%,transparent);border:1px solid color-mix(in srgb,var(--subject-accent) 38%,transparent)}
+.subject-copy {display:grid;gap:3px;line-height:1.25}
+.subject-copy strong {font-size:1rem}.subject-copy small {font-size:.8rem;font-weight:500}
+.subject-toggle {margin-left:auto}.subject-card[open] .subject-toggle {transform:rotate(180deg)}
+.subject-lessons {margin:0 12px 12px;padding-top:3px;border-top:1px solid #8892a32a}
+.tj-lock {padding:22px;background:linear-gradient(130deg,#af955224,transparent)}.tj-lock .subject-symbol {margin-bottom:8px}
+.pdf-tools {justify-content:space-between;flex-wrap:wrap;margin:14px 0 8px}
+.pdf-tones {gap:2px;background:#88888818;border:1px solid #88888866;border-radius:12px;padding:3px}
+.pdf-tones button {display:flex;gap:5px;align-items:center;padding:7px 9px;border:0;border-radius:8px;color:inherit;background:transparent;font:inherit;font-size:.84rem;cursor:pointer}
+.pdf-tones button[aria-pressed=true] {background:#bda579;color:#191712}
+.pdf-window {position:relative;overflow:auto;height:clamp(320px,66dvh,900px);background:#41434a;overscroll-behavior:contain;border-radius:10px}
+.pdf-sheet {background:white;margin:0 auto 7px;overflow:hidden}
+.pdf-sheet canvas {display:block;width:100%;height:100%;object-fit:contain}
+.pdf-window[data-theme=escuro] {background:#0b0c10}.pdf-window[data-theme=escuro] .pdf-sheet {filter:invert(.92) hue-rotate(180deg)}
+.pdf-window[data-theme=sepia] {background:#746650}.pdf-window[data-theme=sepia] .pdf-sheet {filter:sepia(.86) saturate(.88) brightness(.95)}
+.pdf-pager {justify-content:center;margin:9px 0;font-variant-numeric:tabular-nums}

@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { contentDB, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
+import { TjmsSubject } from './TjmsSubject';
+import { IBook, IUpload, ITarget, IMap } from '../ui/icons';
 import './tjmsContent.css';
+
+const TjmsPdf = lazy(() => import('./TjmsPdf'));
 
 interface Run { ids: number[]; index: number; answers: Record<number,number>; review: boolean }
 interface Progress { started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
@@ -21,7 +25,7 @@ export function TjmsContent() {
   const [prefs,setPrefs] = useState<{target:number;size:number;font:string}>(() => JSON.parse(localStorage.getItem(key('prefs')) || '{"target":80,"size":19,"font":"Georgia"}'));
   const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLDivElement>(null);
-  const paper = useRef<HTMLElement>(null);
+
   const [pdf,setPdf] = useState('');
   useEffect(() => {
     const sub=liveQuery(()=>contentDB.catalog.toArray()).subscribe({next:setCatalog,error:()=>setMessage('Não foi possível abrir o armazenamento deste navegador.')});
@@ -36,8 +40,7 @@ export function TjmsContent() {
     return ()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[lesson]);
   useEffect(()=>{
-    if(view==='read' && lesson && area.current) area.current.scrollTop=read(lesson.meta.id).anchor || 0;
-    else if(area.current) area.current.scrollTop=0;
+    area.current?.scrollTo(0,0);
   },[view,lesson]);
   function settings(next: typeof prefs){setPrefs(next);localStorage.setItem(key('prefs'),JSON.stringify(next));}
   function store(next:Progress,id=lesson!.meta.id){localStorage.setItem(key(id),JSON.stringify(next));setP(next);}
@@ -71,18 +74,18 @@ export function TjmsContent() {
     const score=100*lesson.content.questions.filter(q=>marks[q.n]===q.answer).length/lesson.content.questions.length;
     store({...p,marks,miss:[...missed],score,run:undefined,last:{ids:run.ids,correct,review:run.review}});setView('summary');
   }
-  const importButton=<><input hidden ref={fileInput} type="file" accept=".zip" onChange={e=>void install(e.target.files?.[0])}/><button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}>{busy?'Aguarde…':'Instalar pacote ZIP'}</button></>;
+  const importButton=<><input hidden ref={fileInput} type="file" accept=".zip" onChange={e=>void install(e.target.files?.[0])}/><button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><IUpload size={16}/> {busy?'Aguarde…':'Instalar pacote ZIP'}</button></>;
   const notice=message && <p role="status">{message}</p>;
-  if(!catalog?.length)return <section className="contest-panel"><h2 className="title-m">Trilha de Conteúdo</h2><p>{catalog?'Instale o ZIP do TJMS para desbloquear as aulas e as questões neste aparelho.':'Consultando aulas instaladas…'}</p>{catalog && importButton}{notice}</section>;
+  if(!catalog?.length)return <section className="contest-panel tjms-content tj-lock"><span className="subject-symbol"><IBook size={30}/></span><h2 className="title-m">Trilha de Conteúdo</h2><p>{catalog?'Instale o ZIP do TJMS para desbloquear as aulas e as questões neste aparelho.':'Consultando aulas instaladas…'}</p>{catalog && importButton}{notice}</section>;
   const subjects=[...new Set(catalog.map(m=>m.subject))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  if(view==='map' || !lesson)return <section className="contest-panel tjms-content"><h2 className="title-m">Mapa da Trilha de Conteúdo</h2><p>{catalog.length} aulas instaladas</p><label>Meta de acertos (%) <input type="number" min="1" max="100" defaultValue={prefs.target} onBlur={e=>{const target=Math.max(1,Math.min(100,Number(e.target.value)||80));e.target.value=String(target);settings({...prefs,target});}}/></label> {importButton}{notice}
-    {subjects.map(subject=><details key={subject}><summary>{subject}</summary>{catalog.filter(m=>m.subject===subject).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR',{numeric:true})).map(m=>{const progress=read(m.id),label=status(progress,prefs.target);return <button key={m.id} className="btn lesson" data-status={label} disabled={busy} onClick={()=>void open(m)}>{m.title}<small>{label} · {m.number} questões{progress.miss.length>0 && ' · '+progress.miss.length+' para revisar'}</small></button>;})}</details>)}</section>;
+  if(view==='map' || !lesson)return <section className="contest-panel tjms-content"><header className="tj-catalog-heading"><IMap size={25}/><div><h2 className="title-m">Mapa da Trilha de Conteúdo</h2><small>{subjects.length} matérias · {catalog.length} aulas instaladas</small></div></header><div className="tj-actions"><label><ITarget size={17}/> Meta de acertos (%) <input type="number" min="1" max="100" defaultValue={prefs.target} onBlur={e=>{const target=Math.max(1,Math.min(100,Number(e.target.value)||80));e.target.value=String(target);settings({...prefs,target});}}/></label> {importButton}</div>{notice}<div className="subjects-grid">
+    {subjects.map(subject=>{const items=catalog.filter(m=>m.subject===subject);return <TjmsSubject key={subject} title={subject} total={items.length} complete={items.filter(m=>(read(m.id).score ?? -1)>=prefs.target).length}>{items.sort((a,b)=>a.title.localeCompare(b.title,'pt-BR',{numeric:true})).map(m=>{const progress=read(m.id),label=status(progress,prefs.target);return <button key={m.id} className="btn lesson" data-status={label} disabled={busy} onClick={()=>void open(m)}>{m.title}<small>{label} · {m.number} questões{progress.miss.length>0 && ' · '+progress.miss.length+' para revisar'}</small></button>;})}</TjmsSubject>;})}</div></section>;
   const {meta,content}=lesson;
   const controls=<div className="row">{content.questions.length>0 && <button className="btn" onClick={()=>start(false)}>{p.run && !p.run.review?'Continuar questões':'Resolver questões'}</button>}{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{view==='read' && p.last && <button className="btn" onClick={()=>setView('summary')}>Ver resultado</button>}</div>;
   const run=p.run,q=run && content.questions.find(q=>q.n===run.ids[run.index]);
   return <section className="contest-panel tjms-content"><button className="btn" onClick={()=>{setView('map');setLesson(undefined);}}>Mapa da trilha</button><h2 className="title-m">{meta.title}</h2>{pdf && <a href={pdf} target="_blank" rel="noreferrer">Consultar PDF original</a>}{notice}
-    <div className="study-area" ref={area} onScroll={e=>{if(view==='read'){const current=read(meta.id);localStorage.setItem(key(meta.id),JSON.stringify({...current,anchor:e.currentTarget.scrollTop}));}}}>
-    {view==='read' && <>{controls}<div className="row"><label>Fonte <select value={prefs.font} onChange={e=>settings({...prefs,font:e.target.value})}><option value="Georgia">Serifada</option><option value="system-ui">Sem serifa</option><option value="monospace">Monoespaçada</option></select></label>{[-1,1].map(d=><button className="btn" key={d} onClick={()=>settings({...prefs,size:Math.min(36,Math.max(14,prefs.size+d))})}>{d<0?'A−':'A+'}</button>)}</div><article className="reading-paper" ref={paper} style={{fontSize:prefs.size,fontFamily:prefs.font}}>{content.text.split('\n\n').map((s,i)=>/\S {4,}\S/.test(s)?<pre key={i}>{s}</pre>:<p key={i}>{s}</p>)}</article>{controls}</>}
+    <div className={view==='read'?'pdf-area':'study-area'} ref={area}>
+    {view==='read' && <>{pdf && <Suspense fallback={<p>Carregando o PDF…</p>}><TjmsPdf key={meta.id} url={pdf} id={meta.id}/></Suspense>}{controls}</>}
     {view==='quiz' && run && q && <><p>{run.review?'Revisão':'Questões'} · {run.index+1} de {run.ids.length}</p><p className="stem">{q.stem}</p>{q.choices.map((choice,i)=><button key={i} className="btn choice" aria-pressed={run.answers[q.n]===i} onClick={()=>store({...p,run:{...run,answers:{...run.answers,[q.n]:i}}})}>{choice}</button>)}<div className="row">{run.index>0 && <button className="btn" onClick={()=>store({...p,run:{...run,index:run.index-1}})}>Anterior</button>}<button className="btn" disabled={run.answers[q.n]===undefined} onClick={advance}>{run.index+1===run.ids.length?'Concluir e corrigir':'Próxima questão'}</button><button className="btn" onClick={()=>setView('read')}>Voltar à leitura</button></div></>}
     {view==='summary' && p.last && <><h3>Resultado da {p.last.review?'revisão':'aula'}</h3><p>{p.last.correct} acertos · {p.last.ids.length-p.last.correct} erros · {Math.round(100*p.last.correct/p.last.ids.length)}% nesta rodada</p><p>Aproveitamento da aula: {Math.round(p.score!)}% · Meta: {prefs.target}% · {status(p,prefs.target)}</p>{controls}<button className="btn" onClick={()=>setView('read')}>Voltar à leitura</button>{content.questions.filter(item=>p.last!.ids.includes(item.n)).map(item=><details key={item.n}><summary>Questão {item.n} · {p.marks[item.n]===item.answer?'Acerto':'Erro'}</summary><p>{item.stem}</p><p>Sua resposta: {item.choices[p.marks[item.n]]}</p><p>Gabarito: {item.choices[item.answer]}</p>{item.comment && <p>{item.comment}</p>}</details>)}</>}
     </div></section>;

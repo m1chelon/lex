@@ -31,7 +31,7 @@ export default defineConfig({
         // Busca o HTML atual na abertura online e mantém a cópia pré-carregada para uso offline.
         directoryIndex: null,
         navigateFallback: null,
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,woff2}'],
         globIgnores: ['splash/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
