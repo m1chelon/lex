@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { createBackupBlob } from './profileBackup';
 import { importBackup } from './backup';
+import { withoutOldProgress } from './progressReset';
 import { activeProfile } from './profiles';
 
 const firebaseConfig = {
@@ -22,7 +23,7 @@ const LOCAL_ONLY_KEYS = new Set(['moods']);
 /** Cada documento do Firestore aceita até 1 MiB; os pedaços ficam bem abaixo disso. */
 const CHUNK = 700_000;
 const SIGNED_HINT = 'lex.cloud.signed';
-const REMOTE_AT = (uid: string) => `lex.cloud.remoteAt.${uid}.${activeProfile.id}`;
+const REMOTE_AT = (uid: string) => `lex.cloud.remoteAt.v2.${uid}.${activeProfile.id}`;
 
 export type CloudUser = { uid: string; name: string; email: string; photo?: string };
 export type CloudState = {
@@ -159,23 +160,25 @@ export function syncNow(): Promise<void> {
       const s = await ensureSdk();
       const { doc, getDoc, setDoc, writeBatch } = s.store;
       const base = `users/${uid}/profiles/${activeProfile.id}`;
-      const metaRef = doc(s.db, `${base}/backup/meta`);
-      const meta = await getDoc(metaRef);
+      const metaRef = doc(s.db, `${base}/backup/v2-meta`);
+      const current = await getDoc(metaRef);
+      const legacy = !current.exists();
+      const meta = legacy ? await getDoc(doc(s.db, `${base}/backup/meta`)) : current;
       const remote = meta.exists() ? meta.data() as { at: number; chunks: number; gz: boolean } : null;
       let seen = 0;
       try { seen = Number(localStorage.getItem(REMOTE_AT(uid))) || 0; } catch { /* sem armazenamento */ }
-      if (remote && remote.at > seen) {
-        const parts = await Promise.all(Array.from({ length: remote.chunks }, (_, i) => getDoc(doc(s.db, `${base}/backup/c${i}`))));
+      if (remote && (legacy || remote.at > seen)) {
+        const parts = await Promise.all(Array.from({ length: remote.chunks }, (_, i) => getDoc(doc(s.db, `${base}/backup/${legacy ? '' : 'v2-'}c${i}`))));
         const encoded = parts.map((p) => (p.data() as { d: string } | undefined)?.d ?? '').join('');
         const json = await gunzip(encoded, remote.gz);
-        await importBackup({ text: async () => json });
+        await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json });
       }
       const local = stripLocalOnly(await (await createBackupBlob()).text());
       const { data, gz } = await gzip(local);
       const chunks = Math.max(1, Math.ceil(data.length / CHUNK));
       const at = Date.now();
       const batch = writeBatch(s.db);
-      for (let i = 0; i < chunks; i++) batch.set(doc(s.db, `${base}/backup/c${i}`), { d: data.slice(i * CHUNK, (i + 1) * CHUNK) });
+      for (let i = 0; i < chunks; i++) batch.set(doc(s.db, `${base}/backup/v2-c${i}`), { d: data.slice(i * CHUNK, (i + 1) * CHUNK) });
       batch.set(metaRef, { at, chunks, gz, size: local.length, device: navigator.userAgent.slice(0, 120) });
       await batch.commit();
       await setDoc(doc(s.db, `users/${uid}`), { name: state.user?.name ?? '', lastSync: at }, { merge: true });

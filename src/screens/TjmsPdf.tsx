@@ -69,7 +69,7 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
   const [jump,setJump]=useState('1');
   useLayoutEffect(()=>{const el=dialog.current;el?.showModal();return ()=>el?.close();},[]);
   const host = useRef<HTMLDivElement>(null);
-  const pageKey = profileStorageKey('tjms.pdf.page.'+id);
+  const pageKey = profileStorageKey('tjms.pdf.v2.page.'+id);
   const themeKey = profileStorageKey('tjms.pdf.theme');
   const brightnessKey=profileStorageKey('tjms.pdf.brightness');
   const [brightness,setBrightness]=useState(()=>{

@@ -16,7 +16,7 @@ const TjmsPdf = lazy(() => import('./TjmsPdf'));
 
 interface Run { startedAt?: number; elapsedMs?: number; ids: number[]; index: number; answers: Record<number,number>; review: boolean }
 interface Progress { accuracy?:number; started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
-const key = (id:string) => 'lex.tjms.'+(localStorage.getItem('lex.active-profile') || 'principal')+'.'+id;
+const key = (id:string) => (id==='prefs'?'lex.tjms.':'lex.tjms.v2.')+(localStorage.getItem('lex.active-profile') || 'principal')+'.'+id;
 function read(id:string): Progress { return JSON.parse(localStorage.getItem(key(id)) || '{"miss":[],"marks":{}}'); }
 function status(p:Progress, goal:number) {
   if (p.score !== undefined) return p.score >= goal ? 'Meta atingida' : 'Abaixo da meta';
@@ -104,7 +104,7 @@ export function TjmsContent() {
   }
   function readSource(page:number){
     if(!lesson)return;
-    localStorage.setItem(profileStorageKey('tjms.pdf.page.'+lesson.meta.id),String(page));
+    localStorage.setItem(profileStorageKey('tjms.pdf.v2.page.'+lesson.meta.id),String(page));
     pauseClock();
     setReturnTo(view==='summary'?'summary':'quiz');setView('read');
   }

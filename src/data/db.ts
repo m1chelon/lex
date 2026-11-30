@@ -1,7 +1,9 @@
 import Dexie, { type Table } from 'dexie';
 import type { LawDoc } from '../core/types';
 import type { Card as FsrsCard } from 'ts-fsrs';
-import { activeProfile, PRIMARY_PROFILE_ID, profileDatabaseName } from './profiles';
+import { activeProfile, listProfiles, PRIMARY_PROFILE_ID, profileDatabaseName } from './profiles';
+
+import { freshPlanner, isStudyHistory } from './progressReset';
 
 export type Dim = 'literal' | 'conceitual' | 'prazos' | 'penas' | 'excecoes' | 'aplicacao';
 export const DIMS: { id: Dim; label: string; desc: string }[] = [
@@ -73,12 +75,40 @@ class LexDB extends Dexie {
       marks: 'id, kind, target, articleId, at',
       kv: 'key',
     });
+    this.version(2).stores({}).upgrade(async tx => {
+      await tx.table('cards').clear();
+      await tx.table('reviews').clear();
+      await tx.table('marks').where('kind').equals('review').delete();
+      const kv = tx.table<KV>('kv');
+      await kv.filter(row => isStudyHistory(row.key)).delete();
+      const planner = await kv.get('studyPlanner');
+      if (planner) await kv.put({...planner,value:freshPlanner(planner.value)});
+    });
   }
 }
 
 // A base original conserva o primeiro perfil e a legislação do aparelho.
 export const libraryDb = new LexDB(profileDatabaseName(PRIMARY_PROFILE_ID));
 export const db = activeProfile.id === PRIMARY_PROFILE_ID ? libraryDb : new LexDB(profileDatabaseName());
+
+export async function prepareStudyProfiles() {
+  // Open every registered profile so the upgrade also covers inactive players.
+  for (const {id} of listProfiles(true)) {
+    const name=profileDatabaseName(id);
+    const database=name===db.name?db:name===libraryDb.name?libraryDb:new LexDB(name);
+    try { await database.open(); }
+    finally { if(database!==db && database!==libraryDb)database.close(); }
+  }
+  const marker='lex.migration.study-reset.20261130';
+  if(localStorage.getItem(marker))return;
+  for(let i=localStorage.length-1;i>=0;i--){
+    const key=localStorage.key(i);
+    if(!key)continue;
+    if(/^lex\.tjms\.(?:principal|[a-f0-9]{32})\.[a-f0-9]{64}$/.test(key)
+      || /^(?:lex\.player\.[a-f0-9]{32}\.)?tjms\.pdf\.page\./.test(key))localStorage.removeItem(key);
+  }
+  localStorage.setItem(marker,'1');
+}
 
 export async function kvGet<T>(key: string, fallback: T): Promise<T> {
   try {

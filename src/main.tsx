@@ -8,14 +8,21 @@ import './styles/glass.css';
 import './styles/study.css';
 import './styles/atmosphere.css';
 import './styles/capi-shop.css';
-import { App } from './App';
+import { prepareStudyProfiles } from './data/db';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { initCloud } from './data/cloudSync';
 
 try { if (window.self !== window.top) document.documentElement.dataset.framed = '1'; } catch { document.documentElement.dataset.framed = '1'; }
 
-initCloud();
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode><ErrorBoundary full><App /></ErrorBoundary></StrictMode>,
-);
+async function start(){
+  await prepareStudyProfiles();
+  const { App }=await import('./App');
+  initCloud();
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode><ErrorBoundary full><App /></ErrorBoundary></StrictMode>,
+  );
+}
+void start().catch(()=>{
+  const root=document.getElementById('root');
+  if(root)root.textContent='Não foi possível preparar seus perfis. Feche as outras abas do Lex e recarregue.';
+});
