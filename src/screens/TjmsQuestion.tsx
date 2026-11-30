@@ -65,9 +65,13 @@ export function TjmsQuestion({q,startedAt,map,onJump,onRestart,source,loading,on
       <footer className="answer-dock">{selected===q.answer && <div className="auto-countdown"><span className="row" role="timer"><span className="auto-clock" data-seconds={seconds} aria-hidden="true">{paused?'Ⅱ':seconds}</span>{paused?'Avanço pausado':'Próxima em '+seconds+' s'}</span><button className="btn btn-quiet btn-sm" onClick={()=>setPaused(!paused)}>{paused?'Retomar avanço':'Pausar avanço'}</button></div>}<button className="btn btn-primary btn-block" disabled={!answered} onClick={onNext}>{map.every(cell=>cell.state!=='pending')?'Ver resumo':'Próxima questão'}</button><button className="exit-link" onClick={onPause}>Pausar e voltar à leitura</button></footer>
     </div>
     <Sheet open={showMap} onClose={()=>setShowMap(false)} label="Mapa das questões">
-      <div className="stack tj-question-map"><h2 className="title-m">Mapa das questões</h2><p className="small muted">{title} · {map.filter(cell=>cell.state!=='pending').length} de {total} respondidas</p>
-      <div className="tj-map-key"><span>Pendente</span><span><ICheck size={14}/> Certa</span><span><IX size={14}/> Errada</span></div>
-      <div className="tj-number-grid">{map.map((cell,i)=><button type="button" key={cell.n} data-state={cell.state} aria-current={index===i?'step':undefined} aria-label={'Questão '+cell.n+', '+({pending:'pendente',correct:'certa',wrong:'errada'}[cell.state])} onClick={()=>{setShowMap(false);onJump(i);}}>{cell.n}{cell.state==='correct'?<ICheck size={11}/>:cell.state==='wrong'?<IX size={11}/>:null}</button>)}</div></div>
+      <QuestionGrid map={map} title={title} index={index} onJump={i=>{setShowMap(false);onJump(i);}}/>
     </Sheet>
   </dialog>;
+}
+
+export function QuestionGrid({map,title,index,onJump}:Pick<Props,'map'|'title'|'index'|'onJump'>){
+  return (      <div className="stack tj-question-map"><h2 className="title-m">Mapa das questões</h2><p className="small muted">{title} · {map.filter(cell=>cell.state!=='pending').length} de {map.length} respondidas</p>
+      <div className="tj-map-key"><span>Pendente</span><span><ICheck size={14}/> Certa</span><span><IX size={14}/> Errada</span></div>
+      <div className="tj-number-grid">{map.map((cell,i)=><button type="button" key={cell.n} data-state={cell.state} aria-current={index===i?'step':undefined} aria-label={'Questão '+cell.n+', '+({pending:'pendente',correct:'certa',wrong:'errada'}[cell.state])} onClick={()=>onJump(i)}>{cell.n}{cell.state==='correct'?<ICheck size={11}/>:cell.state==='wrong'?<IX size={11}/>:null}</button>)}</div></div>);
 }
