@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { IChevL, IChevR, IMoon, ISun, IStudy, IText, IClipboard, IBook } from '../ui/icons';
@@ -71,6 +71,11 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
   const host = useRef<HTMLDivElement>(null);
   const pageKey = profileStorageKey('tjms.pdf.page.'+id);
   const themeKey = profileStorageKey('tjms.pdf.theme');
+  const brightnessKey=profileStorageKey('tjms.pdf.brightness');
+  const [brightness,setBrightness]=useState(()=>{
+    const saved=Number(localStorage.getItem(brightnessKey) ?? 100);
+    return Number.isFinite(saved)?Math.min(100,Math.max(30,saved)):100;
+  });
   const [theme,setTheme] = useState(()=>localStorage.getItem(themeKey) || 'original');
   const [doc,setDoc] = useState<PDFDocumentProxy>();
   const [error,setError] = useState(false);
@@ -121,7 +126,7 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
       <button className="icon-btn glass" aria-label="Ajustes de leitura" onClick={()=>setPanel('appearance')}><IText size={20}/></button></header>
       <main className="tj-paper-well">
     {error ? <p role="alert">Não foi possível exibir o PDF. Volte ao mapa e reinstale o pacote ZIP neste aparelho.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
-    <div className="pdf-window" ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
+    <div className="pdf-window" style={{'--pdf-brightness':brightness/100} as CSSProperties} ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
       const root=e.currentTarget, line=root.scrollTop+Math.min(80,root.clientHeight/4);
       let low=0,high=root.children.length-1;
       while(low<high){const mid=Math.ceil((low+high)/2);if((root.children[mid] as HTMLElement).offsetTop<=line)low=mid;else high=mid-1;}
@@ -139,6 +144,8 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
       {panel==='page'?<form className="tj-reader-sheet stack" onSubmit={e=>{e.preventDefault();go(Number(jump));setPanel(undefined);}}>
         <h2 className="title-m">Ir para página</h2><label>Página <input type="number" aria-label="Número da página" min={1} max={doc?.numPages} required value={jump} onChange={e=>setJump(e.target.value)}/> de {doc?.numPages}</label><button className="btn btn-primary">Ir para página</button>
       </form>:<div className="tj-reader-sheet stack"><h2 className="title-m">Ajustes de leitura</h2><h3>Aparência</h3><div className="tj-papers">{themes.map(({id:mode,label,Icon})=><button key={mode} data-tone={mode} aria-pressed={mode===theme} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><span>Aa</span><small><Icon size={13}/>{label}</small></button>)}</div>
+      <div className="tj-brightness"><div><label htmlFor="tj-pdf-brightness"><ISun size={17}/> Brilho da página</label><output htmlFor="tj-pdf-brightness">{brightness}%</output></div>
+        <input type="range" id="tj-pdf-brightness" min={30} max={100} step={1} value={brightness} aria-valuetext={brightness+'%'} onChange={e=>{const value=Number(e.target.value);setBrightness(value);localStorage.setItem(brightnessKey,String(value));}}/></div>
       <h3>Ampliação</h3><div className="tj-zoom">{[1,1.25,1.5,2,3,4].map(z=><button key={z} className="chip" aria-pressed={zoom===z} onClick={()=>{const n=current;setZoom(z);requestAnimationFrame(()=>go(n));}}>{z*100}%</button>)}</div>{more}</div>}
     </Sheet>
   </dialog>;
