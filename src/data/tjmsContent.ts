@@ -20,7 +20,7 @@ class ContentDB extends Dexie {
 }
 export const databases = {tjms:new ContentDB('tjms'), tjsp:new ContentDB('tjsp')};
 
-export async function installContent(file: File, exam: Exam) {
+export async function installContent(file: File, exam: Exam, report?: (percent: number) => void) {
   const contentDB = databases[exam];
   const entries = new Map<string, Blob>();
   const decoder = new TextDecoder();
@@ -36,6 +36,7 @@ export async function installContent(file: File, exam: Exam) {
     const path = decoder.decode(await file.slice(pos + 30, pos + 30 + length).arrayBuffer());
     entries.set(path, file.slice(start, start + bytes));
     pos = start + bytes;
+    report?.(Math.floor(15 * pos / file.size));
   }
   const manifest = entries.get('lex-'+exam+'.json');
   if (!manifest) throw Error('Selecione o pacote do '+exam.toUpperCase()+' para esta trilha.');
@@ -48,8 +49,16 @@ export async function installContent(file: File, exam: Exam) {
   await contentDB.transaction('rw', contentDB.catalog, contentDB.data, contentDB.pdf, async () => {
     await contentDB.catalog.bulkPut(lessons, ids);
     await contentDB.data.bulkPut(ids.map(id => entries.get('aulas/'+id+'.gz')!), ids);
-    await contentDB.pdf.bulkPut(lessons.map(m => entries.get(m.pdf)!), ids);
+    const totalBytes = lessons.reduce((sum, lesson) => sum + entries.get(lesson.pdf)!.size, 0);
+    let savedBytes = 0;
+    for (let i = 0; i < lessons.length; i += 4) {
+      const files = lessons.slice(i, i + 4).map(lesson => entries.get(lesson.pdf)!);
+      await contentDB.pdf.bulkPut(files, ids.slice(i, i + 4));
+      savedBytes += files.reduce((sum, pdf) => sum + pdf.size, 0);
+      report?.(15 + Math.floor(84 * savedBytes / Math.max(1, totalBytes)));
+    }
   });
+  report?.(100);
 }
 
 export async function getLesson(id: string, exam: Exam): Promise<LessonContent> {

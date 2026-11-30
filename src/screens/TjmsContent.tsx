@@ -31,6 +31,7 @@ export function TjmsContent({exam}:{exam:Exam}) {
   const contentDB=databases[exam];
   const [catalog,setCatalog] = useState<LessonInfo[]>();
   const [message,setMessage] = useState('');
+  const [installPercent,setInstallPercent] = useState<number|null>(null);
   const [busy,setBusy] = useState(false);
   const [lesson,setLesson] = useState<{meta:LessonInfo;content:LessonContent}>();
   const [p,setP] = useState<Progress>({miss:[],marks:{}});
@@ -113,10 +114,10 @@ export function TjmsContent({exam}:{exam:Exam}) {
   function store(next:Progress,id=lesson!.meta.id){if(lesson?.meta.id===id)next={...next,accuracy:accuracy(next,lesson.content)};localStorage.setItem(key(id,exam),JSON.stringify(next));setP(next);}
   async function install(file?:File){
     if(!file)return;
-    setBusy(true);setMessage('Instalando as aulas neste aparelho…');
-    try{await installContent(file,exam);setMessage('Pacote instalado.');}
+    setInstallPercent(0);setBusy(true);setMessage('Instalando as aulas neste aparelho…');
+    try{await installContent(file,exam,setInstallPercent);setMessage('100% · Pacote instalado.');}
     catch(e){setMessage(e instanceof Error?e.message:'Falha ao instalar o pacote.');}
-    finally{setBusy(false);if(fileInput.current)fileInput.current.value='';}
+    finally{setInstallPercent(null);setBusy(false);if(fileInput.current)fileInput.current.value='';}
   }
   async function open(meta:LessonInfo){
     setBusy(true);
@@ -152,7 +153,7 @@ export function TjmsContent({exam}:{exam:Exam}) {
     setResultFilter(false);
     store({...p,marks,miss:[...missed],score,run:undefined,last:{ids:run.ids,correct,review:run.review}});setView('summary');
   }
-  const importButton=<><input hidden ref={fileInput} type="file" accept=".zip" onChange={e=>void install(e.target.files?.[0])}/><button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><IUpload size={16}/> {busy?'Aguarde…':'Instalar pacote ZIP'}</button></>;
+  const importButton=<><input hidden ref={fileInput} type="file" accept=".zip" onChange={e=>void install(e.target.files?.[0])}/><button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><IUpload size={16}/> {installPercent !== null ? `Instalando · ${installPercent}%` : busy?'Aguarde…':'Instalar pacote ZIP'}</button>{installPercent !== null && <progress aria-label="Instalação do pacote ZIP" max={100} value={installPercent} style={{width:'100%',accentColor:'var(--accent)'}}/>}</>;
   const notice=message && <p role="status">{message}</p>;
   if(!catalog?.length)return <section className="contest-panel tjms-content tj-lock"><span className="subject-symbol"><IBook size={30}/></span><h2 className="title-m">Trilha de Conteúdo</h2><p>{catalog?'Instale o ZIP do '+exam.toUpperCase()+' para desbloquear as aulas e as questões neste aparelho.':'Consultando aulas instaladas…'}</p>{catalog && importButton}{notice}</section>;
   const subjects=[...new Set(catalog.map(m=>m.subject))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
