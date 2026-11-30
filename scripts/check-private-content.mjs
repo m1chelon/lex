@@ -16,7 +16,7 @@ async function checkDirectory(directory) {
     } finally {
       await file.close();
     }
-    if (/\.(pdf|zip)$/i.test(path) || /(?:^|\/)lex-tjms\.json$/i.test(path) ||
+    if (/\.(pdf|zip)$/i.test(path) || /(?:^|\/)lex-(?:tjms|tjsp)\.json$/i.test(path) ||
         /(?:^|\/)aulas\/[a-f\d]{64}\.gz$/i.test(path) ||
         header.toString('ascii') === '%PDF-' || header.readUInt32LE() === 0x04034b50) {
       throw Error('Material privado encontrado na versão pública: ' + path);

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { IBook, IShield, IGavel, IHandcuffs, IColumns, IScale, IFamily, IBriefcase, ICoin, IText, IMonitor, IPeople, IBuilding, IClipboard, IShieldLock, IDoc, IChevR } from '../ui/icons';
 
 const subjects: Record<string,[typeof IBook,string]> = {
+  'informática':[IMonitor,'#83a2dc'], 'raciocínio lógico':[IScale,'#aa9cd5'], 'legislação do tjsp':[IClipboard,'#80a9d2'],
   'direito civil':[IFamily,'#d89c85'], 'direito processual civil':[IScale,'#a39ad5'],
   'direito penal':[IHandcuffs,'#df8b86'], 'direito processual penal':[IGavel,'#bba1d6'],
   'direito constitucional':[IColumns,'#cda967'], 'direito administrativo':[IBuilding,'#7faaba'],

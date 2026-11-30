@@ -57,6 +57,7 @@ export function TjmsQuestion({q,startedAt,map,onJump,onRestart,source,loading,on
         <article className="law-art tj-item">
           {board && <header><strong className="badge badge-gold">{board}</strong>{year && <span className="badge badge-muted">{year}</span>}{code && <small>{code}</small>}{detail && <p>{detail}</p>}</header>}
           <p className="law">{stem}</p>
+          {q.page && <button className="btn btn-quiet btn-sm" onClick={()=>onRead(q.page!)}>Ver questão no PDF · pág. {q.page}</button>}
         </article>
         <OptionList answered={answered} chosen={selected?.toString()} options={q.choices.map((text,i)=>({id:String(i),text,correct:i===q.answer}))} onPick={id=>{if(!answered){onAnswer(Number(id));haptic(Number(id)===q.answer?'ok':'soft');}}}/>
         {answered && <div ref={verdict} className="stack answer-feedback"><TucaReact correct={selected===q.answer} combo={0} review={review}/>

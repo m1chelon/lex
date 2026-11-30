@@ -1,10 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 
+export type Exam = 'tjms' | 'tjsp';
 export interface LessonInfo {
   id: string; title: string; subject: string; pdf: string; number: number;
 }
 export interface Question {
-  n: number; stem: string; choices: string[]; answer: number; comment?: string;
+  n: number; stem: string; choices: string[]; answer: number; page?: number; comment?: string;
 }
 export interface LessonContent { text: string; questions: Question[] }
 
@@ -12,14 +13,15 @@ class ContentDB extends Dexie {
   catalog!: Table<LessonInfo, string>;
   data!: Table<Blob, string>;
   pdf!: Table<Blob, string>;
-  constructor() {
-    super('lex-tjms-conteudo');
+  constructor(exam: Exam) {
+    super('lex-'+exam+'-conteudo');
     this.version(1).stores({ catalog: '', data: '', pdf: '' });
   }
 }
-export const contentDB = new ContentDB();
+export const databases = {tjms:new ContentDB('tjms'), tjsp:new ContentDB('tjsp')};
 
-export async function installContent(file: File) {
+export async function installContent(file: File, exam: Exam) {
+  const contentDB = databases[exam];
   const entries = new Map<string, Blob>();
   const decoder = new TextDecoder();
   let pos = 0;
@@ -35,8 +37,8 @@ export async function installContent(file: File) {
     entries.set(path, file.slice(start, start + bytes));
     pos = start + bytes;
   }
-  const manifest = entries.get('lex-tjms.json');
-  if (!manifest) throw Error('Este arquivo não é um pacote TJMS do Lex.');
+  const manifest = entries.get('lex-'+exam+'.json');
+  if (!manifest) throw Error('Selecione o pacote do '+exam.toUpperCase()+' para esta trilha.');
   const { format, lessons } = JSON.parse(await manifest.text()) as {format: number; lessons: LessonInfo[]};
   if (format !== 1 || !Array.isArray(lessons) || !lessons.length) throw Error('Formato de pacote incompatível.');
   for (const m of lessons) {
@@ -50,8 +52,8 @@ export async function installContent(file: File) {
   });
 }
 
-export async function getLesson(id: string): Promise<LessonContent> {
-  const file = await contentDB.data.get(id);
+export async function getLesson(id: string, exam: Exam): Promise<LessonContent> {
+  const file = await databases[exam].data.get(id);
   if (!file) throw Error('Reinstale o ZIP para recuperar esta aula.');
   return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
