@@ -14,7 +14,7 @@ import './tjmsContent.css';
 
 const TjmsPdf = lazy(() => import('./TjmsPdf'));
 
-interface Run { ids: number[]; index: number; answers: Record<number,number>; review: boolean }
+interface Run { startedAt?: number; elapsedMs?: number; ids: number[]; index: number; answers: Record<number,number>; review: boolean }
 interface Progress { started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
 const key = (id:string) => 'lex.tjms.'+(localStorage.getItem('lex.active-profile') || 'principal')+'.'+id;
 function read(id:string): Progress { return JSON.parse(localStorage.getItem(key(id)) || '{"miss":[],"marks":{}}'); }
@@ -70,9 +70,13 @@ export function TjmsContent() {
       .catch(()=>{}).finally(()=>{if(!ctrl.signal.aborted)setFinding(false);});
     return ()=>ctrl.abort();
   },[pdf,lesson]);
+  function pauseClock(){
+    if(p.run?.startedAt)store({...p,run:{...p.run,elapsedMs:(p.run.elapsedMs || 0)+Math.max(0,Date.now()-p.run.startedAt),startedAt:undefined}});
+  }
   function readSource(page:number){
     if(!lesson)return;
     localStorage.setItem(profileStorageKey('tjms.pdf.page.'+lesson.meta.id),String(page));
+    pauseClock();
     setReturnTo(view==='summary'?'summary':'quiz');setView('read');
   }
   function settings(next: typeof prefs){setPrefs(next);localStorage.setItem(key('prefs'),JSON.stringify(next));}
@@ -93,11 +97,11 @@ export function TjmsContent() {
   function start(review:boolean){
     const current=read(lesson!.meta.id);
     const run=current.run?.review===review ? current.run : {ids:review?[...current.miss]:lesson!.content.questions.map(q=>q.n),index:0,answers:{},review};
-    store({...current,run});setView('quiz');
+    store({...current,run:{...run,startedAt:Date.now()}});setView('quiz');
   }
   function restart(){
     if(!lesson?.content.questions.length)return;
-    store({started:true,marks:{},miss:[],run:{ids:lesson.content.questions.map(q=>q.n),index:0,answers:{},review:false}});
+    store({started:true,marks:{},miss:[],run:{startedAt:Date.now(),ids:lesson.content.questions.map(q=>q.n),index:0,answers:{},review:false}});
     setReturnTo(undefined);setView('quiz');
   }
   function advance(){
@@ -145,12 +149,12 @@ export function TjmsContent() {
   const controls=<div className="row">{content.questions.length>0 && <button className="btn btn-primary" onClick={()=>{setReturnTo(undefined);start(false);}}><IClipboard size={18}/>{p.run && !p.run.review?'Continuar questões':'Resolver questões'}</button>}{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{view==='read' && p.last && <button className="btn" onClick={()=>setView('summary')}>Ver resultado</button>}</div>;
   const byNumber=new Map(content.questions.map(item=>[item.n,item]));
   const run=p.run,q=run && byNumber.get(run.ids[run.index]);
-  if(view==='quiz' && run && q) return <TjmsQuestion key={q.n} q={q} selected={run.answers[q.n]} index={run.index} total={run.ids.length} map={run.ids.map(n=>({n,state:run.answers[n]===undefined?'pending':run.answers[n]===byNumber.get(n)?.answer?'correct':'wrong'}))} onJump={index=>store({...p,run:{...run,index}})} title={meta.title} review={run.review} source={corrections[q.n]} loading={finding} onRead={readSource} onNext={advance} onRestart={restart} onPause={()=>setView('read')} onAnswer={answer=>store({...p,run:{...run,answers:{...run.answers,[q.n]:answer}}})}/>;
+  if(view==='quiz' && run && q) return <TjmsQuestion startedAt={(run.startedAt ?? Date.now())-(run.elapsedMs || 0)} key={q.n} q={q} selected={run.answers[q.n]} index={run.index} total={run.ids.length} map={run.ids.map(n=>({n,state:run.answers[n]===undefined?'pending':run.answers[n]===byNumber.get(n)?.answer?'correct':'wrong'}))} onJump={index=>store({...p,run:{...run,index}})} title={meta.title} review={run.review} source={corrections[q.n]} loading={finding} onRead={readSource} onNext={advance} onRestart={restart} onPause={()=>{pauseClock();setView('read');}} onAnswer={answer=>store({...p,run:{...run,answers:{...run.answers,[q.n]:answer}}})}/>;
   return <section className="contest-panel tjms-content"><button className="btn" onClick={()=>{setView('map');setLesson(undefined);}}>Mapa da trilha</button><h2 className="title-m">{meta.title}</h2>{notice}
     <div className={view==='read'?'pdf-area':'study-area'} ref={area}>
     {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
       actionLabel={returnTo==='quiz'?'Voltar à correção':returnTo==='summary'?'Ver resultado':p.run?'Continuar questões':'Questões'}
-      onAction={()=>{if(returnTo){setView(returnTo);setReturnTo(undefined);}else start(p.run?.review ?? false);}}
+      onAction={()=>{if(returnTo){if(returnTo==='quiz' && p.run)store({...p,run:{...p.run,startedAt:Date.now()}});setView(returnTo);setReturnTo(undefined);}else start(p.run?.review ?? false);}}
       onClose={()=>{setView('map');setLesson(undefined);}} more={<div className="tj-reader-extras">{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{p.last && <button className="btn" onClick={()=>setView('summary')}>Resultado da aula</button>}</div>}/></Suspense>}
     {view==='summary' && p.last && <><div className="tj-result"><Mascot mood={p.score!>=prefs.target?'cheer':'think'} size={78} decorative/><h3 className="title-m">Resultado da {p.last.review?'revisão':'aula'}</h3>
       <div className="tj-result-grid">{[[Math.round(100*p.last.correct/p.last.ids.length)+'%','na rodada'],[p.last.correct,'acertos'],[p.last.ids.length-p.last.correct,'erros']].map(([value,label])=><div className="card" key={label}><strong className="title-l">{value}</strong><small>{label}</small></div>)}</div>

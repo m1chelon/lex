@@ -413,7 +413,7 @@ function Summary({ s, onClose, onNext, startXp }: { s: SessionState; onClose: ()
   );
 }
 
-function Timer({ startedAt, deadline, onTimeout }: { startedAt: number; deadline: number | null; onTimeout?: () => void }) {
+export function Timer({ startedAt, deadline, onTimeout }: { startedAt: number; deadline: number | null; onTimeout?: () => void }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000));

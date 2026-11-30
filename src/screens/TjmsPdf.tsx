@@ -12,21 +12,28 @@ const themes = [
   { id: 'sepia', label: 'Sépia', Icon: IStudy },
 ];
 
-// Anchor ink and paper explicitly. Compress pale and dark tones to retain fine glyphs.
+// Treat antialiased pixels as ink coverage and blend ink and paper in linear light.
 function recolor(canvas:HTMLCanvasElement,theme:string) {
   const ink=theme==='escuro'?[241,240,234]:[52,36,23];
   const paper=theme==='escuro'?[22,26,41]:[246,232,202];
   const ctx=canvas.getContext('2d')!;
-  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
-  const ramp=Array.from({length:256},(_,level)=>{
-    const fraction=Math.min(1,Math.max(0,(level-84)/156));
-    return ink.map((color,i)=>Math.round(color+(paper[i]-color)*fraction));
-  });
-  for(let i=0;i<image.data.length;i+=4){
-    const rgb=ramp[Math.round(.2126*image.data[i]+.7152*image.data[i+1]+.0722*image.data[i+2])];
-    image.data[i]=rgb[0];image.data[i+1]=rgb[1];image.data[i+2]=rgb[2];
+  const linear=(v:number)=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+  const encode=(v:number)=>Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055));
+  const ramp=new Uint8Array(256*3);
+  for(let level=0;level<256;level++){
+    const paperWeight=linear(level/255);
+    for(let k=0;k<3;k++)ramp[level*3+k]=encode(linear(ink[k]/255)*(1-paperWeight)+linear(paper[k]/255)*paperWeight);
   }
-  ctx.putImageData(image,0,0);
+  // Process short strips to avoid a second full-page bitmap on mobile.
+  for(let y=0;y<canvas.height;y+=128){
+    const image=ctx.getImageData(0,y,canvas.width,Math.min(128,canvas.height-y));
+    const pixels=image.data;
+    for(let i=0;i<pixels.length;i+=4){
+      const level=((54*pixels[i]+183*pixels[i+1]+19*pixels[i+2]+128)>>8)*3;
+      pixels[i]=ramp[level];pixels[i+1]=ramp[level+1];pixels[i+2]=ramp[level+2];
+    }
+    ctx.putImageData(image,0,y);
+  }
 }
 function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n: number; width: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -38,7 +45,9 @@ function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n
       const page = await doc.getPage(n);
       const node = canvas.current;
       if (!active || !node) return;
-      const scale = Math.min(2.5, window.devicePixelRatio || 1) * width / page.getViewport({ scale: 1 }).width;
+      const natural=page.getViewport({scale:1});
+      const density=Math.max(2,Math.min(4,(window.devicePixelRatio || 1)*1.5));
+      const scale=Math.min(width*density/natural.width,Math.sqrt(8_000_000/(natural.width*natural.height)),8192/Math.max(natural.width,natural.height));
       const viewport = page.getViewport({ scale });
       node.style.visibility="hidden";
       node.width = Math.ceil(viewport.width);
@@ -130,7 +139,7 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
       {panel==='page'?<form className="tj-reader-sheet stack" onSubmit={e=>{e.preventDefault();go(Number(jump));setPanel(undefined);}}>
         <h2 className="title-m">Ir para página</h2><label>Página <input type="number" aria-label="Número da página" min={1} max={doc?.numPages} required value={jump} onChange={e=>setJump(e.target.value)}/> de {doc?.numPages}</label><button className="btn btn-primary">Ir para página</button>
       </form>:<div className="tj-reader-sheet stack"><h2 className="title-m">Ajustes de leitura</h2><h3>Aparência</h3><div className="tj-papers">{themes.map(({id:mode,label,Icon})=><button key={mode} data-tone={mode} aria-pressed={mode===theme} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><span>Aa</span><small><Icon size={13}/>{label}</small></button>)}</div>
-      <h3>Ampliação</h3><div className="tj-zoom">{[1,1.25,1.5,2].map(z=><button key={z} className="chip" aria-pressed={zoom===z} onClick={()=>{const n=current;setZoom(z);requestAnimationFrame(()=>go(n));}}>{z*100}%</button>)}</div>{more}</div>}
+      <h3>Ampliação</h3><div className="tj-zoom">{[1,1.25,1.5,2,3,4].map(z=><button key={z} className="chip" aria-pressed={zoom===z} onClick={()=>{const n=current;setZoom(z);requestAnimationFrame(()=>go(n));}}>{z*100}%</button>)}</div>{more}</div>}
     </Sheet>
   </dialog>;
 }
