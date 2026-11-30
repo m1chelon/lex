@@ -12,6 +12,10 @@ const subjects: Record<string,[typeof IBook,string]> = {
   'direito processual do trabalho':[IBriefcase,'#bd9b83'], 'legislação':[IDoc,'#b9ad8e'],
   'lei n. 14.133/2021 licitações e contratos':[IShield,'#8eaaa1'],
 };
+export function TjmsHeadingIcon({title}:{title:string}){
+  const [Icon,color]=subjects[title.toLocaleLowerCase('pt-BR')] || [IBook,'#aeb3f5'];
+  return <span aria-hidden="true" className="subject-symbol tj-heading-symbol" style={{'--subject-accent':color} as CSSProperties}><Icon size={29}/></span>;
+}
 export function TjmsSubject({title,total,complete,onOpen}:{title:string;total:number;complete:number;onOpen:()=>void}){
   const [Icon,color]=subjects[title.toLocaleLowerCase('pt-BR')] || [IBook,'#c8a86a'];
   return <button className="tj-subject" onClick={onOpen} style={{'--subject-accent':color} as CSSProperties}>

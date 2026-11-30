@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { IChevL, IChevR, IMoon, ISun, IStudy } from '../ui/icons';
+import { IChevL, IChevR, IMoon, ISun, IStudy, IText, IClipboard, IBook } from '../ui/icons';
+import { Sheet } from '../ui/primitives';
 import { profileStorageKey } from '../data/profiles';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -53,7 +54,11 @@ function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n
   return failed ? <p>Página indisponível. Volte à aula e tente novamente.</p> : <canvas ref={canvas} aria-label={'Página '+n} />;
 }
 
-export default function TjmsPdf({ url, id }: {url:string; id:string}) {
+export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [panel,setPanel]=useState<'appearance'|'page'>();
+  const [jump,setJump]=useState('1');
+  useLayoutEffect(()=>{const el=dialog.current;el?.showModal();return ()=>el?.close();},[]);
   const host = useRef<HTMLDivElement>(null);
   const pageKey = profileStorageKey('tjms.pdf.page.'+id);
   const themeKey = profileStorageKey('tjms.pdf.theme');
@@ -100,9 +105,12 @@ export default function TjmsPdf({ url, id }: {url:string; id:string}) {
     const node=host.current?.children[n-1] as HTMLElement|undefined;
     if(host.current && node)host.current.scrollTop=node.offsetTop;
   }
-  return <div className="tj-pdf">
-    <div className="pdf-tools"><div className="pdf-tones" role="group" aria-label="Aparência do PDF">{themes.map(({id:mode,label,Icon})=><button key={mode} aria-pressed={theme===mode} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><Icon size={16}/>{label}</button>)}</div>
-    <label>Zoom <select aria-label="Zoom do PDF" value={zoom} onChange={e=>{const n=current;setZoom(Number(e.target.value));requestAnimationFrame(()=>go(n));}}>{[1,1.5,2].map(z=><option value={z} key={z}>{z*100}%</option>)}</select></label></div>
+  return <dialog ref={dialog} className="tj-reader" aria-label={'Leitor de '+title} onCancel={e=>{e.preventDefault();onClose();}}>
+    <div className="tj-desk">
+      <header className="tj-desk-head"><button className="icon-btn glass" aria-label="Voltar à trilha" onClick={onClose}><IChevL/></button>
+      <div className="tj-desk-title"><small><IBook size={13}/>{subject}</small><h2>{title}</h2></div>
+      <button className="icon-btn glass" aria-label="Ajustes de leitura" onClick={()=>setPanel('appearance')}><IText size={20}/></button></header>
+      <main className="tj-paper-well">
     {error ? <p role="alert">Não foi possível exibir o PDF. Volte ao mapa e reinstale o pacote ZIP neste aparelho.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
     <div className="pdf-window" ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
       const root=e.currentTarget, line=root.scrollTop+Math.min(80,root.clientHeight/4);
@@ -110,6 +118,19 @@ export default function TjmsPdf({ url, id }: {url:string; id:string}) {
       while(low<high){const mid=Math.ceil((low+high)/2);if((root.children[mid] as HTMLElement).offsetTop<=line)low=mid;else high=mid-1;}
       setCurrent(low+1);localStorage.setItem(pageKey,String(low+1));
     }}>{Array.from({length:doc.numPages},(_,i)=><div className="pdf-sheet" key={i} data-page={i+1} style={{width:(100*zoom)+'%',aspectRatio:String(1/ratio)}}>{width>0 && visible.includes(i+1) && <Page key={theme} theme={theme} doc={doc} n={i+1} width={width*zoom}/>}</div>)}</div>
-    <div className="pdf-pager"><button className="btn" aria-label="Página anterior" disabled={current<=1} onClick={()=>go(current-1)}><IChevL size={17}/></button><span>Página {current} de {doc.numPages}</span><button className="btn" aria-label="Próxima página" disabled={current>=doc.numPages} onClick={()=>go(current+1)}><IChevR size={17}/></button></div></>}
-  </div>;
+    </>}</main>
+      <footer className="tj-desk-dock">
+        <div className="tj-reading-track"><span style={{width:doc?(current/doc.numPages*100)+'%':'0'}}/></div>
+        <div className="tj-dock-row"><div className="tj-folio"><button aria-label="Página anterior" disabled={current<=1} onClick={()=>go(current-1)}><IChevL size={17}/></button>
+        <button aria-label={'Ir para página. Página '+current+' de '+(doc?.numPages || 0)} disabled={!doc} onClick={()=>{setJump(String(current));setPanel('page');}}><strong>{current}</strong><span>/ {doc?.numPages || '…'}</span></button>
+        <button aria-label="Próxima página" disabled={!doc || current>=doc.numPages} onClick={()=>go(current+1)}><IChevR size={17}/></button></div>
+        <div className="tj-reader-primary">{restart}{count>0 && <button className="btn btn-primary tj-question-cta" onClick={onAction}><IClipboard size={19}/>{actionLabel}</button>}</div></div></footer>
+    </div>
+    <Sheet open={!!panel} label={panel==='page'?'Ir para página':'Ajustes de leitura'} onClose={()=>setPanel(undefined)}>
+      {panel==='page'?<form className="tj-reader-sheet stack" onSubmit={e=>{e.preventDefault();go(Number(jump));setPanel(undefined);}}>
+        <h2 className="title-m">Ir para página</h2><label>Página <input type="number" aria-label="Número da página" min={1} max={doc?.numPages} required value={jump} onChange={e=>setJump(e.target.value)}/> de {doc?.numPages}</label><button className="btn btn-primary">Ir para página</button>
+      </form>:<div className="tj-reader-sheet stack"><h2 className="title-m">Ajustes de leitura</h2><h3>Aparência</h3><div className="tj-papers">{themes.map(({id:mode,label,Icon})=><button key={mode} data-tone={mode} aria-pressed={mode===theme} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><span>Aa</span><small><Icon size={13}/>{label}</small></button>)}</div>
+      <h3>Ampliação</h3><div className="tj-zoom">{[1,1.25,1.5,2].map(z=><button key={z} className="chip" aria-pressed={zoom===z} onClick={()=>{const n=current;setZoom(z);requestAnimationFrame(()=>go(n));}}>{z*100}%</button>)}</div>{more}</div>}
+    </Sheet>
+  </dialog>;
 }

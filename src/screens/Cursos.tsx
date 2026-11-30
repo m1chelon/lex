@@ -161,9 +161,9 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
     <div className="stack contest-detail">
       <PageHeader title={COURSE_NAME[id]} sub={a.subtitle} right={<Flag area={id} width={36} rounded={5} wave />} />
 
-      {id === 'tjms' && <div className="row" aria-label="Trilhas do TJMS">
-        <button className="btn grow" aria-pressed={trilha === 'lei'} onClick={() => setTrilha('lei')}>Trilha da Lei Seca</button>
-        <button className="btn grow" aria-pressed={trilha === 'conteudo'} onClick={() => setTrilha('conteudo')}>Trilha de Conteúdo</button>
+      {id === 'tjms' && <div className="tj-paths" role="group" aria-label="Trilhas do TJMS">
+        <button className="tj-path" aria-pressed={trilha === 'lei'} onClick={() => setTrilha('lei')}><span className="tj-path-icon"><IColumns size={24}/></span><span><strong>Trilha da Lei Seca</strong><small>Artigos e memorização</small></span></button>
+        <button className="tj-path" aria-pressed={trilha === 'conteudo'} onClick={() => setTrilha('conteudo')}><span className="tj-path-icon"><IStudy size={24}/></span><span><strong>Trilha de Conteúdo</strong><small>Aulas e questões</small></span></button>
       </div>}
       {id === 'tjms' && trilha === 'conteudo' ? <TjmsContent /> : <>
       <section className="contest-cover-header" aria-label="Seu próximo treino">
