@@ -32,9 +32,10 @@ export default defineConfig({
         directoryIndex: null,
         navigateFallback: null,
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,woff2}'],
-        globIgnores: ['splash/**'],
+        globIgnores: ['splash/**','**/tesseract-core-*.js'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
+          {urlPattern: ({url,sameOrigin})=>sameOrigin && /\/(por\.traineddata|tesseract-core-)/.test(url.pathname), handler:'CacheFirst',options:{cacheName:'lex-ocr-assets'}},
           {
             urlPattern: ({ request, sameOrigin }) => sameOrigin && request.mode === 'navigate',
             handler: 'NetworkOnly',
@@ -53,6 +54,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
+        assetFileNames(asset: {name?:string}) {
+          return asset.name==='por.traineddata.gz'?'assets/ocr-por-v1/por.traineddata.gz':'assets/[name]-[hash][extname]';
+        },
         manualChunks(id: string) {
           const course = /\/src\/content\/(constitutional|electoral|penal|processo-civil|processo-penal|civil|administrativo|consumidor|portugues|informatica)\/(?!index\.ts$)/.exec(id);
           if (course) return `curso-${course[1]}`;

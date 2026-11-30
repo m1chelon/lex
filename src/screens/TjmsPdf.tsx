@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { IChevL, IChevR, IMoon, ISun, IStudy, IText, IClipboard, IBook } from '../ui/icons';
+import { IChevL, IChevR, IMoon, ISun, IStudy, IClipboard, IBook, IHighlight, ITrash, ISliders } from '../ui/icons';
 import { Sheet } from '../ui/primitives';
 import { profileStorageKey } from '../data/profiles';
+
+import { PdfMarks, type Tool } from './PdfMarks';
+import './pdfMarks.css';
 
 GlobalWorkerOptions.workerSrc = worker;
 const themes = [
@@ -65,6 +68,8 @@ function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n
 
 export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null);
+  const [actions,setActions]=useState<HTMLDivElement|null>(null);
+  const [tool,setTool]=useState<Tool>('read');
   const [panel,setPanel]=useState<'appearance'|'page'>();
   const [jump,setJump]=useState('1');
   useLayoutEffect(()=>{const el=dialog.current;el?.showModal();return ()=>el?.close();},[]);
@@ -123,7 +128,8 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
     <div className="tj-desk">
       <header className="tj-desk-head"><button className="icon-btn glass" aria-label="Voltar à trilha" onClick={onClose}><IChevL/></button>
       <div className="tj-desk-title"><small><IBook size={13}/>{subject}</small><h2>{title}</h2></div>
-      <button className="icon-btn glass" aria-label="Ajustes de leitura" onClick={()=>setPanel('appearance')}><IText size={20}/></button></header>
+      <button className="icon-btn glass" aria-label="Ajustes de leitura" onClick={()=>setPanel('appearance')}><ISliders size={20}/></button></header>
+      <nav className="reader-tools" aria-label="Ferramentas de leitura">{([['read','Leitura',IBook],['mark','Marca-texto',IHighlight],['erase','Apagar',ITrash]] as const).map(([mode,label,Icon])=><button key={mode} aria-pressed={mode===tool} onClick={()=>setTool(mode)}><Icon size={17}/>{label}</button>)}<small>{tool==='mark'?'Selecione o texto e salve o destaque.':tool==='erase'?'Toque no destaque para apagá-lo.':Math.round(current/(doc?.numPages||1)*100)+'% da aula'}</small><div ref={setActions}/></nav>
       <main className="tj-paper-well">
     {error ? <p role="alert">Não foi possível exibir o PDF. Volte ao mapa e reinstale o pacote ZIP neste aparelho.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
     <div className="pdf-window" style={{'--pdf-brightness':brightness/100} as CSSProperties} ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
@@ -131,7 +137,7 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
       let low=0,high=root.children.length-1;
       while(low<high){const mid=Math.ceil((low+high)/2);if((root.children[mid] as HTMLElement).offsetTop<=line)low=mid;else high=mid-1;}
       setCurrent(low+1);localStorage.setItem(pageKey,String(low+1));
-    }}>{Array.from({length:doc.numPages},(_,i)=><div className="pdf-sheet" key={i} data-page={i+1} style={{width:(100*zoom)+'%',aspectRatio:String(1/ratio)}}>{width>0 && visible.includes(i+1) && <Page key={theme} theme={theme} doc={doc} n={i+1} width={width*zoom}/>}</div>)}</div>
+    }}>{Array.from({length:doc.numPages},(_,i)=><div className="pdf-sheet" key={i} data-page={i+1} style={{width:(100*zoom)+'%',aspectRatio:String(1/ratio)}}>{width>0 && visible.includes(i+1) && <div className="pdf-page-surface"><Page theme={theme} doc={doc} n={i+1} width={width*zoom}/><PdfMarks actions={actions} doc={doc} n={i+1} width={width*zoom} pageKey={profileStorageKey('highlight.'+id+'.'+(i+1))} tool={tool==='mark' && current!==i+1?'read':tool}/></div>}</div>)}</div>
     </>}</main>
       <footer className="tj-desk-dock">
         <div className="tj-reading-track"><span style={{width:doc?(current/doc.numPages*100)+'%':'0'}}/></div>
