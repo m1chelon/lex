@@ -52,3 +52,17 @@ it('cria assertivas I, II e III com uma única combinação correta', () => {
   }
 });
 
+
+it('preserva o alcance da negação ao inverter uma proibição', () => {
+  const traps = cebraspeTraps(unit('O agente não poderá delegar a atribuição.'));
+  expect(traps.map(t => t.text)).toEqual(['O agente poderá delegar a atribuição.']);
+});
+
+it('explica quais assertivas invalidam cada combinação oferecida', () => {
+  const {law, art} = getArticle('cpc.205')!;
+  for (let seed = 0; seed < 50; seed++) {
+    const q = buildAssertivas(law, art, art.units[0], String(seed))!;
+    expect(q.mutations.length).toBeGreaterThan(0);
+    expect(q.options.filter(o => !o.correct).every(o => /afirmativa [IV]+/.test(o.why ?? ''))).toBe(true);
+  }
+});

@@ -12,13 +12,13 @@ import { COURSE_NAME, getPlan, scopeToFocus } from '../learn/plan';
 import type { AreaId } from '../core/areas';
 import { corrigir, desempenhoDisciplinas, editalQuestionCount, EDITAL_SIMULADO, finishSimulado, gerarSimulado, gerarSimuladoEdital, isSimuladoAnswerCorrect, letra, listSimulados, loadSimulado, simuladoDeadline, simuladoErrors, updateSimulado, type Estilo, type Simulado } from '../learn/simulado';
 import { getArticle, articleTitle } from '../data/corpus';
-import { CONCEPTS } from '../content/concepts';
+import { findLawConcept } from '../content/lawCases';
 import { Mascot, MascotQuestion } from '../ui/Mascot';
 import { LegalReference } from '../ui/LegalReference';
 
 const ESTILOS: { id: Estilo; label: string; desc: string; minPorQ: number }[] = [
-  { id: 'leiseca', label: 'Lei seca', desc: '5 alternativas sobre prazos, limites, requisitos, competências e exceções da legislação.', minPorQ: 2.5 },
-  { id: 'cebraspe', label: 'Certo/Errado', desc: 'Estilo CEBRASPE: itens com as armadilhas da banca (dever × faculdade, proibição × permissão, ressalva suprimida, prazo e quórum trocados). Uma errada anula uma certa; deixe em branco se não souber.', minPorQ: 1.5 },
+  { id: 'leiseca', label: 'Lei seca (VUNESP)', desc: '5 alternativas sobre prazos, limites, requisitos, competências e exceções da legislação.', minPorQ: 2.5 },
+  { id: 'cebraspe', label: 'Certo/Errado (Cebraspe)', desc: 'Estilo CEBRASPE: itens com as armadilhas da banca (dever × faculdade, proibição × permissão, ressalva suprimida, prazo e quórum trocados). Uma errada anula uma certa; deixe em branco se não souber.', minPorQ: 1.5 },
   { id: 'fgv', label: 'Casos (FGV)', desc: 'Estilo FGV: situação-problema e julgamento de assertivas (I, II e III), com 5 alternativas. Usa o banco de casos verificados e casos gerados do texto oficial.', minPorQ: 3 },
 ];
 
@@ -325,13 +325,13 @@ function SimuladoResult({ s }: { s: Simulado }) {
             {q.contextoLegal && <p className="small muted" style={{ whiteSpace: 'pre-line' }}>{q.contextoLegal}</p>}
             {q.texto && <p className="small law" style={{ fontSize: 14.5, whiteSpace: 'pre-line' }}>{q.texto}</p>}
             {q.estilo === 'cebraspe' ? (
-              <p className="small">Gabarito: <strong>{q.ce === 'C' ? 'Certo' : 'Errado'}</strong>{a ? ` · sua resposta: ${a === 'C' ? 'Certo' : 'Errado'}` : ''}{q.mutation && <><br /><CType k="incorreto" /> {q.mutation.note}</>}</p>
+              <p className="small">Gabarito: <strong>{q.ce === 'C' ? 'Certo' : 'Errado'}</strong>{a ? ` · sua resposta: ${a === 'C' ? 'Certo' : 'Errado'}` : ''}{q.explicacao && <><br />{q.explicacao}</>}{q.mutation && <><br /><CType k="incorreto" /> {q.mutation.note}</>}</p>
             ) : (
               ((diff) => q.options!.map((o, j) => <p key={o.id} className="small" style={{ color: o.correct ? 'var(--ok)' : o.id === a ? 'var(--bad)' : 'var(--text-2)', lineHeight: 1.45 }}><strong>{letra(j)})</strong> {withDiff(o.text, diff)}{(o.correct || o.id === a) && o.why ? <span className="xsmall" style={{ display: 'block', opacity: 0.85 }}>{o.why}</span> : null}</p>))(optionDiffs(q.options!.map((o) => o.text)))
             )}
             {q.officialText && <div className="law-art" style={{ padding: 12 }}><CType k="oficial" /><p className="law" style={{ fontSize: 15, marginTop: 6, whiteSpace: 'pre-line' }}>{q.officialText}</p></div>}
             {art && <button className="small gold" style={{ alignSelf: 'flex-start' }} onClick={() => nav.push({ name: 'article', id: art.art.id, unitId: q.unitId })}>{articleTitle(art.law.id, art.art)} ›</button>}
-            {q.conceptId && <span className="xsmall muted">Fundamentação: {CONCEPTS.find((x) => x.id === q.conceptId)?.refs.map((r) => `${r.law} art. ${r.art}`).join(', ')}</span>}
+            {q.conceptId && <span className="xsmall muted">Fundamentação: {findLawConcept(q.conceptId)?.refs.map((r) => `${r.law} art. ${r.art}`).join(', ')}</span>}
           </div>
         );
       })}

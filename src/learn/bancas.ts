@@ -55,6 +55,8 @@ export function cebraspeTraps(unit: Unit): Mutation[] {
   for (const swap of SWAPS) {
     const match = swap.re.exec(unit.t);
     if (!match) continue;
+    // A negação pertence ao modal inteiro ("não poderá").
+    if (/não\s+$/iu.test(unit.t.slice(0, match.index))) continue;
     const to = match[0].replace(swap.re, swap.to);
     out.push({ text: unit.t.slice(0, match.index) + to + unit.t.slice(match.index + match[0].length),
       from: match[0], to, kind: 'sentido', dim: 'literal', priority: 2, note: swap.why });
@@ -123,7 +125,8 @@ export function buildAssertivas(law: LawDoc, art: Article, unit: Unit, seed: str
   if (truth.every(Boolean)) {
     const changeable = statements.map((s, i) => s.changes.length ? i : -1).filter((i) => i >= 0);
     if (!changeable.length) return null;
-    truth = truth.map((t, i) => i === changeable[Math.floor(r() * changeable.length)] ? false : t);
+    const changedIndex = changeable[Math.floor(r() * changeable.length)];
+    truth[changedIndex] = false;
   }
   if (truth.every((t) => !t)) truth[0] = true;
   const used: Mutation[] = [];
@@ -135,11 +138,16 @@ export function buildAssertivas(law: LawDoc, art: Article, unit: Unit, seed: str
   });
   const roman = ['I', 'II', 'III'];
   const correctLabel = COMBOS.find(([, combo]) => combo.every((v, i) => v === truth[i]))![0];
-  const wrong = shuffle(COMBOS.filter(([label]) => label !== correctLabel), r).slice(0, 4);
+  const distance = (combo: boolean[]) => combo.filter((value, i) => value !== truth[i]).length;
+  const wrong = shuffle(COMBOS.filter(([label]) => label !== correctLabel), r)
+    .sort((a, b) => distance(a[1]) - distance(b[1])).slice(0, 4);
   const explain = statements.map((s, i) => `${roman[i]} (${unitPath(s.art, s.unit)}): ${truth[i] ? 'correta' : 'incorreta'}.`).join(' ');
   const options = shuffle([
     { id: 'ok', text: correctLabel, correct: true, why: explain + (used.length ? ' ' + used.map((m) => m.note).join(' ') : '') },
-    ...wrong.map(([label], i) => ({ id: `c${i}`, text: label, correct: false })),
+    ...wrong.map(([label, combo], i) => ({ id: `c${i}`, text: label, correct: false,
+      why: combo.flatMap((included, j) => included === truth[j] ? [] : [
+        `A afirmativa ${roman[j]} ${included ? 'foi incluída, mas está incorreta' : 'foi omitida, mas está correta'} (${unitPath(statements[j].art, statements[j].unit)}).`
+      ]).join(' ') })),
   ], r);
   return {
     id: `S:${unit.id}:III`,
