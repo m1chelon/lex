@@ -45,19 +45,25 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
   for (const m of lessons) {
     if (!m || !/^[a-f0-9]{64}$/.test(m.id) || typeof m.title !== 'string' || typeof m.subject !== 'string' || !entries.has('aulas/'+m.id+'.gz') || !entries.has(m.pdf)) throw Error('O pacote contém uma aula incompleta.');
   }
-  const ids = lessons.map(m => m.id);
-  await contentDB.transaction('rw', contentDB.catalog, contentDB.data, contentDB.pdf, async () => {
-    await contentDB.catalog.bulkPut(lessons, ids);
-    await contentDB.data.bulkPut(ids.map(id => entries.get('aulas/'+id+'.gz')!), ids);
-    const totalBytes = lessons.reduce((sum, lesson) => sum + entries.get(lesson.pdf)!.size, 0);
-    let savedBytes = 0;
-    for (let i = 0; i < lessons.length; i += 4) {
-      const files = lessons.slice(i, i + 4).map(lesson => entries.get(lesson.pdf)!);
-      await contentDB.pdf.bulkPut(files, ids.slice(i, i + 4));
-      savedBytes += files.reduce((sum, pdf) => sum + pdf.size, 0);
-      report?.(15 + Math.floor(84 * savedBytes / Math.max(1, totalBytes)));
-    }
-  });
+  report?.(15);
+  const totalBytes = lessons.reduce((sum, lesson) =>
+    sum + entries.get(lesson.pdf)!.size + entries.get('aulas/'+lesson.id+'.gz')!.size, 0);
+  let savedBytes = 0;
+  // Detach each payload from the large ZIP before IndexedDB clones the blob.
+  // Read outside the transaction so slow file providers cannot invalidate it.
+  for (const lesson of lessons) {
+    const source = entries.get(lesson.pdf)!;
+    const data = entries.get('aulas/'+lesson.id+'.gz')!;
+    const pdfBlob = new Blob([await source.arrayBuffer()], {type:'application/pdf'});
+    const dataBlob = new Blob([await data.arrayBuffer()]);
+    await contentDB.transaction('rw', contentDB.pdf, contentDB.data, async () => {
+      await contentDB.pdf.put(pdfBlob, lesson.id);
+      await contentDB.data.put(dataBlob, lesson.id);
+    });
+    savedBytes += source.size + data.size;
+    report?.(15 + Math.floor(84 * savedBytes / Math.max(1, totalBytes)));
+  }
+  await contentDB.catalog.bulkPut(lessons, lessons.map(lesson => lesson.id));
   report?.(100);
 }
 

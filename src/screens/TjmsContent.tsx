@@ -116,7 +116,11 @@ export function TjmsContent({exam}:{exam:Exam}) {
     if(!file)return;
     setInstallPercent(0);setBusy(true);setMessage('Instalando as aulas neste aparelho…');
     try{await installContent(file,exam,setInstallPercent);setMessage('100% · Pacote instalado.');}
-    catch(e){setMessage(e instanceof Error?e.message:'Falha ao instalar o pacote.');}
+    catch(e){
+      if(e instanceof Error && e.name==='QuotaExceededError')setMessage('Espaço insuficiente no aparelho. Libere espaço e selecione o ZIP novamente.');
+      else if(e instanceof Error && e.name==='NotReadableError')setMessage('O celular perdeu acesso ao arquivo. Salve o ZIP em Downloads e selecione a cópia local.');
+      else setMessage(e instanceof Error?e.message:'Falha ao instalar o pacote.');
+    }
     finally{setInstallPercent(null);setBusy(false);if(fileInput.current)fileInput.current.value='';}
   }
   async function open(meta:LessonInfo){
