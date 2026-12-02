@@ -14,7 +14,7 @@ const STEPS: Step[] = [
   { target: '[data-tour="today"]', title: 'Seu estudo', text: 'Confira os artigos praticados e as revisões do seu plano. Em “Continue estudando”, você pode voltar ao próximo artigo.', tab: 'home' },
   { target: '[data-tour="tab-direito"]', title: 'Leis', text: 'A lei seca completa, por ramo: Constitucional, Penal, Eleitoral… Leia a lei ou toque em Treinar.' },
   { target: '[data-tour="tab-cursos"]', title: 'Concursos', text: 'Acompanhe seus acertos e revisões por disciplina nos editais do TJSP e do TJMS.' },
-  { target: '[data-tour="tab-map"]', title: 'Progresso', text: 'Sua carreira, o mapa de domínio, a folha de ponto e a liga da semana.' },
+  { target: '[data-tour="tab-calendar"]', title: 'Calendário e progresso', text: 'Planeje seus estudos e acompanhe sua carreira, o mapa de domínio, a folha de ponto e a liga da semana.' },
   { target: '[data-tour="bell"]', title: 'Seus avisos', text: 'Revisões pendentes, ofensiva em risco, ponto do dia: tudo o que precisa da sua atenção.', tab: 'home' },
   { title: 'Pronto!', text: 'Errar faz parte: cada erro volta na hora certa para você fixar. Bora escolher o que estudar?' },
 ];

@@ -16,12 +16,11 @@ import { startAmbient } from './ui/ambient';
 import { PomodoroIsland } from './ui/Pomodoro';
 import { Tour } from './ui/Tour';
 import { WeatherLayer } from './ui/WeatherLayer';
-import { ICalendar, IBook, IClipboard, IHome, IPlay, IProgressChart, IScale, IUser } from './ui/icons';
+import { ICalendar, IBook, IClipboard, IHome, IPlay, IScale, IUser } from './ui/icons';
 import { loadSession } from './learn/session';
 import { TermSheet } from './screens/TermSheet';
 import { Home } from './screens/Home';
 import { VadeHome, RamoScreen, LawLibraryScreen, LawScreen, ArticleScreen, SearchScreen, FavoritesScreen } from './screens/Vade';
-import { MapScreen } from './screens/MapScreen';
 import { Me } from './screens/Me';
 import { SessionScreen } from './screens/Session';
 import { LessonScreen } from './screens/Lesson';
@@ -46,11 +45,10 @@ export function useCorpusVersion() { return useSyncExternalStore(onCorpus, corpu
 
 const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'home', label: 'Início', Icon: IHome },
+  { id: 'calendar', label: 'Calendário', Icon: ICalendar },
   { id: 'direito', label: 'Leis', Icon: IScale },
   { id: 'cursos', label: 'Concursos', Icon: IClipboard },
   { id: 'formacao', label: 'Cursos', Icon: IBook },
-  { id: 'calendar', label: 'Calendário', Icon: ICalendar },
-  { id: 'map', label: 'Progresso', Icon: IProgressChart },
 ];
 
 function TabScreen({ tab }: { tab: Tab }) {
@@ -60,7 +58,7 @@ function TabScreen({ tab }: { tab: Tab }) {
     case 'direito': return <VadeHome />;
     case 'cursos': return <ConcursosScreen />;
     case 'formacao': return <DoctrineCatalog />;
-    case 'map': return <MapScreen />;
+    case 'map': return <StudyCalendar root initialView="progress"/>;
     case 'me': return <Me />;
   }
 }
@@ -102,8 +100,8 @@ function PlannerRoute({ active }: { active: boolean }) {
 
 function TabBar({ tab }: { tab: Tab }) {
   const tabBtn = ({ id, label, Icon }: (typeof TABS)[number]) => (
-    <button key={id} className="tab" data-tour={`tab-${id}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab(id); }}>
-      {tab === id && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() ? { duration: 0 } : spring} />}
+    <button key={id} className="tab" data-tour={`tab-${id}`} aria-current={(tab==='map'?'calendar':tab) === id ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab(id); }}>
+      {(tab==='map'?'calendar':tab) === id && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() ? { duration: 0 } : spring} />}
       <Icon size={24} />
       <span className="tab-label">{label}</span>
     </button>
@@ -112,12 +110,12 @@ function TabBar({ tab }: { tab: Tab }) {
     <nav className="tabbar-wrap" aria-label="Navegação principal">
       <div className="tabbar glass fab-bar">
         <div className="nav-brand"><span className="nav-mark"><IScale size={21} /></span><span>LEX</span></div>
-        {TABS.slice(0, 2).map(tabBtn)}
+        {TABS.slice(0, 3).map(tabBtn)}
         <button className="tab fab" data-tour="play" onClick={quickPlay}>
           <span className="fab-btn"><IPlay size={24} /></span>
           <span className="tab-label fab-label">Jogar</span>
         </button>
-        {TABS.slice(2).map(tabBtn)}
+        {TABS.slice(3).map(tabBtn)}
         <button className="tab nav-profile" aria-current={tab === 'me' ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab('me'); }}>
           {tab === 'me' && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() ? { duration: 0 } : spring} />}
           <IUser size={21} /><span className="tab-label">Perfil</span>
