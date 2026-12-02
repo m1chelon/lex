@@ -430,7 +430,7 @@ export async function finishSimulado(id: string): Promise<Simulado> {
         const answer = question.options?.find((option) => option.correct);
         const [, , format] = question.id.split(':');
         await recordAnswer({
-          cardId: question.doctrineKey ?? (question.conceptId ? `C:${question.conceptId}` : question.id),
+          exam:result.edital ?? result.area, subject:question.disciplina, cardId: question.doctrineKey ?? (question.conceptId ? `C:${question.conceptId}` : question.id),
           base: question.doctrineKey ? { dim: 'conceitual', type: 'doctrine' }
             : { articleId: question.articleId, unitId: question.unitId, conceptId: question.conceptId, dim: simuladoDimension(question), type: 'simulado' },
           correct: isSimuladoAnswerCorrect(question, given),

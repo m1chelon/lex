@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { db } from '../data/db';
+import { databases, type Exam, type LessonInfo } from '../data/tjmsContent';
+import { activeProfile, profileStorageKey } from '../data/profiles';
+import { SOURCES } from '../core/sources';
+import { dayKey } from '../learn/mood';
+import { courseTopics, topicoLabel } from '../learn/plan';
+import { WEEKDAYS, plannerDate, plannerDateKey, weekStart } from '../learn/planner';
+import type { Activity, Track } from '../learn/calendar';
+import { PageHeader, toast } from '../ui/primitives';
+import { Mascot } from '../ui/Mascot';
+import { ICalendar, IChevL, IChevR, IClock, IProgressChart } from '../ui/icons';
+import { nav } from '../ui/nav';
+import './studyCalendar.css';
+
+type View='month'|'plan'|'stats';
+type Action='Leitura'|'Questões'|'Revisão';
+type Block={id:string;day:string;exam:Exam;subject:string;minutes:number;action:Action;lesson?:string;topic?:string;fixed?:boolean;done?:boolean};
+const exams:Exam[]=['tjms','tjsp'];
+const trackOptions:Track[]=['Conteúdo','Lei seca','Simulado'];
+const total=(rows:Activity[])=>rows.reduce((a,r)=>({n:a.n+r.attempts,ok:a.ok+r.hits,rev:a.rev+r.retries,recovered:a.recovered+r.recovered}),{n:0,ok:0,rev:0,recovered:0});
+const label=(day:string)=>plannerDate(day).toLocaleDateString('pt-BR',{day:'numeric',month:'short'});
+function saved<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(profileStorageKey(key)) ?? 'null') ?? fallback;}catch{return fallback;}}
+function save(key:string,value:unknown){localStorage.setItem(profileStorageKey(key),JSON.stringify(value));}
+function launch(b:Block){
+  if(b.lesson)nav.push({name:'planned-lesson',exam:b.exam,lesson:b.lesson,action:b.action});
+  else nav.push({name:'session',config:{area:b.exam,focus:'topico:'+b.topic,mode:b.action==='Leitura'?'aprender':'memorizar',minutes:b.minutes}});
+}
+async function history(){
+  const records=(await db.kv.where('key').startsWith('calendar.activity.').toArray()).map(r=>r.value as Activity);
+  const grouped=new Map<string,Activity>();
+  const seen=new Set<string>();
+  for(const r of await db.reviews.orderBy('at').toArray()){
+    const exam=r.exam ?? 'geral', law=r.articleId?.split('.')[0];
+    const topic=exam==='geral'?undefined:courseTopics(exam).find(t=>law && t.laws.includes(law));
+    const subject=topicoLabel(r.subject || topic?.topico || SOURCES.find(s=>s.id===law)?.ramo || 'Estudo geral');
+    const day=dayKey(new Date(r.at)),track=r.mode==='simulado'?'Simulado':'Lei seca';
+    const key=JSON.stringify([day,exam,subject,track]);
+    const item=grouped.get(key) ?? {day,exam,subject,title:subject,track,attempts:0,hits:0,retries:0,recovered:0,pages:[]};
+    if(r.repeated ?? seen.has(r.cardId)){item.retries++;item.recovered+=Number(r.correct);}
+    else {item.attempts++;item.hits+=Number(r.correct);}
+    seen.add(r.cardId);grouped.set(key,item);
+  }
+  return records.concat([...grouped.values()]);
+}
+export function StudyCalendar({initialExam,initialView='month'}:{initialExam?:Exam;initialView?:View}){
+  const today=dayKey();
+  const [view,setView]=useState<View>(initialView),[exam,setExam]=useState<Exam>(initialExam ?? 'tjms');
+  const [all,setAll]=useState(!initialExam),[day,setDay]=useState(today);
+  const [rows,setRows]=useState<Activity[]>([]),[lessons,setLessons]=useState<LessonInfo[]>([]);
+  const [blocks,setBlocks]=useState<Block[]>(()=>saved('calendar.blocks',[]));
+  const [hours,setHours]=useState<number[]>(()=>saved('calendar.hours',[1,1,1,1,1,0,0]));
+  const [preview,setPreview]=useState<Block[]|null>(null),[period,setPeriod]=useState(30),[track,setTrack]=useState('');
+  const [chosen,setChosen]=useState(''),[action,setAction]=useState<Action>('Questões'),[minutes,setMinutes]=useState(30);
+  const [week,setWeek]=useState(weekStart(today));
+  useEffect(()=>{const sub=liveQuery(history).subscribe({next:setRows,error:()=>toast('Falha ao carregar o histórico.')});return ()=>sub.unsubscribe();},[]);
+  useEffect(()=>{setLessons([]);const sub=liveQuery(()=>databases[exam].catalog.toArray()).subscribe(setLessons);return ()=>sub.unsubscribe();},[exam]);
+  const topics=courseTopics(exam);
+  const subjects=[...new Set([...topics.map(t=>topicoLabel(t.topico)),...lessons.map(l=>l.subject)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const subject=subjects.includes(chosen)?chosen:subjects[0];
+  const goal=Number(JSON.parse(localStorage.getItem('lex.'+exam+'.'+activeProfile.id+'.prefs') || '{}').target) || 80;
+  const examRows=rows.filter(r=>r.exam===exam);
+  const scores=[...new Set([...subjects,...examRows.map(r=>r.subject)])].map(name=>{
+    const records=examRows.filter(r=>r.subject===name && (!period || r.day>=plannerDateKey(today,1-period)) && (!track || track===r.track));
+    const sum=total(records),pct=sum.n?Math.round(100*sum.ok/sum.n):null;
+    return {name,records,...sum,pct};
+  }).sort((a,b)=>(a.pct ?? 101)-(b.pct ?? 101));
+  const dayRows=rows.filter(r=>all || r.exam===exam),visibleBlocks=blocks.filter(b=>all || b.exam===exam);
+  function commit(next:Block[]){save('calendar.blocks',next);setBlocks(next);setPreview(null);}
+  function makeBlock(name:string,date:string,length:number,kind:Action):Block{
+    const candidates=lessons.filter(l=>l.subject===name);
+    const recent=examRows.filter(r=>r.subject===name && r.id).sort((a,b)=>b.day.localeCompare(a.day));
+    const lesson=candidates.find(l=>l.id===recent.find(r=>kind!=='Revisão' || r.attempts>r.hits)?.id) ?? candidates[0];
+    return {id:crypto.randomUUID(),exam,subject:name,day:date,minutes:length,action:kind,lesson:lesson?.id,topic:topics.find(t=>topicoLabel(t.topico)===name)?.topico};
+  }
+  function redistribute(){
+    const next=[...blocks];
+    let moved=0;
+    for(const pending of blocks.filter(b=>b.exam===exam && b.day<today && !b.done && !b.fixed)){
+      for(let i=0;i<7;i++){
+        const date=plannerDateKey(week,i);
+        const used=next.filter(b=>b.day===date).reduce((n,b)=>n+b.minutes,0);
+        if(date>=today && used+pending.minutes<=hours[i]*60){
+          next[next.indexOf(pending)]={...pending,day:date};
+          moved++;break;
+        }
+      }
+    }
+    if(moved)commit(next);
+    toast(moved?moved+' blocos redistribuídos.':'Nenhum bloco pendente cabe nesta semana.');
+  }
+  function generate(){
+    const counts=new Map<string,number>();
+    const priority=(s:string)=>{
+      const history=examRows.filter(r=>r.subject===s),sum=total(history);
+      const last=history.map(r=>r.day).sort().at(-1);
+      return (counts.get(s) || 0)*100 + (sum.n>=5 && sum.ok/sum.n*100<goal?-15:0) + (last && last>=plannerDateKey(today,-6)?10:0);
+    };
+    const draft:Block[]=[];
+    for(let i=0;i<7;i++){
+      const date=plannerDateKey(week,i);
+      if(date<today)continue;
+      const occupied=blocks.filter(b=>b.day===date && (b.exam!==exam || b.fixed || b.done)).reduce((n,b)=>n+b.minutes,0);
+      let left=Math.max(0,Math.round(hours[i]*60)-occupied);
+      while(left>0 && subjects.length){
+        const name=[...subjects].sort((a,b)=>priority(a)-priority(b))[0];
+        const stats=total(examRows.filter(r=>r.subject===name));
+        const length=Math.min(left,40);
+        draft.push(makeBlock(name,date,length,stats.n>=5 && stats.ok/stats.n*100<goal?'Revisão':'Questões'));
+        counts.set(name,(counts.get(name) || 0)+1);left-=length;
+      }
+    }
+    setPreview(draft);
+  }
+  const month=plannerDate(day);month.setDate(1);
+  const first=weekStart(dayKey(month)),daysInMonth=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+  const cells=Math.ceil(((month.getDay()+6)%7+daysInMonth)/7)*7;
+  const jumpMonth=(n:number)=>setDay(dayKey(new Date(month.getFullYear(),month.getMonth()+n,1)));
+  function selectExam(next:Exam){setExam(next);setAll(false);setPreview(null);setChosen('');}
+  const accumulated=lessons.flatMap(l=>{
+    const p=JSON.parse(localStorage.getItem('lex.'+exam+'.v2.'+activeProfile.id+'.'+l.id) || '{}');
+    const pct=p.accuracy ?? p.score;
+    return typeof pct==='number'?[{lesson:l,pct}]:[];
+  });
+  const dateRows=dayRows.filter(r=>r.day===day);
+  const dateBlocks=visibleBlocks.filter(b=>b.day===day);
+  const blockLine=(b:Block)=><div className="agenda-item" key={b.id}><strong>{b.subject} <small>{b.exam.toUpperCase()}</small></strong><span>{b.action} · {b.minutes} min {b.done?'· Concluído':''}</span></div>;
+  return <div className="stack cal-screen"><PageHeader title={view==='month'?'Calendário de estudos':view==='plan'?'Planejar semana':'Raio X do concurso'} sub={view==='month'?'Seu estudo dia a dia':exam.toUpperCase()}/>
+    <div className="cal-tabs">{([['month','Calendário',ICalendar],['plan','Planner',IClock],['stats','Raio X',IProgressChart]] as const).map(([id,text,Icon])=><button key={id} aria-pressed={id===view} onClick={()=>setView(id)}><Icon size={16}/>{text}</button>)}</div>
+    <div className="row">{view==='month' && <button className="btn btn-sm" aria-pressed={all} onClick={()=>setAll(true)}>Todos</button>}{exams.map(e=><button key={e} className="btn btn-sm" aria-pressed={(!all || view!=='month') && exam===e} onClick={()=>selectExam(e)}>{e.toUpperCase()}</button>)}</div>
+    {view==='month' && <><section className="card"><div className="row between"><button aria-label="Mês anterior" className="icon-btn" onClick={()=>jumpMonth(-1)}><IChevL/></button><strong>{month.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</strong><button aria-label="Próximo mês" className="icon-btn" onClick={()=>jumpMonth(1)}><IChevR/></button></div>
+    <div className="cal-grid">{WEEKDAYS.map(d=><small key={d}>{d.slice(0,3)}</small>)}{Array.from({length:cells},(_,i)=>{
+      const date=plannerDateKey(first,i),actual=[...new Set(dayRows.filter(r=>r.day===date).map(r=>r.subject))],planned=[...new Set(visibleBlocks.filter(b=>b.day===date).map(b=>b.subject))];
+      const tags=[...actual.map(s=>({s,p:false})),...planned.map(s=>({s,p:true}))];
+      return <button key={date} aria-label={date+' '+tags.map(t=>t.s).join(', ')} aria-pressed={day===date} className={date.slice(0,7)!==day.slice(0,7)?'outside':''} onClick={()=>setDay(date)}><b>{Number(date.slice(-2))}</b>{tags.slice(0,2).map(t=><em className={t.p?'planned':''} key={String(t.p)+t.s}>{t.s.replace(/^Direito /i,'')}</em>)}{tags.length>2 && <small>+{tags.length-2}</small>}</button>;
+    })}</div><button className="btn btn-sm" onClick={()=>setDay(today)}>Hoje</button></section>
+    <h2 className="title-m">Agenda de {label(day)}</h2>{!dateRows.length && !dateBlocks.length && <p className="muted">Dia livre para planejar.</p>}
+    {[...new Set(dateRows.map(r=>r.exam+'|'+r.subject))].map(key=>{
+      const group=dateRows.filter(r=>r.exam+'|'+r.subject===key),sum=total(group),n=sum.n+sum.rev;
+      return <div className="agenda-item" key={key}><strong>{group[0].subject} · {group[0].exam==='geral'?'Estudo geral':group[0].exam.toUpperCase()}</strong><span>{n?n+' questões · '+Math.round(100*(sum.ok+sum.recovered)/n)+'% de acerto':'Leitura'}</span></div>;
+    })}
+    {dateRows.map((r,i)=>{const n=r.attempts+r.retries;return <div className="card agenda-item" key={i}><strong>{r.subject} · {r.exam==='geral'?'Estudo geral':r.exam.toUpperCase()}</strong><span>{r.title} · {r.track}</span>{n>0 && <b>{n} questões · {Math.round(100*(r.hits+r.recovered)/n)}% de acerto</b>}{r.pages.length>0 && <small>Páginas visitadas · {r.pages.slice().sort((a,b)=>a-b).join(', ')}</small>}</div>;})}
+    {dateBlocks.map(b=><div className="card" key={b.id}>{blockLine(b)}<div className="cal-tools"><select value={b.subject} aria-label="Trocar matéria do bloco" onChange={e=>commit(blocks.map(v=>v.id===b.id?{...makeBlock(e.target.value,b.day,b.minutes,b.action),id:b.id,fixed:true}:v))}>{(b.exam===exam?subjects:[b.subject]).map(s=><option key={s}>{s}</option>)}</select><button onClick={()=>launch(b)}>Começar</button><button onClick={()=>commit(blocks.map(v=>v.id===b.id?{...v,done:!v.done}:v))}>{b.done?'Reabrir':'Concluir'}</button><button onClick={()=>commit(blocks.map(v=>v.id===b.id?{...v,fixed:!v.fixed}:v))}>{b.fixed?'Desafixar':'Fixar'}</button><input aria-label="Mover bloco" type="date" value={b.day} onChange={e=>e.target.value && commit(blocks.map(v=>v.id===b.id?{...v,day:e.target.value,fixed:true}:v))}/><button onClick={()=>commit(blocks.filter(v=>v.id!==b.id))}>Remover</button></div></div>)}
+    <section className="card stack"><h3>Planejar este dia · {exam.toUpperCase()}</h3><select aria-label="Matéria" value={subject} onChange={e=>setChosen(e.target.value)}>{subjects.map(s=><option key={s}>{s}</option>)}</select><div className="cal-tools"><select aria-label="Atividade" value={action} onChange={e=>setAction(e.target.value as Action)}>{['Questões','Revisão','Leitura'].map(k=><option key={k}>{k}</option>)}</select><label><input type="number" min="1" max="1440" value={minutes} onChange={e=>setMinutes(Number(e.target.value))}/> min</label><button disabled={!subject || minutes<1 || minutes>1440} onClick={()=>{commit([...blocks,{...makeBlock(subject,day,minutes,action),fixed:true}]);toast('Bloco adicionado.');}}>Adicionar</button></div></section></>}
+    {view==='plan' && <><div className="cal-capi"><Mascot size={54}/><strong>Quanto tempo você tem para estudar em cada dia?</strong></div><section className="card stack"><div className="row between"><button className="icon-btn" aria-label="Semana anterior" onClick={()=>{setWeek(plannerDateKey(week,-7));setPreview(null);}}><IChevL/></button><b>{label(week)} — {label(plannerDateKey(week,6))}</b><button className="icon-btn" aria-label="Próxima semana" onClick={()=>{setWeek(plannerDateKey(week,7));setPreview(null);}}><IChevR/></button></div>
+    {WEEKDAYS.map((d,i)=><label className="row between" key={d}>{d}<span><input aria-label={'Horas de '+d} type="number" min="0" max="24" step="0.25" value={hours[i]} onChange={e=>{const next=hours.map((h,j)=>i===j?Math.min(24,Math.max(0,Number(e.target.value))):h);setHours(next);save('calendar.hours',next);setPreview(null);}}/> h</span></label>)}<button className="btn" onClick={()=>{const next=hours.map((h,i)=>i<5?hours[0]:h);setHours(next);save('calendar.hours',next);setPreview(null);}}>Repetir segunda nos dias úteis</button><button className="btn btn-primary" onClick={generate}>Gerar prévia da semana</button><button className="btn" onClick={redistribute}>Redistribuir pendências</button></section>
+    {preview && <section className="card stack"><h3>Prévia · {exam.toUpperCase()}</h3>{preview.length===0?<p>Sem tempo disponível nos dias restantes desta semana.</p>:preview.map(b=><div key={b.id}><small>{label(b.day)}</small>{blockLine(b)}</div>)}{!!preview.length && <button className="btn btn-primary" onClick={()=>{commit([...blocks.filter(b=>b.exam!==exam || b.fixed || b.done || b.day<today || b.day<week || b.day>plannerDateKey(week,6)),...preview]);setDay(preview[0].day);setAll(false);setView('month');}}>Salvar semana</button>}</section>}</>}
+    {view==='stats' && <><div className="cal-tools"><select aria-label="Período" value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={0}>Todo o histórico</option></select><select aria-label="Modalidade" value={track} onChange={e=>setTrack(e.target.value)}><option value="">Todas as modalidades</option>{trackOptions.map(t=><option key={t}>{t}</option>)}</select></div><div className="cal-capi"><Mascot mood="think" size={52}/><strong>{scores.find(s=>s.n>=5 && s.pct!<goal)?.name ? 'Priorize '+scores.find(s=>s.n>=5 && s.pct!<goal)!.name+' na próxima revisão.' : 'Acompanhe sua primeira tentativa e as revisões por matéria.'}</strong></div>
+    {accumulated.length>0 && (!track || track==='Conteúdo') && <details className="card"><summary><strong>Resultado acumulado das aulas</strong><span>{accumulated.length} aulas</span></summary>{accumulated.map(a=><p key={a.lesson.id}>{a.lesson.subject} · {a.lesson.title} · {Math.round(a.pct)}%</p>)}</details>}
+    {scores.map(s=>{const status=!s.n?'Sem tentativas':s.n<5?'Poucas respostas':s.pct!>=goal?'Meta atingida':s.pct!>=goal-10?'Próxima da meta':'Priorizar revisão';return <details className="card" key={s.name}><summary><strong>{s.name}</strong><small style={{color:s.n<5?'var(--muted)':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}>{status}</small><b>{s.pct===null?'—':s.pct+'%'}</b></summary><div className="cal-meter" style={{color:s.n<5?'#a6afc4':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}><i style={{width:(s.pct ?? 0)+'%'}}/><em style={{left:goal+'%'}}/></div><p>{status} · Meta {goal}%</p><p>Primeiras tentativas · {s.ok}/{s.n} acertos</p><p>Revisões · {s.recovered}/{s.rev} acertos</p>{[...new Set(s.records.map(r=>r.title))].map(title=>{const sum=total(s.records.filter(r=>r.title===title));return <small key={title}>{title} · {sum.n-sum.ok} erros iniciais<br/></small>;})}<button className="btn btn-sm" onClick={()=>{setChosen(s.name);setAction('Revisão');setAll(false);setView('month');}}>Planejar revisão</button>{!!s.n && (subjects.includes(s.name)) && <button className="btn btn-sm" onClick={()=>launch(makeBlock(s.name,today,20,'Revisão'))}>Revisar agora</button>}</details>;})}</>}
+  </div>;
+}

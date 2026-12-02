@@ -35,6 +35,8 @@ import { LegalScreen } from './screens/Legal';
 import { JogarScreen } from './screens/Jogar';
 import { ConcursosScreen, CursoScreen } from './screens/Cursos';
 import { DoctrineCatalog, DoctrineCourseScreen } from './screens/DoctrineCourses';
+import { TjmsContent } from './screens/TjmsContent';
+import { StudyCalendar } from './screens/StudyCalendar';
 import { PlannerScreen } from './screens/Planner';
 import { CapiShop } from './screens/CapiShop';
 import { FirstProfileScreen, ProfilesScreen } from './screens/Profiles';
@@ -77,6 +79,8 @@ function RouteScreen({ r, active }: { r: Route; active: boolean }) {
     case 'simulado': return <SimuladoConfig area={r.area} focus={r.focus} />;
     case 'jogar': return <JogarScreen scope={r.scope} mode={r.mode} adjust={r.adjust} />;
     case 'doutrina-curso': return <DoctrineCourseScreen id={r.id} moduleId={r.moduleId} />;
+    case 'planned-lesson': return <TjmsContent exam={r.exam} launch={r}/>;
+    case 'calendar': return <StudyCalendar initialExam={r.exam} initialView={r.view}/>;
     case 'planner': return <PlannerRoute active={active} />;
     case 'capi-shop': return <CapiShop />;
     case 'perfis': return <ProfilesScreen />;

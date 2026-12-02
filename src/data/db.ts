@@ -40,6 +40,9 @@ export interface ReviewRow {
   type: string;
   correct: boolean;
   rating: number;
+  exam?: 'tjms'|'tjsp'|'geral';
+  subject?: string;
+  repeated?: boolean;
   guessed?: boolean;
   at: number;
   ms: number;

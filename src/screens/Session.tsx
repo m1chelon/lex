@@ -1,3 +1,5 @@
+import { dayKey } from '../learn/mood';
+import { SOURCES } from '../core/sources';
 import { doctrineLabel, doctrineQuestion } from '../learn/doctrineCourses';
 import { reviewMarkId, setReviewMark } from '../learn/reviewQueue';
 import { TucaLoading } from '../ui/TucaLoading';
@@ -636,7 +638,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             ]);
             capiReaction = latest?.correct === false ? 'recovered' : firstToday ? 'correct' : 'first';
           }
-          const recorded = await recordAnswer({ cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind, given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
+          const recorded = await recordAnswer({ exam:s.config.area, subject:s.config.focus.startsWith('topico:')?s.config.focus.slice(7):undefined, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind, given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
           prevCard.current = recorded.previous;
           reviewId.current = recorded.reviewId;
           if (taskId) await recordPlannerExercise(taskId, ex.key);
@@ -673,6 +675,11 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             const read = await kvGet<string[]>('readArticles', []);
             await db.kv.put({ key: 'readArticles', value: [...new Set([...read, ex.articleId])] });
             const hit = getArticle(ex.articleId);
+            if(hit){
+              const day=dayKey(),exam=s.config.area ?? 'geral';
+              const subject=s.config.focus.startsWith('topico:')?s.config.focus.slice(7).replace(/^\d+\.\s*/,''):SOURCES.find(l=>l.id===hit.law.id)?.ramo ?? hit.law.id;
+              await db.kv.put({key:['calendar.activity.read',day,exam,ex.articleId].join('.'),value:{day,exam,subject,title:articleTitle(hit.law.id,hit.art),track:'Lei seca',attempts:0,hits:0,retries:0,recovered:0,pages:[]}});
+            }
             for (const unit of hit?.art.units ?? []) for (const dim of new Set(findTargets(unit).map((target) => target.dim))) {
               const key = `L:${unit.id}:${dim}`;
               await markSeen(key, { articleId: ex.articleId, unitId: unit.id, dim, type: 'read' });

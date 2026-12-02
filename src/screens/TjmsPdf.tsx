@@ -1,3 +1,5 @@
+import { recordContent } from '../learn/calendar';
+import type { Exam } from '../data/tjmsContent';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -66,7 +68,7 @@ function Page({ doc, n, width, theme }: { theme:string; doc: PDFDocumentProxy; n
   return failed ? <p>Página indisponível. Volte à aula e tente novamente.</p> : <canvas ref={canvas} aria-label={'Página '+n} />;
 }
 
-export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
+export default function TjmsPdf({exam,url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{exam:Exam;url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [actions,setActions]=useState<HTMLDivElement|null>(null);
   const [tool,setTool]=useState<Tool>('read');
@@ -85,6 +87,11 @@ export default function TjmsPdf({url,id,title,subject,count,restart,actionLabel,
   const [doc,setDoc] = useState<PDFDocumentProxy>();
   const [error,setError] = useState(false);
   const [current,setCurrent] = useState(1);
+  useEffect(()=>{
+    if(!doc)return;
+    const timer=setTimeout(()=>{void recordContent(exam,{id,subject,title},undefined,current).catch(()=>{});},1200);
+    return ()=>clearTimeout(timer);
+  },[current,doc,exam,id,subject,title]);
   const [visible,setVisible] = useState<number[]>([]);
   const [width,setWidth] = useState(0);
   const [ratio,setRatio] = useState(1.414);

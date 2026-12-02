@@ -39,7 +39,7 @@ export async function ensureCard(id: string, base: Omit<CardRow, 'id' | 'fsrs' |
 }
 
 /** Registra resposta: atualiza FSRS, degrau de progressão, histórico e calibração. */
-export async function recordAnswer(opts: { cardId: string; base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; stageDelta?: number }) {
+export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'geral'; subject?:string; cardId: string; base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; stageDelta?: number }) {
   return db.transaction('rw', db.cards, db.reviews, db.kv, async () => {
     const now = new Date();
     const row = await ensureCard(opts.cardId, opts.base);
@@ -49,7 +49,7 @@ export async function recordAnswer(opts: { cardId: string; base: Omit<CardRow, '
     const stage = Math.max(0, Math.min(4, row.stage + (opts.stageDelta ?? (opts.correct ? 1 : -1))));
     const updated: CardRow = { ...row, fsrs: next.card, stage, correct: row.correct + (opts.correct ? 1 : 0), wrong: row.wrong + (opts.correct ? 0 : 1) };
     await db.cards.put(updated);
-    const reviewId = await db.reviews.add({ cardId: row.id, articleId: row.articleId, unitId: row.unitId, dim: row.dim, type: opts.type, correct: opts.correct, rating: grade, at: now.getTime(), ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected, target: opts.target });
+    const reviewId = await db.reviews.add({ exam:opts.exam, subject:opts.subject, repeated:row.correct+row.wrong>0, cardId: row.id, articleId: row.articleId, unitId: row.unitId, dim: row.dim, type: opts.type, correct: opts.correct, rating: grade, at: now.getTime(), ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected, target: opts.target });
     // calibração: compara retenção prevista e acerto real nas revisões
     if (row.fsrs.state !== State.New) {
       const previous = (await db.kv.get('calib'))?.value as Calib | undefined ?? DEFAULT_CALIB;

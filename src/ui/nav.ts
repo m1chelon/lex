@@ -17,6 +17,8 @@ export type Route =
   | { name: 'simulado'; area?: import('../core/areas').AreaId; focus?: string }
   | { name: 'jogar'; scope?: import('../learn/plan').PlanScope; mode?: import('../learn/plan').PlanMode; adjust?: boolean }
   | { name: 'doutrina-curso'; id: string; moduleId?: string }
+  | { name:'planned-lesson'; exam:'tjms'|'tjsp'; lesson:string; action:'Leitura'|'Questões'|'Revisão' }
+  | { name:'calendar'; exam?:'tjms'|'tjsp'; view?:'month'|'plan'|'stats' }
   | { name: 'planner' }
   | { name: 'capi-shop' }
   | { name: 'perfis' }

@@ -1,3 +1,4 @@
+import { recordContent } from '../learn/calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { databases, type Exam, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
@@ -27,7 +28,7 @@ function accuracy(p:Progress,content:LessonContent){
   const marked=content.questions.filter(q=>Object.hasOwn(answers,q.n));
   return marked.length?100*marked.filter(q=>answers[q.n]===q.answer).length/marked.length:undefined;
 }
-export function TjmsContent({exam}:{exam:Exam}) {
+export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;action:string}}) {
   const contentDB=databases[exam];
   const [catalog,setCatalog] = useState<LessonInfo[]>();
   const [message,setMessage] = useState('');
@@ -101,6 +102,24 @@ export function TjmsContent({exam}:{exam:Exam}) {
       .catch(()=>{}).finally(()=>{if(!ctrl.signal.aborted)setFinding(false);});
     return ()=>ctrl.abort();
   },[pdf,lesson]);
+  useEffect(()=>{
+    const meta=catalog?.find(m=>m.id===launch?.lesson);
+    if(!meta || !launch)return;
+    let active=true;
+    void getLesson(meta.id,exam).then(content=>{
+      if(!active)return;
+      const progress=read(meta.id,exam);
+      setLesson({meta,content});setP(progress);setView('read');
+      if(launch.action==='Leitura')return;
+      const review=launch.action==='Revisão';
+      const ids=review?progress.miss:content.questions.map(q=>q.n);
+      if(!ids.length)return;
+      const run=progress.run?.review===review?progress.run:{ids,index:0,answers:{},review};
+      const next={...progress,started:true,run:{...run,startedAt:Date.now()}};
+      localStorage.setItem(key(meta.id,exam),JSON.stringify(next));setP(next);setView('quiz');
+    }).catch(()=>setMessage('Não foi possível abrir a aula.'));
+    return ()=>{active=false;};
+  },[catalog,exam,launch]);
   function pauseClock(){
     if(p.run?.startedAt)store({...p,run:{...p.run,elapsedMs:(p.run.elapsedMs || 0)+Math.max(0,Date.now()-p.run.startedAt),startedAt:undefined}});
   }
@@ -193,10 +212,14 @@ export function TjmsContent({exam}:{exam:Exam}) {
   const controls=<div className="row">{content.questions.length>0 && <button className="btn btn-primary" onClick={()=>{setReturnTo(undefined);start(false);}}><IClipboard size={18}/>{p.run && !p.run.review?'Continuar questões':'Resolver questões'}</button>}{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{view==='read' && p.last && <button className="btn" onClick={()=>setView('summary')}>Ver resultado</button>}</div>;
   const byNumber=new Map(content.questions.map(item=>[item.n,item]));
   const run=p.run,q=run && byNumber.get(run.ids[run.index]);
-  if(view==='quiz' && run && q) return <TjmsQuestion startedAt={(run.startedAt ?? Date.now())-(run.elapsedMs || 0)} key={q.n} q={q} selected={run.answers[q.n]} index={run.index} total={run.ids.length} map={run.ids.map(n=>({n,state:run.answers[n]===undefined?'pending':run.answers[n]===byNumber.get(n)?.answer?'correct':'wrong'}))} onJump={index=>store({...p,run:{...run,index}})} title={meta.title} review={run.review} source={corrections[q.n]} loading={finding} onRead={readSource} onNext={advance} onRestart={restart} onPause={()=>{pauseClock();setView('read');}} onAnswer={answer=>store({...p,run:{...run,answers:{...run.answers,[q.n]:answer}}})}/>;
+  if(view==='quiz' && run && q) return <TjmsQuestion startedAt={(run.startedAt ?? Date.now())-(run.elapsedMs || 0)} key={q.n} q={q} selected={run.answers[q.n]} index={run.index} total={run.ids.length} map={run.ids.map(n=>({n,state:run.answers[n]===undefined?'pending':run.answers[n]===byNumber.get(n)?.answer?'correct':'wrong'}))} onJump={index=>store({...p,run:{...run,index}})} title={meta.title} review={run.review} source={corrections[q.n]} loading={finding} onRead={readSource} onNext={advance} onRestart={restart} onPause={()=>{pauseClock();setView('read');}} onAnswer={answer=>{
+      if(Object.hasOwn(run.answers,q.n))return;
+      void recordContent(exam,meta,{number:q.n,ok:answer===q.answer,repeat:run.review || Object.hasOwn(p.marks,q.n)}).catch(()=>setMessage('Falha ao registrar a atividade no calendário.'));
+      store({...p,run:{...run,answers:{...run.answers,[q.n]:answer}}});
+    }}/>;
   return <section className="contest-panel tjms-content"><button className="btn" onClick={()=>{setView('map');setLesson(undefined);}}>Mapa da trilha</button><h2 className="title-m">{meta.title}</h2>{notice}
     <div className={view==='read'?'pdf-area':'study-area'} ref={area}>
-    {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
+    {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf exam={exam} key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
       actionLabel={returnTo==='quiz'?'Voltar à correção':returnTo==='summary'?'Ver resultado':p.run?'Continuar questões':'Questões'}
       onAction={()=>{if(returnTo){if(returnTo==='quiz' && p.run)store({...p,run:{...p.run,startedAt:Date.now()}});setView(returnTo);setReturnTo(undefined);}else start(p.run?.review ?? false);}}
       onClose={()=>{setView('map');setLesson(undefined);}} more={<div className="tj-reader-extras">{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{p.last && <button className="btn" onClick={()=>setView('summary')}>Resultado da aula</button>}</div>}/></Suspense>}
