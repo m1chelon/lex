@@ -1,3 +1,4 @@
+import './styles/liquid.css';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';

@@ -1,0 +1,12 @@
+/* Translucent controls over the ambient scene, with a solid fallback. */
+@supports (backdrop-filter:blur(8px)){
+#root :is(.card,.contest-panel,.home-next,.course,.glass,.cal-tabs,.tabbar){
+ background-color:rgba(24,34,59,.74);backdrop-filter:blur(13px) saturate(135%);-webkit-backdrop-filter:blur(13px) saturate(135%);
+ border-color:rgba(190,213,246,.31);box-shadow:inset 0 1px 0 #e6f3ff39,inset 0 -1px 0 #97bbf51c,0 7px 22px #06102425}
+}
+@media(prefers-reduced-motion:no-preference){
+#root :is(.btn,.icon-btn,.course,.calendar-scale button){transition:transform .18s ease,background-color .2s,box-shadow .2s}
+#root :is(.btn,.icon-btn,.course,.calendar-scale button):active{transform:scale(.965)}
+.cal-event{animation:event-in .22s ease-out}@keyframes event-in{from{transform:translateY(4px);opacity:.65}to{transform:none;opacity:1}}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#root :is(.card,.contest-panel,.home-next,.course,.glass,.cal-tabs,.tabbar){backdrop-filter:none;background-color:#18223b}}
