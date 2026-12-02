@@ -113,7 +113,10 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
       if(launch.action==='Leitura')return;
       const review=launch.action==='Revisão';
       const ids=review?progress.miss:content.questions.map(q=>q.n);
-      if(!ids.length)return;
+      if(!ids.length){
+        setMessage(review?'Esta aula está sem erros pendentes para revisão.':'Esta aula contém apenas leitura.');
+        return;
+      }
       const run=progress.run?.review===review?progress.run:{ids,index:0,answers:{},review};
       const next={...progress,started:true,run:{...run,startedAt:Date.now()}};
       localStorage.setItem(key(meta.id,exam),JSON.stringify(next));setP(next);setView('quiz');
@@ -198,7 +201,10 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
       <div className="tj-install">{importButton}</div>{notice}
       {mapLesson && <CatalogMap exam={exam} lesson={mapLesson} index={mapIndex} onSelect={setMapIndex} onClose={()=>setMapLesson(undefined)} onTrain={index=>{
         const {meta,content}=mapLesson,current=read(meta.id,exam),n=content.questions[index].n;
-        const run=current.run ?? {ids:content.questions.map(q=>q.n),answers:{},index:0,review:false};
+        const previous=current.run;
+        const run=previous?.ids.includes(n) ? previous : {
+          ids:content.questions.map(q=>q.n),answers:previous?{...current.marks,...previous.answers}:{},index:0,review:false
+        };
         setPdf('');setCorrections({});setReturnTo(undefined);setLesson({meta,content});setMapLesson(undefined);
         store({...current,started:true,run:{...run,index:run.ids.indexOf(n),startedAt:Date.now()}},meta.id);setView('quiz');
       }}/>}

@@ -87,7 +87,7 @@ function qLeiSeca(law: LawDoc, art: Article, u: Unit, seed: string): Questao | n
   const candidates = [...questionTargets(law, u)].sort((a, b) => (b.target.priority ?? 0) - (a.target.priority ?? 0));
   const primary = candidates.find(({ target, choices }) => target.amount && choices.length >= 4)
     ?? candidates.find(({ choices }) => choices.length >= 4);
-  if (u.t.length <= 360 && (!primary || r() < 0.65)) {
+  if (u.t.length <= 360 && (!primary || (!primary.target.amount && r() < 0.65))) {
     const changes = [...new Map(alternativesForRule(law, u, seed).map((change) => [change.text, change])).values()];
     if (changes.length >= 4) {
       const wrong = changes.slice(0, 4).map((change, i) => ({ id: `m${i}`, text: change.text, correct: false, why: change.note }));

@@ -89,8 +89,8 @@ async def main():
         await health(pg, errs, 'setup')
 
         if not only or 'abas' in only:
-            for t in ['Início', 'Leis', 'Concursos', 'Cursos', 'Progresso']:
-                await home(pg); await click(pg, t, exact=True); await health(pg, errs, f'aba {t}')
+            for t in ['Início', 'Calendário', 'Leis', 'Concursos', 'Cursos']:
+                await home(pg); await pg.locator('.tabbar').get_by_role('button', name=t, exact=True).click(); await health(pg, errs, f'aba {t}')
                 # rola até o fim para montar tudo
                 await pg.evaluate("() => { for (const el of document.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 50) el.scrollTop = el.scrollHeight; }")
                 await pg.wait_for_timeout(600); await health(pg, errs, f'aba {t} rolada')

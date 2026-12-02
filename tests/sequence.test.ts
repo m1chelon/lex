@@ -112,7 +112,8 @@ it('prioriza a lacuna do percentual no treino, no diário e na prova da Resoluç
   expect(itemAtLimit(normal)).toMatchObject({ kind: 'cloze-multi', blanks: expect.arrayContaining([expect.objectContaining({ answer: '70% (setenta por cento)' })]) });
   expect(itemAtLimit(daily)).toMatchObject({ kind: 'cloze-multi', blanks: expect.arrayContaining([expect.objectContaining({ answer: '70% (setenta por cento)' })]) });
   expect(itemAtLimit(typed)).toMatchObject({ kind: 'cloze-type', answer: '70% (setenta por cento)' });
-  const exam = await gerarSimulado(cfg, 'leiseca', 3, null);
+  // Include every eligible provision so the assertion exercises the target, regardless of draw order.
+  const exam = await gerarSimulado(cfg, 'leiseca', 50, null);
   const percentItem = exam.questoes.find((question) => question.unitId === 'res850.9.i2');
   expect(percentItem).toMatchObject({ target: '70% (setenta por cento)' });
   expect(percentItem?.options).toHaveLength(5);
@@ -145,8 +146,8 @@ it('refaz cada alvo efetivamente errado, mesmo quando o cartão também teve out
 
 it('reapresenta somente as questões respondidas incorretamente no simulado', async () => {
   const cfg: SessionConfig = { ...config, focus: 'law:res850', articleIds: ['res850.9'] };
-  const exam = await gerarSimulado(cfg, 'leiseca', 3, null);
-  expect(exam.questoes).toHaveLength(3);
+  const exam = await gerarSimulado(cfg, 'leiseca', 50, null);
+  expect(exam.questoes.length).toBeGreaterThanOrEqual(3);
   const wrong = exam.questoes.find((item) => item.unitId === 'res850.9.i2')!;
   const right = exam.questoes.find((item) => item.id !== wrong.id)!;
   const retry = simuladoErrors({
