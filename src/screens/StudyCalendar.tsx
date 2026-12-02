@@ -45,7 +45,7 @@ async function history(){
   }
   return records.concat([...grouped.values()]);
 }
-export function StudyCalendar({initialExam,initialView='month'}:{initialExam?:Exam;initialView?:View}){
+export function StudyCalendar({root,initialExam,initialView='month'}:{root?:boolean;initialExam?:Exam;initialView?:View}){
   const today=dayKey();
   const [weekly,setWeekly]=useState(false);
   const [time,setTime]=useState('');
@@ -131,7 +131,7 @@ export function StudyCalendar({initialExam,initialView='month'}:{initialExam?:Ex
   const dateRows=dayRows.filter(r=>r.day===day);
   const dateBlocks=visibleBlocks.filter(b=>b.day===day).sort((a,b)=>(a.time || '24').localeCompare(b.time || '24'));
   const blockLine=(b:Block)=><div className="cal-block-title" key={b.id}><SubjectGlyph title={b.subject} small/><div className="agenda-item"><strong>{b.subject} <small>{b.exam.toUpperCase()}</small></strong><span>{b.action} · {b.minutes} min {b.done?'· Concluído':''}</span></div></div>;
-  return <div className="stack cal-screen"><PageHeader title={view==='month'?'Calendário de estudos':view==='plan'?'Planejar semana':'Raio X do concurso'} sub={view==='month'?'Seu estudo dia a dia':exam.toUpperCase()}/>
+  return <div className="stack cal-screen"><PageHeader hideBack={root} title={view==='month'?'Calendário de estudos':view==='plan'?'Planejar semana':'Raio X do concurso'} sub={view==='month'?'Seu estudo dia a dia':exam.toUpperCase()}/>
     <div className="cal-tabs">{([['month','Calendário',ICalendar],['plan','Planner',IClock],['stats','Raio X',IProgressChart]] as const).map(([id,text,Icon])=><button key={id} aria-pressed={id===view} onClick={()=>setView(id)}><Icon size={16}/>{text}</button>)}</div>
     <div className="cal-scope">{view==='month' && <button className="btn btn-sm" aria-pressed={all} onClick={()=>setAll(true)}>Todos</button>}{exams.map(e=><button key={e} className="btn btn-sm" aria-pressed={(!all || view!=='month') && exam===e} onClick={()=>selectExam(e)}>{e.toUpperCase()}</button>)}</div>
     {view==='month' && <><section className="card cal-month"><header><div><small>{month.getFullYear()}</small><h2>{month.toLocaleDateString('pt-BR',{month:'long'})}</h2></div><div className="row"><button className="btn btn-sm" onClick={()=>setDay(today)}>Hoje</button><button aria-label={weekly?"Semana anterior":"Mês anterior"} className="icon-btn" onClick={()=>weekly?setDay(plannerDateKey(day,-7)):jumpMonth(-1)}><IChevL/></button><button aria-label={weekly?"Próxima semana":"Próximo mês"} className="icon-btn" onClick={()=>weekly?setDay(plannerDateKey(day,7)):jumpMonth(1)}><IChevR/></button></div></header>

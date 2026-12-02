@@ -16,7 +16,7 @@ import { startAmbient } from './ui/ambient';
 import { PomodoroIsland } from './ui/Pomodoro';
 import { Tour } from './ui/Tour';
 import { WeatherLayer } from './ui/WeatherLayer';
-import { IBook, IClipboard, IHome, IPlay, IProgressChart, IScale, IUser } from './ui/icons';
+import { ICalendar, IBook, IClipboard, IHome, IPlay, IProgressChart, IScale, IUser } from './ui/icons';
 import { loadSession } from './learn/session';
 import { TermSheet } from './screens/TermSheet';
 import { Home } from './screens/Home';
@@ -49,11 +49,13 @@ const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Elemen
   { id: 'direito', label: 'Leis', Icon: IScale },
   { id: 'cursos', label: 'Concursos', Icon: IClipboard },
   { id: 'formacao', label: 'Cursos', Icon: IBook },
+  { id: 'calendar', label: 'Calendário', Icon: ICalendar },
   { id: 'map', label: 'Progresso', Icon: IProgressChart },
 ];
 
 function TabScreen({ tab }: { tab: Tab }) {
   switch (tab) {
+    case 'calendar': return <StudyCalendar root/>;
     case 'home': return <Home />;
     case 'direito': return <VadeHome />;
     case 'cursos': return <ConcursosScreen />;

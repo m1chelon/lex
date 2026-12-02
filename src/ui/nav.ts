@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Tab = 'home' | 'direito' | 'cursos' | 'formacao' | 'map' | 'me';
+export type Tab = 'home' | 'direito' | 'cursos' | 'formacao' | 'calendar' | 'map' | 'me';
 export type Route =
   | { name: 'law'; id: string; headingId?: string }
   | { name: 'ramo'; ramo: import('../core/sources').Ramo }
@@ -35,7 +35,7 @@ const emit = () => subs.forEach((f) => f());
 
 export const nav = {
   get: () => s,
-  tab(t: Tab) { const order: Tab[] = ['home', 'direito', 'cursos', 'formacao', 'map', 'me']; s = { tab: t, stack: [], dir: order.indexOf(t) >= order.indexOf(s.tab) ? 1 : -1 }; emit(); },
+  tab(t: Tab) { const order: Tab[] = ['home', 'direito', 'cursos', 'formacao', 'calendar', 'map', 'me']; s = { tab: t, stack: [], dir: order.indexOf(t) >= order.indexOf(s.tab) ? 1 : -1 }; emit(); },
   push(r: Route) { s = { ...s, stack: [...s.stack, r], dir: 1 }; emit(); },
   replace(r: Route) { s = { ...s, stack: [...s.stack.slice(0, -1), r], dir: 1 }; emit(); },
   back() { if (!s.stack.length) return; s = { ...s, stack: s.stack.slice(0, -1), dir: -1 }; emit(); },

@@ -279,7 +279,7 @@ export function Home() {
                 : !goal && !!stats && <p className="home-goal-status">{today} de {settings.dailyMinutes} min estudados hoje</p>}
           </div>
           <div className="home-next-links" role="group" aria-label="Organizar o estudo">
-            <button onClick={() => nav.push({ name: 'calendar' })}><ICalendar size={17}/> Calendário</button>
+            <button onClick={() => nav.tab('calendar')}><ICalendar size={17}/> Calendário</button>
             <button onClick={() => nav.push({ name: 'planner' })}><ICalendar size={17} /> Planner</button>
             <button onClick={() => nav.push({ name: 'jogar', adjust: true })}><ISliders size={17} /> Ajustar treino</button>
             <button aria-label={reviews?.length ? `Revisões (${reviews.length})` : 'Revisões'} onClick={() => showShelf('review')}>

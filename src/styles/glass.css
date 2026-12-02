@@ -487,3 +487,9 @@
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) :is(.tuca-blink, .tuca-umbrella, .tuca-twinkle) { animation: none; }
 }
+.fab-bar [data-tour='tab-calendar'] > svg { color: #a9dacd; }
+@media (max-width: 540px) {
+  .tabbar-wrap .fab-bar { padding-inline: 3px; gap: 0; }
+  .fab-bar .tab { min-width: 0; padding-inline: 0; }
+  .fab-bar .tab-label { font-size: clamp(8px, 2.4vw, 11px); }
+}

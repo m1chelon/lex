@@ -103,10 +103,10 @@ export function Progress({ value, label = 'Progresso' }: { value: number; label?
 }
 
 /* ---------- Cabeçalho de página empilhada ---------- */
-export function PageHeader({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
+export function PageHeader({ title, sub, right, onBack, hideBack }: { hideBack?: boolean; title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <header className="topbar page-header">
-      <button className="icon-btn glass" type="button" aria-label="Voltar" onClick={() => { haptic('soft'); (onBack ?? nav.back)(); }}><IChevL /></button>
+      {!hideBack && <button className="icon-btn glass" type="button" aria-label="Voltar" onClick={() => { haptic('soft'); (onBack ?? nav.back)(); }}><IChevL /></button>}
       <div className="page-header-copy grow">
         <h1 className="title-m page-title">{title}</h1>
         {sub && sub !== title && <p className="page-subtitle">{sub}</p>}
