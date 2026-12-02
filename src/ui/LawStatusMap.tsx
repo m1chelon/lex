@@ -27,7 +27,7 @@ export function LawStatusGrid({ ids, status, current, onPick }: { ids: string[];
         const st = status.get(id) ?? 'todo';
         const isCurrent = id === current;
         return (
-          <button key={id} ref={isCurrent ? currentRef : undefined} className={`cell s-${st}${isCurrent ? ' current' : ''}`}
+          <button key={id} data-extended={/[a-z]$/i.test(short(id))} ref={isCurrent ? currentRef : undefined} className={`cell s-${st}${isCurrent ? ' current' : ''}`}
             aria-current={isCurrent || undefined} aria-label={`${getArticle(id)?.art.lab ?? id}: ${STATUS_LABEL[st]}${isCurrent ? ' (atual)' : ''}`}
             onClick={onPick ? () => onPick(id) : undefined}>{short(id)}</button>
         );

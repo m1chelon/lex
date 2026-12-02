@@ -302,3 +302,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.5; }
 .continue-badge { flex: none; min-width: 44px; height: 32px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center; font-size: .78rem; font-weight: 750; letter-spacing: .02em; background: rgba(255, 255, 255, .08); color: var(--gold); }
 .continue-go { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; font-weight: 650; color: var(--accent, #b9b4ff); }
 .continue-item small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Reserve space for article numbers such as 1.048-A, including on mobile. */
+.mapgrid:has(.cell[data-extended="true"]) { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
+.mapgrid .cell { white-space: nowrap; padding-inline: 0; }
+.mapgrid .cell[data-extended="true"] { font-size: 10px; letter-spacing: -.035em; }

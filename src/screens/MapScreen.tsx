@@ -100,7 +100,7 @@ function LawMap() {
             {ids.map((id) => {
               const a = getArticle(id)!; const m = mastery?.get(id); const st = results?.get(id) ?? 'todo';
               const cls = colors === 'acertos' ? `cell s-${st}` : `cell l${m?.level ?? 0}${m?.due ? ' due' : ''}`;
-              return <button key={id} className={cls} onClick={() => setSel(id)} aria-label={`${a.art.lab}: ${colors === 'acertos' ? STATUS_LABEL[st] : LEVEL_LABEL[m?.level ?? 0]}`}>{a.art.n.replace(/^[a-z]+\d*-/, '')}</button>;
+              return <button key={id} data-extended={/[a-z]$/i.test(a.art.n)} className={cls} onClick={() => setSel(id)} aria-label={`${a.art.lab}: ${colors === 'acertos' ? STATUS_LABEL[st] : LEVEL_LABEL[m?.level ?? 0]}`}>{a.art.n.replace(/^[a-z]+\d*-/, '')}</button>;
             })}
           </div>
         </div>
@@ -184,7 +184,7 @@ function EditalMap() {
                 const ma = mastery?.get(id);
                 const l = levelOf(ma, view);
                 return (
-                  <button key={id} className={view === 'acertos' ? `cell s-${results?.get(id) ?? 'todo'}` : `cell l${Math.max(0, l)}${ma?.due ? ' due' : ''}`} style={l < 0 ? { opacity: 0.25 } : undefined} onClick={() => { haptic('soft'); setSel(id); }}
+                  <button key={id} data-extended={/[a-z]$/i.test(a.art.n)} className={view === 'acertos' ? `cell s-${results?.get(id) ?? 'todo'}` : `cell l${Math.max(0, l)}${ma?.due ? ' due' : ''}`} style={l < 0 ? { opacity: 0.25 } : undefined} onClick={() => { haptic('soft'); setSel(id); }}
                     aria-label={`${articleTitle(req.law, a.art)}: ${LEVEL_LABEL[ma?.level ?? 0]}`}>
                     {a.art.n.replace(/^dt-/, 'T')}
                   </button>

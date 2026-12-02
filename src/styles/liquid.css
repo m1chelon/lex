@@ -10,3 +10,18 @@
 .cal-event{animation:event-in .22s ease-out}@keyframes event-in{from{transform:translateY(4px);opacity:.65}to{transform:none;opacity:1}}
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#root :is(.card,.contest-panel,.home-next,.course,.glass,.cal-tabs,.tabbar){backdrop-filter:none;background-color:#18223b}}
+
+#root .home-next .home-next-action {
+  background:linear-gradient(105deg,#bc9aff,#b9b3ff 48%,#ffc084);
+  color:#231b39;
+}
+#root .cal-stats-summary {
+  background:linear-gradient(112deg,#284c59,#176861 52%,#35539a);
+}
+#root .cal-screen .cal-month {
+  background:radial-gradient(ellipse at 100% 0%,#17908d 0%,transparent 64%),linear-gradient(135deg,#633ca5,#36488b 48%,#15263d);
+}
+#root .tj-paths .tj-path[aria-pressed="true"] {
+  background:linear-gradient(112deg,#593d95,#37568e 60%,#236669);
+  color:#fff;
+}
