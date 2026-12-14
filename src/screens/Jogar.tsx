@@ -1,27 +1,27 @@
 import { ContinueList } from '../ui/ContinueList';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { RAMOS, areaLaws, lawsByRamo, type AreaId } from '../core/areas';
 import { SOURCES, type Ramo } from '../core/sources';
 import { getLaw, getManifest } from '../data/corpus';
-import { COURSE_NAME, GUIDED_MEMORY_SECONDS, MODE_INFO, courseTopics, getPlan, planLabel, planToConfig, savePlan, scopeToFocus, topicoLabel, type Plan, type PlanMode, type PlanScope } from '../learn/plan';
-import { DEFAULT_ARTICLE_ORDER, loadSequence, loadSession, scopeArticles, type SessionConfig } from '../learn/session';
+import { COURSE_NAME, GUIDED_MEMORY_SECONDS, MODE_INFO, courseTopics, findStartArticles, getPlan, planLabel, planToConfig, savePlan, scopeToFocus, topicoLabel, type Plan, type PlanMode, type PlanScope } from '../learn/plan';
+import { BLITZ_COUNT, BLITZ_SECONDS, DEFAULT_ARTICLE_ORDER, loadSequence, loadSession, scopeArticles, type SessionConfig } from '../learn/session';
 import { Flag } from '../ui/Flags';
 import { TINT } from '../ui/IconTile';
 import { PomodoroSheet } from '../ui/Pomodoro';
 import { nav } from '../ui/nav';
 import { Segmented, toast, useAsync } from '../ui/primitives';
 import { SubjectGlyph } from '../ui/ramo';
-import { haptic, useSettings } from '../ui/settings';
-import { IBolt, IBrain, ICheck, IColumns, IClose, IHistory, IPlay, IPuzzle, ISliders, IStudy, ITarget, ITomato, ITrophy } from '../ui/icons';
+import { haptic, setSettings, useSettings } from '../ui/settings';
+import { IBolt, IGuided, IClock, IBrain, ICheck, IColumns, IClose, IHistory, IPlay, IPuzzle, ISliders, IStudy, ITarget, ITomato, ITrophy } from '../ui/icons';
 import { SimuladoFields, SimuladoHistory, useSimuladoSetup } from './Simulado';
 
 const MODES = {
   aprender: { Icon: IStudy, tint: TINT.teal, label: 'Artigos com pontos-chave destacados' },
   memorizar: { Icon: IBrain, tint: TINT.violet, label: 'Uma a três lacunas por dispositivo' },
-  'memorizar-guiada': { Icon: IBrain, tint: TINT.teal, label: `Na ordem: lê o trecho por ${GUIDED_MEMORY_SECONDS} s e completa` },
+  'memorizar-guiada': { Icon: IGuided, tint: TINT.teal, label: `Leia por ${GUIDED_MEMORY_SECONDS} s e complete` },
   casos: { Icon: IPuzzle, tint: TINT.orange, label: 'Situações práticas' },
-  provar: { Icon: ITarget, tint: TINT.rose, label: 'Digite a resposta da lei seca' },
-  relampago: { Icon: IBolt, tint: TINT.gold, label: '20 questões rápidas' },
+  provar: { Icon: ITarget, tint: TINT.rose, label: 'Digitação ou casos' },
+  relampago: { Icon: IBolt, tint: TINT.gold, label: `Até ${BLITZ_COUNT} questões rápidas` },
   simulado: { Icon: ITrophy, tint: TINT.green, label: 'Prova com nota' },
 } satisfies Record<PlanMode, { Icon: typeof IStudy; tint: string; label: string }>;
 
@@ -48,6 +48,8 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
   const [startFrom, setStartFrom] = useState<'continuar' | 'inicio' | 'artigo'>('continuar');
   const [startNum, setStartNum] = useState('');
   const [adjusting, setAdjusting] = useState(!!adjust || presetMode === 'simulado');
+  const [starting, setStarting] = useState(false);
+  const articleField = useRef<HTMLInputElement>(null);
   const pending = useAsync(() => loadSession().catch(() => null), []);
   const unfinished = pending && pending.index < pending.items.length && !pending.finishedAt ? pending : null;
   const prioritiseResume = !!unfinished && !preset && !presetMode && !adjusting;
@@ -63,23 +65,38 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
   const canStart = !!(scope.law ? laws.includes(scope.law) : laws.length);
   const subject = scope.kind === 'geral' ? scope.ramo : scope.topico;
   const timed = mode !== 'relampago' && mode !== 'simulado';
-  const changeScope = (next: PlanScope) => { haptic('soft'); setScope(next); };
+  const changeScope = (next: PlanScope) => {
+    haptic('soft');
+    setScope(next);
+    setStartNum('');
+    setStartFrom('continuar');
+    simulado.setOfficial(false);
+  };
   const chooseArea = (next: AreaId) => {
     if (next !== area) changeScope(next === 'geral' ? DEFAULT_SCOPE : { kind: 'curso', area: next });
   };
   const resume = () => { haptic('ok'); nav.replace({ name: 'session', resume: true }); };
-  const start = () => {
-    if (!canStart || simulado.busy) return;
+  const busy = simulado.busy || starting;
+  const start = async () => {
+    if (!canStart || busy || pending === undefined) return;
     if (mode === 'simulado') {
       void simulado.start(() => savePlan(plan));
       return;
     }
     haptic('ok');
     const config = planToConfig(plan, scope.kind === 'curso' && scope.topico ? { title: label.title } : {});
-    void startingPoint(config).then((over) => {
-      if (over === null) return;
+    const route = nav.get().stack.at(-1);
+    setStarting(true);
+    try {
+      const over = await startingPoint(config);
+      if (nav.get().stack.at(-1) !== route) return;
+      if (!over) return;
       nav.replace({ name: 'session', plan, config: { ...config, ...over } });
-    });
+    } catch {
+      if (nav.get().stack.at(-1) === route) toast('Não foi possível carregar o treino. Confira as normas disponíveis e tente novamente.');
+    } finally {
+      setStarting(false);
+    }
   };
   const sequential = timed && (order === 'linear' || mode === 'memorizar-guiada');
   /** Configuração do ponto de partida; null quando o artigo digitado não está no recorte. */
@@ -88,11 +105,11 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
     const ids = await scopeArticles({ ...config, startArticleId: undefined }, 0);
     if (startFrom === 'inicio') return ids[0] ? { startArticleId: ids[0], sequenceSkip: undefined, backfillThrough: undefined, chosenStart: true } : {};
     if (startFrom === 'artigo') {
-      const wanted = startNum.toLowerCase().replace(/art(?:igo)?\.?/u, '').replace(/[ºo°\s]/gu, '').replace(/^0+/u, '');
-      const match = (id: string) => id.slice(id.indexOf('.') + 1).toLowerCase() === wanted;
-      const found = ids.find((id) => match(id) && (!scope.law || id.startsWith(`${scope.law}.`))) ?? ids.find(match);
-      if (!wanted || !found) {
-        toast(`O art. ${startNum || '?'} não está neste recorte. Confira o número ou escolha outra lei.`);
+      const [found, other] = findStartArticles(ids, startNum);
+      if (!found || other) {
+        if (other) jump('jg-content');
+        if (!other) articleField.current?.focus();
+        toast(other ? 'Esse artigo aparece em mais de uma norma. Escolha a norma em Conteúdo.' : 'Confira o número do artigo e a norma escolhida.');
         return null;
       }
       return { startArticleId: found, sequenceSkip: undefined, backfillThrough: undefined, chosenStart: true };
@@ -100,7 +117,11 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
     const saved = await loadSequence(config);
     return saved ? { startArticleId: saved.articleId, sequenceSkip: saved.practiced, backfillThrough: saved.config?.backfillThrough } : {};
   };
-  const firstLaw = scope.law ?? laws[0];
+  const firstLaw = scope.law ?? (laws.length === 1 ? laws[0] : undefined);
+  const jump = (id: string) => {
+    setAdjusting(true);
+    requestAnimationFrame(() => document.getElementById(id)?.closest('section')?.scrollIntoView({ block: 'start' }));
+  };
 
   return (
     <div className="jogar">
@@ -109,6 +130,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
         <button className="icon-btn glass" aria-label="Fechar" onClick={() => nav.back()}><IClose /></button>
       </header>
       <div className="jg-scroll">
+        <fieldset className="jg-settings" disabled={busy}>
         <section className="jg-panel jg-brief" aria-labelledby="jg-brief">
           {prioritiseResume && unfinished ? (
             <>
@@ -136,7 +158,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
                   {startFrom === 'artigo' && (
                     <label className="stack" style={{ gap: 4, marginTop: 8 }}>
                       <span className="small muted">Número do artigo{firstLaw && getLaw(firstLaw) ? ` (${getLaw(firstLaw)!.short})` : ''}</span>
-                      <input className="input" inputMode="text" placeholder="Ex.: 7, 144, 104-A" value={startNum} onChange={(e) => setStartNum(e.target.value)}
+                      <input ref={articleField} className="input" inputMode="text" placeholder="Ex.: 7, 144, 104-A" value={startNum} onChange={(e) => setStartNum(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') start(); }} />
                     </label>
                   )}
@@ -146,11 +168,41 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
               {!canStart && !adjusting && <p className="small muted" role="status">Escolha um conteúdo com normas disponíveis.</p>}
             </>
           )}
+          <div className="jg-shortcuts">
           <button className="btn btn-quiet jg-adjust" aria-expanded={adjusting} aria-controls="jg-options" onClick={() => {
             haptic('soft');
-            setAdjusting(!adjusting);
+            if (adjusting) setAdjusting(false);
+            else if (prioritiseResume) setAdjusting(true);
+            else jump('jg-content');
           }}><ISliders size={18} /> {adjusting ? 'Recolher opções' : 'Ajustar treino'}</button>
+          {!prioritiseResume && (timed || mode === 'simulado') && <button className="btn btn-quiet" onClick={() => jump(timed ? 'jg-time' : 'jg-simulado')}>
+            <IClock size={16} />{timed ? 'Duração' : 'Prova'}
+          </button>}
+          </div>
         </section>
+        {!prioritiseResume && (
+          <section className="jg-panel" aria-labelledby="jg-mode">
+            <h2 className="heading-with-icon" id="jg-mode"><IPlay size={17} />Modo de jogo</h2>
+            <div className="jg-modes" role="group" aria-labelledby="jg-mode">
+              {(Object.keys(MODES) as PlanMode[]).map((id) => {
+                const { Icon, tint, label } = MODES[id];
+                return (
+                  <button key={id} className="jg-mode" data-mode={id} aria-pressed={mode === id} onClick={() => { haptic('soft'); setMode(id);
+                    if (id === 'simulado') jump('jg-simulado'); }}>
+                    <span className="jg-mode-icon" style={{ '--tint': tint } as React.CSSProperties}><Icon size={17} /></span>
+                    <span><strong>{MODE_INFO[id].label}</strong><small>{label}</small></span>
+                    {mode === id && <ICheck size={13} className="jg-mode-check" />}
+                  </button>
+                );
+              })}
+            </div>
+            {mode === 'provar' && <div className="jg-mix">
+              <h3 className="small">Tipo de questão</h3>
+              <Segmented label="Tipo de questão" value={settings.provarMix} onChange={provarMix => setSettings({ provarMix })}
+                options={[{ id: 'literal', label: 'Digitação' }, { id: 'casos', label: 'Casos' }, { id: 'ambos', label: 'Ambos' }]} />
+            </div>}
+          </section>
+        )}
         {!adjusting && <ContinueList title="Ou continue outra leitura" />}
         <div className="jg-options" id="jg-options" hidden={!adjusting}>
           {adjusting && <>
@@ -183,22 +235,6 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
               {!canStart && <p className="xsmall muted" role="status">Escolha um conteúdo com normas disponíveis.</p>}
             </section>
 
-            <section className="jg-panel" aria-labelledby="jg-mode">
-              <h2 className="heading-with-icon" id="jg-mode"><IPlay size={17} />Modo de jogo</h2>
-              <div className="jg-modes" role="group" aria-labelledby="jg-mode">
-                {(Object.keys(MODES) as PlanMode[]).map((id) => {
-                  const { Icon, tint, label } = MODES[id];
-                  return (
-                    <button key={id} className="jg-mode" aria-pressed={mode === id} onClick={() => { haptic('soft'); setMode(id); }}>
-                      <span className="jg-mode-icon" style={{ '--tint': tint } as React.CSSProperties}><Icon size={17} /></span>
-                      <span><strong>{MODE_INFO[id].label}</strong><small>{label}</small></span>
-                      {mode === id && <ICheck size={13} className="jg-mode-check" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
             {timed && (
               <section className="jg-panel" aria-labelledby="jg-time">
                 <h2 id="jg-time">Duração</h2>
@@ -217,7 +253,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
                 </div>
               </section>
             )}
-            {mode === 'relampago' && <p className="small muted jg-blitz">20 questões · 10 segundos por questão</p>}
+            {mode === 'relampago' && <p className="small muted jg-blitz">Até {BLITZ_COUNT} questões · {BLITZ_SECONDS} segundos por questão</p>}
             {mode === 'simulado' && (
               <section className="jg-panel" aria-labelledby="jg-simulado">
                 <h2 id="jg-simulado">Configuração do simulado</h2>
@@ -227,10 +263,14 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
             )}
           </>}
         </div>
+        </fieldset>
       </div>
       <footer className="jg-footer">
-        <button className="pill-cta" disabled={pending === undefined || (!prioritiseResume && (!canStart || simulado.busy))} onClick={prioritiseResume ? resume : start}>
-          {prioritiseResume ? 'Continuar estudo' : mode === 'simulado'
+        {!prioritiseResume && <p className="jg-selection" aria-live="polite">
+          {MODE_INFO[mode].label} · {mode === 'simulado' ? simulado.count + ' questões' : timed ? minutes === 'inf' ? 'Sem limite' : minutes + ' min' : BLITZ_SECONDS + ' s por questão'}
+        </p>}
+        <button className="pill-cta" disabled={pending === undefined || (!prioritiseResume && (!canStart || busy))} onClick={prioritiseResume ? resume : start}>
+          {starting ? 'Preparando treino…' : prioritiseResume ? 'Continuar estudo' : mode === 'simulado'
             ? (simulado.busy ? 'Gerando questões…' : `Gerar ${simulado.count} questões`)
             : unfinished ? 'Começar novo treino' : 'Começar treino'}
           <span className="go"><IPlay size={16} /></span>

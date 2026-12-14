@@ -108,3 +108,6 @@ export const ITrash = (p: P) => <S {...p}><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7
 export const IEye = (p: P) => <S {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></S>;
 export const IText = (p: P) => <S {...p}><path d="M5 7V5h14v2M12 5v14M9 19h6" /></S>;
 export const IDownload = (p: P) => <S {...p}><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></S>;
+export const IGuided = (p: P) => <S {...p}><path d="M9 20H4V4h14v5M8 8h6m-6 4h2"/><circle cx="16.5" cy="16.5" r="5.5"/><path d="M16.5 13.5v3l2 1"/></S>;
+export const IFocusPage = (p: P) => <S {...p}><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 9h10M7 12h10M7 15h6"/></S>;
+export const IRestorePage = (p: P) => <S {...p}><path d="M3 8h5V3m13 5h-5V3M8 21v-5H3m13 5v-5h5M9 12h6"/></S>;

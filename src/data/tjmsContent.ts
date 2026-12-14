@@ -1,3 +1,4 @@
+import { profileStorageKey } from './profiles';
 import Dexie, { type Table } from 'dexie';
 
 export type Exam = 'tjms' | 'tjsp';
@@ -71,4 +72,17 @@ export async function getLesson(id: string, exam: Exam): Promise<LessonContent> 
   const file = await databases[exam].data.get(id);
   if (!file) throw Error('Reinstale o ZIP para recuperar esta aula.');
   return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
+// A mesma aula pode fazer parte de dois editais. A v2 usava uma chave única.
+const pageKey = (exam: Exam, id: string) => profileStorageKey(exam + '.pdf.v3.page.' + id);
+export function readingPage(exam: Exam, id: string, total: number) {
+  try {
+    const saved = localStorage.getItem(pageKey(exam, id)) ?? localStorage.getItem(profileStorageKey('tjms.pdf.v2.page.' + id));
+    return Math.min(total, Math.max(1, Math.trunc(Number(saved)) || 1));
+  } catch { return 1; }
+}
+
+export function saveReadingPage(exam: Exam, id: string, page: number) {
+  try { localStorage.setItem(pageKey(exam, id), String(page)); } catch { /* Continua sem persistência local. */ }
 }

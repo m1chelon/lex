@@ -20,9 +20,9 @@ export const MODE_INFO: Record<PlanMode, { label: string; desc: string }> = {
   memorizar: { label: 'Memorizar', desc: 'Complete de uma a três lacunas curtas em cada dispositivo.' },
   'memorizar-guiada': { label: 'Memorizar Guiada', desc: `Na ordem, dispositivo por dispositivo: leia o trecho por ${GUIDED_MEMORY_SECONDS} segundos e preencha as lacunas.` },
   casos: { label: 'Casos', desc: 'Situações práticas: identifique o instituto, o crime ou a consequência.' },
-  provar: { label: 'Provar', desc: 'Nível de prova: digite as lacunas da lei seca e pratique com casos.' },
-  relampago: { label: 'Relâmpago', desc: '20 questões, 10 segundos cada. Treino sob pressão.' },
-  simulado: { label: 'Simulado', desc: 'Questões de Direito com tempo e nota, no formato escolhido.' },
+  provar: { label: 'Provar', desc: 'Escolha entre digitar as lacunas da lei, resolver casos ou combinar os dois.' },
+  relampago: { label: 'Relâmpago', desc: 'Até 20 questões, 10 segundos cada. Treino sob pressão.' },
+  simulado: { label: 'Simulado', desc: 'Simule uma prova por estilo ou por blocos do edital, com ou sem limite de tempo.' },
 };
 
 export function isPlanScope(value: unknown): value is PlanScope {
@@ -68,7 +68,7 @@ export function scopeLabel(s: PlanScope): { title: string; sub: string } {
 }
 export function planLabel(p: Plan) {
   const sc = scopeLabel(p.scope);
-  const how = p.mode === 'relampago' ? 'Relâmpago · 20 questões' : p.mode === 'simulado' ? 'Simulado' : `${MODE_INFO[p.mode].label} · ${p.minutes === 'inf' ? 'sem limite' : `${p.minutes} min`}`;
+  const how = p.mode === 'relampago' ? 'Relâmpago · até 20 questões' : p.mode === 'simulado' ? 'Simulado' : `${MODE_INFO[p.mode].label} · ${p.minutes === 'inf' ? 'sem limite' : `${p.minutes} min`}`;
   return { ...sc, how };
 }
 
@@ -90,4 +90,12 @@ export function planToConfig(p: Plan, over: Partial<SessionConfig> = {}): Sessio
 export function courseTopics(area: Exclude<AreaId, 'geral'>) {
   const reqs = getArea(area).requirements;
   return [...new Set(reqs.map((r) => r.topico))].map((t) => ({ topico: t, bloco: reqs.find((r) => r.topico === t)!.bloco, laws: [...new Set(reqs.filter((r) => r.topico === t).map((r) => r.law))] }));
+}
+
+/** O mesmo número pode pertencer a várias normas do edital. */
+export function findStartArticles(ids: string[], input: string) {
+  const number = input.toLowerCase().trim().replace(/^art(?:igo)?\.?/u, '')
+    .replace(/[ºo°\s.]/gu, '').replace(/^0+/u, '').replace(/[-–]/gu, '');
+  if (!number) return [];
+  return ids.filter(id => id.slice(id.indexOf('.') + 1).toLowerCase().replace(/-/gu, '') === number);
 }

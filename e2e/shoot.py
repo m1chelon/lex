@@ -1,4 +1,4 @@
-import asyncio, json, re
+import asyncio, os
 from playwright.async_api import async_playwright
 SCROLLER = """() => { let best=null, h=0; for (const el of document.querySelectorAll('*')) { const s=getComputedStyle(el); if ((s.overflowY==='auto'||s.overflowY==='scroll') && el.scrollHeight>el.clientHeight+20 && el.clientHeight>300) { if (el.scrollHeight>h){h=el.scrollHeight;best=el;} } } if(best){best.setAttribute('data-shoot','1');} return best?[best.scrollHeight,best.clientHeight]:[document.scrollingElement.scrollHeight, innerHeight]; }"""
 async def capture(pg, name, max_chunks=6):
@@ -12,7 +12,7 @@ async def capture(pg, name, max_chunks=6):
     await pg.evaluate("() => { const el=document.querySelector('[data-shoot]')||document.scrollingElement; el.scrollTop=0; el.removeAttribute&&el.removeAttribute('data-shoot'); }")
     return n
 async def setup(p):
-    b = await p.chromium.launch(args=['--no-sandbox'])
+    b = await p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
     ctx = await b.new_context(viewport={'width':390,'height':780}, device_scale_factor=1)
     pg = await ctx.new_page()
     errs=[]

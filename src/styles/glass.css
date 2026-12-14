@@ -290,7 +290,7 @@
 .jg-mode strong, .jg-mode small { display: block; line-height: 1.2; overflow-wrap: anywhere; }
 .jg-mode strong { font-size: 13px; }
 .jg-mode small { margin-top: 2px; font-size: 11px; color: var(--text-2); }
-.jg-mode-icon { display: grid; place-items: center; flex: 0 0 27px; height: 27px; border-radius: 8px; color: var(--tint); background: color-mix(in srgb, var(--tint) 13%, transparent); }
+.jg-mode-icon { display: grid; place-items: center; flex: 0 0 27px; height: 27px; border-radius: 8px; color: rgb(var(--tint)); background: rgba(var(--tint),.16); }
 .jg-mode-check { flex: none; margin-left: auto; color: var(--gold); }
 .jg-time { padding: 4px; font-size: 13px; font-weight: 650; }
 .jg-extras { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }

@@ -2,6 +2,7 @@
 // (caput, parágrafos, incisos, alíneas e itens) recebem ao menos uma questão em cada modo de jogo.
 // Execução: npx vitest run --config audit/vitest.audit.config.ts
 import 'fake-indexeddb/auto';
+import { db } from '../src/data/db';
 import { readFile, writeFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { areaLaws, type AreaId } from '../src/core/areas';
@@ -38,7 +39,11 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
   const gaps: Row[] = [];
   const totals: Record<string, { units: number; covered: number }> = {};
   let units = 0;
-  for (const id of articles) {
+  // O IndexedDB deste teste é simulado. Cada artigo começa com um perfil limpo,
+  // conservando as respostas entre as rodadas de Relâmpago do mesmo artigo.
+  for (const [index, id] of articles.entries()) {
+    if (index % 100 === 0) console.log(AREA, index, '/', articles.length);
+    await Promise.all([db.cards.clear(), db.reviews.clear(), db.kv.clear()]);
     const hit = getArticle(id);
     if (!hit) continue;
     const expected = provisionUnits(hit.art).map((u) => u.id);

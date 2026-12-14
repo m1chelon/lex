@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, Progress, Segmented, Sheet, CType, toast, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { IChevR, IClock, ICheck, IClose, IX, IPlay } from '../ui/icons';
+import { IChevR, ITimer, IClock, ICheck, IClose, IX, IPlay } from '../ui/icons';
 import { FocusList, focusLabel } from './Home';
 import { Flag } from '../ui/Flags';
 import { COURSE_NAME, getPlan, scopeToFocus } from '../learn/plan';
@@ -142,7 +142,11 @@ function Countdown({ s, onEnd }: { s: Simulado; onEnd: () => void }) {
   useEffect(() => { if (expired && !fired.current) { fired.current = true; onEnd(); } }, [expired, onEnd]);
   const v = rem !== null ? Math.max(0, rem) : el;
   const hh = Math.floor(v / 3600), mm = String(Math.floor((v % 3600) / 60)).padStart(2, '0'), ss = String(v % 60).padStart(2, '0');
-  return <span className={`timer glass${rem !== null && rem < 300 ? ' low' : ''}`} role="timer">{rem !== null ? '⏳' : '⏱'} {hh ? `${hh}:` : ''}{mm}:{ss}</span>;
+  const time = (hh ? hh + ':' : '') + mm + ':' + ss;
+  return <span className={`timer glass${rem !== null && rem < 300 ? ' low' : ''}`} role="timer"
+    aria-label={(rem !== null ? 'Tempo restante ' : 'Tempo decorrido ') + time}>
+    {rem !== null ? <ITimer size={16} /> : <IClock size={16} />} {time}
+  </span>;
 }
 
 export function SimuladoRun({ id }: { id: string }) {

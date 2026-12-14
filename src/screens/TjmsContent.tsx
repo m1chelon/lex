@@ -1,7 +1,7 @@
 import { recordContent } from '../learn/calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { databases, type Exam, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
+import { databases, saveReadingPage, type Exam, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
 import { TjmsSubject, TjmsHeadingIcon } from './TjmsSubject';
 import { IBook, IUpload, ITarget, IMap, IClipboard, ISearch, IChevR, IChevL, ICheck } from '../ui/icons';
 import { Mascot } from '../ui/Mascot';
@@ -10,7 +10,6 @@ import { TjmsQuestion, QuestionGrid, splitExamStem } from './TjmsQuestion';
 import { TjmsRestart } from './TjmsRestart';
 import { TjmsComment } from './TjmsComment';
 import type { Correction } from './tjmsCorrections';
-import { profileStorageKey } from '../data/profiles';
 import './tjmsContent.css';
 
 const TjmsPdf = lazy(() => import('./TjmsPdf'));
@@ -19,6 +18,7 @@ interface Run { startedAt?: number; elapsedMs?: number; ids: number[]; index: nu
 interface Progress { accuracy?:number; started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
 const key = (id:string, exam:Exam) => 'lex.'+exam+(id==='prefs'?'.':'.v2.')+(localStorage.getItem('lex.active-profile') || 'principal')+'.'+id;
 function read(id:string, exam:Exam): Progress { return JSON.parse(localStorage.getItem(key(id,exam)) || '{"miss":[],"marks":{}}'); }
+function quantity(n:number,one:string,many:string) { return n+' '+(n===1?one:many); }
 function status(p:Progress, goal:number) {
   if (p.score !== undefined) return p.score >= goal ? 'Meta atingida' : 'Abaixo da meta';
   return p.started ? 'Em andamento' : 'Não iniciada';
@@ -82,8 +82,9 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     if (!lesson) return;
     let active=true, url='';
     contentDB.pdf.get(lesson.meta.id).then(blob=>{
+      if (active && !blob) setMessage('O PDF está ausente. Reinstale o pacote desta trilha.');
       if(active && blob){url=URL.createObjectURL(blob.slice(0,blob.size,'application/pdf'));setPdf(url);}
-    }).catch(()=>setMessage('O PDF original está indisponível.'));
+    }).catch(()=>{if(active)setMessage('O PDF original está indisponível.');});
     return ()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[lesson,contentDB]);
   useEffect(()=>{
@@ -128,7 +129,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   }
   function readSource(page:number){
     if(!lesson)return;
-    localStorage.setItem(profileStorageKey('tjms.pdf.v2.page.'+lesson.meta.id),String(page));
+    saveReadingPage(exam,lesson.meta.id,page);
     pauseClock();
     setReturnTo(view==='summary'?'summary':'quiz');setView('read');
   }
@@ -188,12 +189,12 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     const lessons=catalog.filter(m=>(!subject || m.subject===subject) && norm(m.title+' '+m.subject).includes(norm(query.trim()))).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR',{numeric:true}));
     return <section className="tjms-content tj-library stack">
       {subject && <button className="tj-back" onClick={()=>{setSubject('');setQuery('');}}><IChevL size={16}/> Todas as matérias</button>}
-      <header className="tj-library-head"><div className="tj-heading-group"><TjmsHeadingIcon title={subject}/><div><p className="caps">{subject?'Matéria':'Trilha de conteúdo'}</p><h2 className="title-l">{subject || 'Minhas aulas'}</h2><p className="small muted">{subject?catalog.filter(m=>m.subject===subject).length+' aulas':subjects.length+' matérias · '+catalog.length+' aulas'}</p></div></div>
+      <header className="tj-library-head"><div className="tj-heading-group"><TjmsHeadingIcon title={subject}/><div><p className="caps">{subject?'Matéria':'Trilha de conteúdo'}</p><h2 className="title-l">{subject || 'Minhas aulas'}</h2><p className="small muted">{subject?quantity(catalog.filter(m=>m.subject===subject).length,'aula','aulas'):quantity(subjects.length,'matéria','matérias')+' · '+quantity(catalog.length,'aula','aulas')}</p></div></div>
         <button className="tj-goal-trigger" onClick={()=>{setDraft(prefs.target);setEditGoal(true);}} aria-label={'Ajustar meta de acertos, atual '+prefs.target+'%'}><ITarget size={18}/><span>Meta <strong>{prefs.target}%</strong></span><IChevR size={14}/></button></header>
       <label className="tj-search"><ISearch size={18}/><input type="search" aria-label="Buscar aulas" placeholder={subject?'Buscar nesta matéria':'Buscar aula ou matéria'} value={query} onChange={e=>setQuery(e.target.value)}/></label>
       {subject || query.trim()?<div className="tj-lesson-grid">{lessons.map(m=>{const progress=read(m.id,exam),label=status(progress,prefs.target);const rate=progress.accuracy ?? progress.score;
         return <article key={m.id} className="tj-lesson-tile" data-status={label}><button className="tj-open-lesson" disabled={busy} onClick={()=>void open(m)}>
-        <span className="tj-tile-meta"><IBook size={17}/>{m.number?m.number+' questões':'Leitura'}</span><strong>{m.title}</strong>{!subject && <small>{m.subject}</small>}
+        <span className="tj-tile-meta"><IBook size={17}/>{m.number?quantity(m.number,'questão','questões'):'Leitura'}</span><strong>{m.title}</strong>{!subject && <small>{m.subject}</small>}
         <span className="tj-tile-foot"><span><i/>{label}</span><IChevR size={17}/></span>{progress.miss.length>0 && <small>{progress.miss.length} para revisar</small>}</button>
         {m.number>0 && <div className="tj-tile-score"><span data-tone={rate===undefined?'empty':rate>=prefs.target?'met':rate>=prefs.target*.8?'near':'low'}>{rate===undefined?'Sem respostas':rate.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% de acertos'}</span>
         <button aria-label={'Mapa das questões de '+m.title} disabled={busy} onClick={()=>void showLessonMap(m)}><IMap size={15}/> Mapa das questões</button></div>}</article>;})}{!lessons.length && <p role="status">Nenhuma aula encontrada.</p>}</div>:

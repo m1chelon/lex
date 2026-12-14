@@ -20,7 +20,7 @@ export function TjmsHeadingIcon({title}:{title:string}){
 export function TjmsSubject({title,total,complete,onOpen}:{title:string;total:number;complete:number;onOpen:()=>void}){
   const [Icon,color]=subjects[title.toLocaleLowerCase('pt-BR')] || [IBook,'#c8a86a'];
   return <button className="tj-subject" onClick={onOpen} style={{'--subject-accent':color} as CSSProperties}>
-    <span className="subject-symbol"><Icon size={25}/></span><span className="subject-copy"><strong>{title}</strong><small>{total} aulas · {complete} na meta</small></span><IChevR size={16}/>
+    <span className="subject-symbol"><Icon size={25}/></span><span className="subject-copy"><strong>{title}</strong><small>{total} {total === 1 ? 'aula' : 'aulas'} · {complete} na meta</small></span><IChevR size={16}/>
     <progress value={complete} max={total} aria-label={'Aulas na meta em '+title}/>
   </button>;
 }

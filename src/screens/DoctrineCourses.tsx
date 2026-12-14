@@ -5,6 +5,7 @@ import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { doctrineCatalogCounts, doctrineProgress, isCurrentDoctrineQuestion, type DoctrineScope } from '../learn/doctrineCourses';
 import { loadSession, type SessionState } from '../learn/session';
 import { fold } from '../learn/text';
+import { CatalogCard, CatalogSearch } from '../ui/Catalog';
 import { CourseCover } from '../ui/CourseCover';
 import { IBook, IHistory, IPlay, ISearch } from '../ui/icons';
 import { nav } from '../ui/nav';
@@ -21,6 +22,7 @@ const courseCatalog = PUBLISHED_DOCTRINE_COURSES.map((course) => {
   return {
     ...course,
     bookTotals,
+    search: fold([course.title, ...course.books.flatMap(book => [book.trackTitle, ...book.chapters.map(chapter => chapter.title)])].join(' ')),
     total: bookTotals.reduce((sum, count) => sum + count, 0),
     chapterCount: course.books.reduce((sum, book) => sum + book.chapters.length, 0),
   };
@@ -29,26 +31,36 @@ const courseCatalog = PUBLISHED_DOCTRINE_COURSES.map((course) => {
 const quantity = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 
 export function DoctrineCatalog() {
+  const [query, setQuery] = useState('');
+  const [started, setStarted] = useState(false);
   const [progress, setProgress] = useState(new Map<string, number>());
   useEffect(() => {
     const sub = liveQuery(doctrineCatalogCounts).subscribe({ next: setProgress, error: () => {} });
     return () => sub.unsubscribe();
   }, []);
+  const term = fold(query.trim());
+  const visible = courseCatalog.filter(course => (!started || progress.get(course.id)) && course.search.includes(term));
   return (
     <section className="stack tab-content">
       <SectionHeader title="Cursos" description="Questões comentadas por matéria: doutrina jurídica, Português e Informática." icon={<span className="section-icon courses"><IBook /></span>}
         right={<button className="icon-btn glass" aria-label="Buscar no LEX" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /></button>} />
-      <div className="contest-catalog doctrine-catalog">
-        {courseCatalog.map((course) => (
-          <button key={course.id} className="course" onClick={() => { haptic('tap'); nav.push({ name: 'doutrina-curso', id: course.id }); }}>
-            <CourseCover kind={course.cover} />
-            <span className="contest-cover-copy">
-              <strong className="heading-with-icon"><SubjectGlyph title={course.title} small />{course.title}</strong><small>{course.total.toLocaleString('pt-BR')} questões</small>
-              <progress value={progress.get(course.id) ?? 0} max={course.total} aria-label={`${progress.get(course.id) ?? 0} questões praticadas`} />
-            </span>
-          </button>
-        ))}
+      <div className="catalog-controls">
+        <CatalogSearch label="Buscar curso ou tema" query={query} change={setQuery} />
+        <button className="chip" aria-pressed={started} onClick={() => setStarted(!started)}><IHistory size={16} /> Iniciados</button>
       </div>
+      <div className="contest-catalog doctrine-catalog">
+        {visible.map(course => {
+          const seen = progress.get(course.id) ?? 0;
+          const match = term && !fold(course.title).includes(term)
+            ? course.books.flatMap(book => book.chapters).find(chapter => fold(chapter.title).includes(term))
+            : undefined;
+          return <CatalogCard kind={course.cover} title={course.title} key={course.id}
+            icon={<SubjectGlyph title={course.title} />} seen={seen} total={course.total}
+            subtitle={(seen ? seen.toLocaleString('pt-BR') + ' de ' : '') + course.total.toLocaleString('pt-BR') + ' questões'}
+            onOpen={() => nav.push({ name: 'doutrina-curso', id: course.id, moduleId: match?.id })} />;
+        })}
+      </div>
+      {!visible.length && <p role="status">{started ? 'Nenhum curso iniciado com esses filtros.' : 'Nenhum curso encontrado. Tente outro tema.'}</p>}
     </section>
   );
 }
@@ -113,7 +125,7 @@ function DoctrineCourseDetail({ course, initialModule }: { course: (typeof cours
 
   return (
     <div className="stack contest-detail">
-      <PageHeader title={course.title} sub={`Doutrina · ${chapterCount} módulos · ${total} questões`} />
+      <PageHeader title={course.title} sub={`Curso · ${chapterCount} módulos · ${total} questões`} />
       <section className="contest-cover-header" aria-label="Praticar o curso">
         <CourseCover kind={book.id === 'teoriaConstituicao' ? 'hermeneutica' : course.cover} />
         <div className="contest-cover-copy">
@@ -152,11 +164,7 @@ function DoctrineCourseDetail({ course, initialModule }: { course: (typeof cours
             <h3 className="title-s">Capítulos e temas</h3>
             <button className="btn btn-quiet btn-sm" onClick={() => start({ filter: 'study', book: book.id })}><IPlay size={16} /> Praticar esta trilha</button>
           </div>
-          <label className="doctrine-search">
-            <ISearch size={18} />
-            <span className="sr-only">Buscar tema</span>
-            <input className="input" type="search" placeholder="Buscar tema" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
+          <CatalogSearch label="Buscar tema" query={query} change={setQuery} />
           {!groups.length && <p className="small muted" role="status">Nenhum capítulo corresponde à busca.</p>}
           {groups.map((part, index) => (
             <details className="doctrine-part" key={`${book.id}:${part.title}:${!!normalized}`} open={!!normalized || index === 0 || part.chapters.some((chapter) => chapter.id === initialModule)}>

@@ -10,3 +10,17 @@ pip install playwright && playwright install chromium
 python3 e2e/e2e.py            # tudo
 python3 e2e/e2e.py modos      # só uma parte: abas, leis, modos, progressao, cursos, concursos
 ```
+
+## Validação por modalidade
+
+Para validar a distribuição pública, use Node com `npm ci`, `npm run build:public` e
+`npx vite preview --host 127.0.0.1 --port 4173 --outDir dist-public`. Em outro terminal,
+instale as dependências de teste com `pip install "playwright>=1.51" reportlab` e
+`playwright install chromium`. Se já houver um Chromium local, use a variável
+`CHROMIUM_PATH` com o caminho do executável.
+
+- `python e2e/modes.py` abre uma cópia limpa do perfil por modalidade. Confere a primeira correção e o avanço nos seis treinos. Nos simulados, marca uma resposta, avança e entrega antecipadamente nos três estilos e nos dois editais.
+- `python e2e/catalog.py` testa a pesquisa sem acentos e responde à primeira questão de cada curso até a correção.
+- `python e2e/reader.py` cria em memória um ZIP de três páginas para cada concurso. Testa orientação, zoom, página salva, foco, seleção, remoção de destaque e passagem para questões. O PDF tem texto nativo e não depende de OCR.
+
+Os testes usam perfis temporários do navegador. O roteiro `e2e.py modos` continua útil para os conflitos entre sessões, em complemento ao teste isolado de cada modalidade.
