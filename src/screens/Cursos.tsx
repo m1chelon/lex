@@ -1,7 +1,8 @@
 import { TjmsContent } from "./TjmsContent";
 // Treino por edital e acesso à legislação por matéria.
 import { liveQuery } from 'dexie';
-import { motion } from 'motion/react';
+import { CatalogCard, CatalogSearch } from '../ui/Catalog';
+import { fold } from '../learn/text';
 import { Fragment, useEffect, useState } from 'react';
 import { areaLaws, getArea } from '../core/areas';
 import { SOURCES } from '../core/sources';
@@ -17,7 +18,7 @@ import { useAmbient } from '../ui/ambient';
 import { nav } from '../ui/nav';
 import { PageHeader, SectionHeader, toast, useAsync } from '../ui/primitives';
 import { haptic, setSettings } from '../ui/settings';
-import { IStudy, IBrain, IColumns, IClipboard, IGraduation, IProgressChart, ICheck, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
+import { IStudy, IBrain, IColumns, IClipboard, IGraduation, IProgressChart, ICalendar, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
 import { useCorpusVersion } from '../App';
 import { StudyMetrics } from '../ui/StudyMetrics';
 import { editalSubject } from '../content/editalBasico';
@@ -26,6 +27,11 @@ import { EditalSubjectCard } from './EditalSubject';
 export function ConcursosScreen() {
   const version = useCorpusVersion();
   const plan = usePlan();
+  const [query, setQuery] = useState('');
+  const term = fold(query.trim());
+  const exams = (['tjsp', 'tjms'] as const).filter(id =>
+    fold([COURSE_NAME[id], getArea(id).subtitle, ...courseTopics(id).map(item => item.topico)].join(' ')).includes(term));
+  const showGeneral = fold('Sem edital Direito em geral qualquer lei ou matéria').includes(term);
   const general = plan?.scope.kind === 'geral' ? plan.scope : { kind: 'geral' as const, ramo: 'Constitucional' as const };
   const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms', { seen: number; total: number }>>>({});
   useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms')])]); }, []);
@@ -44,31 +50,22 @@ export function ConcursosScreen() {
     <div className="stack tab-content">
       <SectionHeader title="Concursos" description="Escolha o edital do seu concurso: o treino segue as leis que ele cobra." icon={<span className="section-icon contests"><IClipboard /></span>}
         right={<button className="icon-btn glass" aria-label="Buscar no LEX" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /></button>} />
+      <CatalogSearch label="Buscar concurso ou cargo" query={query} change={setQuery} />
       <div className="contest-catalog">
-      {(['tjsp', 'tjms'] as const).map((id) => {
-        const active = plan?.scope.kind === 'curso' && plan.scope.area === id;
-        const progress = coverageByArea[id];
-        return (
-          <motion.button key={id} className={`course${active ? ' active' : ''}`} whileTap={{ scale: 0.98 }} onClick={() => { haptic('tap'); void ensureLaws(areaLaws(id)); nav.push({ name: 'curso', id }); }}>
-            <CourseCover kind={id} />
-            <span className="row contest-cover-flag"><Flag area={id} width={26} rounded={4} wave />{active && <span className="tag"><ICheck size={12} /> Em estudo</span>}</span>
-            <span className="contest-cover-copy">
-              <strong>{COURSE_NAME[id]}</strong>
-              <small>{progress?.total ? `${Math.round(progress.seen / progress.total * 100)}% da legislação praticada` : `${courseTopics(id).length} disciplinas de legislação`}</small>
-              <progress value={progress?.seen ?? 0} max={progress?.total || 1} aria-label="Progresso na legislação do edital" />
-            </span>
-          </motion.button>
-        );
-      })}
-      <button className="course" onClick={() => { haptic('tap'); nav.push({ name: 'jogar', scope: general }); }}>
-        <CourseCover kind="geral" />
-        <span className="row contest-cover-flag"><Flag area="geral" width={26} rounded={4} wave /></span>
-        <span className="contest-cover-copy">
-          <strong>Sem edital</strong>
-          <small>Escolha qualquer lei ou matéria</small>
-        </span>
-      </button>
+        {exams.map(id => {
+          const progress = coverageByArea[id];
+          return <CatalogCard key={id} kind={id} title={COURSE_NAME[id]}
+            active={plan?.scope.kind === 'curso' && plan.scope.area === id}
+            icon={<Flag area={id} width={26} rounded={4} wave />}
+            seen={progress?.seen} total={progress?.total}
+            subtitle={progress?.total && progress.seen ? Math.round(progress.seen / progress.total * 100) + '% da legislação praticada' : courseTopics(id).length + ' disciplinas de legislação'}
+            onOpen={() => { void ensureLaws(areaLaws(id)); nav.push({ name: 'curso', id }); }} />;
+        })}
+        {showGeneral && <CatalogCard kind="geral" title="Sem edital" subtitle="Escolha uma lei ou matéria"
+          icon={<Flag area="geral" width={26} rounded={4} wave />}
+          onOpen={() => nav.push({ name: 'jogar', scope: general, adjust: true })} />}
       </div>
+      {!exams.length && !showGeneral && <p role="status">Nenhum concurso encontrado. Tente TJSP ou TJMS.</p>}
     </div>
   );
 }
@@ -86,6 +83,7 @@ const COURSE_BLOCKS: Record<string, string> = {
 };
 
 export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boolean }) {
+  const [query, setQuery] = useState('');
   const [trilha, setTrilha] = useState<'lei' | 'conteudo'>('lei');
   const version = useCorpusVersion();
   const { now } = useAmbient();
@@ -149,6 +147,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
   const count = cov.required.size;
   const totalAnswers = (stats?.correct ?? 0) + (stats?.wrong ?? 0);
   const available = areaLaws(id).filter((law) => !getLaw(law)).length;
+  const term = fold(query.trim());
   const subjects = [
     { topico: 'Língua Portuguesa', bloco: id === 'tjsp' ? 'I' : 'Conhecimentos Básicos', laws: [] },
     ...courseTopics(id),
@@ -156,12 +155,15 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
       ...['Matemática', 'Informática', 'Raciocínio Lógico'].map((topico) => ({ topico, bloco: 'III', laws: [] })),
       { topico: 'Redação', bloco: 'Prova discursiva', laws: [] },
     ] : []),
-  ];
+  ].filter(d => !term || fold(d.topico).includes(term) || d.laws.some(id => {
+    const source = SOURCES.find(item => item.id === id);
+    return fold([id, source?.short, source?.title].join(' ')).includes(term);
+  }));
   return (
     <div className="stack contest-detail">
       <PageHeader title={COURSE_NAME[id]} sub={a.subtitle} right={<Flag area={id} width={36} rounded={5} wave />} />
 
-      <div className="row" style={{flexWrap:'wrap'}}>{([['month','Calendário',IMap],['plan','Planejar semana',IClipboard],['stats','Raio X',IProgressChart]] as const).map(([view,label,Icon])=><button className="btn btn-sm" key={view} onClick={()=>nav.push({name:'calendar',exam:id,view})}><Icon size={16}/>{label}</button>)}</div>
+      <div className="row" style={{flexWrap:'wrap'}}>{([['month','Calendário',ICalendar],['plan','Planejar semana',IClipboard],['stats','Raio X',IProgressChart]] as const).map(([view,label,Icon])=><button className="btn btn-sm" key={view} onClick={()=>nav.push({name:'calendar',exam:id,view})}><Icon size={16}/>{label}</button>)}</div>
       <div className="tj-paths" role="group" aria-label={'Trilhas do '+id.toUpperCase()}>
         <button className="tj-path" aria-pressed={trilha === 'lei'} onClick={() => setTrilha('lei')}><span className="tj-path-icon"><IColumns size={24}/></span><span><strong>Trilha da Lei Seca</strong><small>Artigos e memorização</small></span></button>
         <button className="tj-path" aria-pressed={trilha === 'conteudo'} onClick={() => setTrilha('conteudo')}><span className="tj-path-icon"><IStudy size={24}/></span><span><strong>Trilha de Conteúdo</strong><small>Aulas e questões</small></span></button>
@@ -262,6 +264,8 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
 
       <section className="stack" aria-labelledby="contest-subjects">
         <h2 className="title-m" id="contest-subjects">Disciplinas</h2>
+        <CatalogSearch label="Buscar disciplina ou norma" query={query} change={setQuery} />
+        {!subjects.length && <p role="status">Nenhuma disciplina encontrada neste edital.</p>}
         {subjects.map((d, index) => {
           const title = topicoLabel(d.topico);
           const articles = new Set(cov.items.filter((i) => i.req.topico === d.topico).flatMap((i) => i.articles));

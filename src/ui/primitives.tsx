@@ -23,7 +23,7 @@ function SheetPanel({ onClose, children, label, tall }: SheetProps) {
     return () => layer?.close();
   }, []);
   return createPortal(
-    <dialog ref={dialog} className="sheet-layer" aria-label={label} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog ref={dialog} className="sheet-layer" aria-label={label} onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
       <motion.div className="scrim" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: rm ? 0 : .18 }} onClick={onClose} />
       <motion.div
         className={`sheet glass glass-strong${tall ? ' sheet-tall' : ''}`}

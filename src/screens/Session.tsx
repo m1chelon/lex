@@ -23,7 +23,7 @@ import { nav } from '../ui/nav';
 import { CType, Progress, Segmented, Sheet, spring, toast, useAsync } from '../ui/primitives';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { haptic, isLowPerformance, reducedMotion, setSettings, useSettings } from '../ui/settings';
-import { IClose, ICheck, IX, IChevR, ISparkle, IFlame, IBolt, IText, ILock, ITimer } from '../ui/icons';
+import { IClose, ICheck, IX, IChevR, ISparkle, IFlame, IBolt, IText, ILock, ITimer, IClock } from '../ui/icons';
 import { Mascot, MascotQuestion } from '../ui/Mascot';
 import type { CapiReaction } from '../ui/capi';
 import { LegalReference } from '../ui/LegalReference';
@@ -424,7 +424,7 @@ export function Timer({ startedAt, deadline, onTimeout }: { startedAt: number; d
   useEffect(() => { if (remaining !== null && remaining <= 0 && !fired.current) { fired.current = true; onTimeout?.(); } }, [remaining, onTimeout]);
   const v = remaining !== null ? Math.max(0, remaining) : elapsed;
   const mm = String(Math.floor(v / 60)).padStart(2, '0'), ss = String(v % 60).padStart(2, '0');
-  return <span className={`timer glass${remaining !== null && remaining <= 60 ? ' low' : ''}`} role="timer" aria-label={remaining !== null ? `Tempo restante ${mm}:${ss}` : `Tempo decorrido ${mm}:${ss}`}>{remaining !== null ? '⏳' : '⏱'} {mm}:{ss}</span>;
+  return <span className={`timer glass${remaining !== null && remaining <= 60 ? ' low' : ''}`} role="timer" aria-label={remaining !== null ? `Tempo restante ${mm}:${ss}` : `Tempo decorrido ${mm}:${ss}`}>{remaining !== null ? <ITimer size={16} /> : <IClock size={16} />} {mm}:{ss}</span>;
 }
 
 /** Relâmpago: anel de 10 s por questão; ao zerar, conta como erro. */

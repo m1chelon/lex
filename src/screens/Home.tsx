@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { ISliders, IPunch, ICheck, IChevR, IClock, IFlame, IPlay, ITarget, IHistory, IInfo, ILayers, IBell, IStudy, IBrain, IPuzzle, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICalendar, ICart, IScale, IProgressChart } from '../ui/icons';
+import { ISliders, IPunch, ICheck, IChevR, IClock, IFlame, IPlay, ITarget, IHistory, IInfo, ILayers, IBell, IStudy, IBrain, IPuzzle, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICalendar, IListOrdered, ICart, IScale, IProgressChart } from '../ui/icons';
 import { TILE } from '../ui/IconTile';
 import { CourseCover, type CoverKind } from '../ui/CourseCover';
 import { SubjectGlyph } from '../ui/ramo';
@@ -11,7 +11,7 @@ import { WeatherChip, Clock } from '../ui/Weather';
 import { ContinueList } from '../ui/ContinueList';
 import { getPending, updateAppBadge, type Pending } from '../learn/pending';
 import { MoodSheet } from '../ui/Wellbeing';
-import { COURSE_NAME, planLabel, planToConfig, usePlan } from '../learn/plan';
+import { COURSE_NAME, MODE_INFO, planLabel, planToConfig, usePlan } from '../learn/plan';
 import { PomodoroSheet } from '../ui/Pomodoro';
 import { dayKey } from '../learn/mood';
 import { startTour } from '../ui/Tour';
@@ -19,7 +19,7 @@ import { LESSONS } from '../content/lessons';
 import { COMPARISONS } from '../content/comparisons';
 import { getStats } from '../learn/stats';
 import { getCareer, careerLabel } from '../learn/career';
-import { isStudyQuestion, loadSession, recentSequences, type Mode, type Order, type SessionConfig } from '../learn/session';
+import { isStudyQuestion, loadSession, recentSequences, type SessionConfig } from '../learn/session';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getManifest } from '../data/corpus';
 import { DIMS, kvGet, kvSet } from '../data/db';
 import { doctrineQuestion } from '../learn/doctrineCourses';
@@ -34,13 +34,6 @@ import { mascotLine } from '../ui/capi';
 import { Carousel, FeaturedCarousel } from '../ui/Carousel';
 import { plannerConfig, plannerGoalOn, plannerProgress, plannerQuantity, plannerSubject, usePlanner } from '../learn/planner';
 
-export const MODES: { id: Mode; label: string; desc: string }[] = [
-  { id: 'aprender', label: 'Aprender', desc: 'Microaula, glossário e leitura guiada dos artigos.' },
-  { id: 'memorizar', label: 'Memorizar', desc: 'Lei seca com lacunas e opções para tocar, com repetição espaçada.' },
-  { id: 'casos', label: 'Casos', desc: 'Só situações hipotéticas: identifique o instituto, o crime, a pena ou a consequência.' },
-  { id: 'provar', label: 'Provar', desc: 'Sem ajuda, no nível de prova. Escolha lei seca, casos ou ambos.' },
-];
-const MINUTES = [5, 10, 15, 20, 30];
 
 export function focusLabel(id: string, area: AreaId) {
   if (id === 'auto') return area === 'geral' ? 'Escolha um ramo ou uma lei' : 'Legislação do edital';
@@ -221,7 +214,7 @@ export function Home() {
         <span className="catalog-cover"><CourseCover kind={area === 'tjsp' || area === 'tjms' ? area : LAW_COVER[law] ?? 'geral'} /></span>
         <span className="catalog-tile-copy">
           <strong>{label}</strong>
-          <small>{area && area !== 'geral' ? COURSE_NAME[area] : NICE[law] ?? 'Direito em geral'} · {MODES.find((mode) => mode.id === entry.config.mode)?.label}</small>
+          <small>{area && area !== 'geral' ? COURSE_NAME[area] : NICE[law] ?? 'Direito em geral'} · {entry.config.blitz ? MODE_INFO.relampago.label : MODE_INFO[entry.config.mode]?.label ?? 'Treino'}</small>
           <span className="catalog-tile-action">Continuar do artigo</span>
         </span>
       </button>
@@ -259,7 +252,7 @@ export function Home() {
 
       <div className="home-board">
         <section className="home-next" aria-labelledby="home-study-title" data-tour="today">
-          <div className="home-next-art" aria-hidden="true"><CourseCover kind="geral" eager /></div>
+          <div className="home-next-art" aria-hidden="true"><CourseCover kind={unfinished?.config.area ?? planConfig?.area ?? settings.area} eager /></div>
           <div className="home-next-main">
             <div className="home-next-copy">
               <div className="home-next-title">
@@ -280,7 +273,7 @@ export function Home() {
           </div>
           <div className="home-next-links" role="group" aria-label="Organizar o estudo">
             <button onClick={() => nav.tab('calendar')}><ICalendar size={17}/> Calendário</button>
-            <button onClick={() => nav.push({ name: 'planner' })}><ICalendar size={17} /> Planner</button>
+            <button onClick={() => nav.push({ name: 'planner' })}><IListOrdered size={17} /> Planejar</button>
             <button onClick={() => nav.push({ name: 'jogar', adjust: true })}><ISliders size={17} /> Ajustar treino</button>
             <button aria-label={reviews?.length ? `Revisões (${reviews.length})` : 'Revisões'} onClick={() => showShelf('review')}>
               <IHistory size={17} /> Revisões {!!reviews?.length && <span className="home-next-review-count">{reviews.length > 99 ? '99+' : reviews.length}</span>}
