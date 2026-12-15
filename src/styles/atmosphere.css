@@ -393,7 +393,14 @@
   padding: clamp(18px, 3vw, 32px);
 }
 .home-next-copy { display: grid; gap: 6px; max-width: 43ch; }
-.home-next-copy h2 { font: 580 clamp(1.8rem, 5.9vw, 2.8rem)/1.06 var(--font-serif); letter-spacing: -.033em; color: var(--editorial); overflow-wrap: anywhere; text-wrap: balance; }
+.home-next-copy h2 {
+  font: 580 1.5rem/1.06 var(--font-serif);
+  font-size: clamp(1.375rem, 8.5cqi, 2.8rem);
+  letter-spacing: -.033em;
+  color: var(--editorial);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
 .home-next-copy p { color: #e9edf9; font-size: .9375rem; line-height: 1.45; }
 .home-next-copy .progress-track { margin-top: 5px; }
 .home-next-action { min-height: 49px; max-width: 100%; margin-top: 2px; text-align: start; }

@@ -131,6 +131,43 @@ async def offline(page):
     await expect(page.locator('.btn-google')).to_be_enabled()
 
 
+async def home_title(page):
+    plan = dict(scope=dict(kind='curso', area='tjsp', topico='4. Direito Constitucional'),
+                mode='memorizar-guiada', minutes=15)
+    await page.evaluate("""p => {
+      const profile = localStorage.getItem('lex.active-profile')
+      const key = profile && profile !== 'principal' ? 'lex.player.' + profile + '.lex.plan' : 'lex.plan'
+      localStorage.setItem(key, JSON.stringify(p))
+    }""", plan)
+    await page.reload(wait_until='networkidle')
+    heading = page.locator('#home-study-title')
+    await expect(heading).to_have_text('Direito Constitucional')
+    await page.evaluate('document.fonts.ready')
+    for width in (320, 360, 390, 568, 740, 760, 768, 844, 900, 1024, 1040, 1280, 1440):
+        await page.set_viewport_size(dict(width=width, height=840))
+        # Element height alone misses isolated letters. Measure the actual line boxes.
+        split = await heading.evaluate(r"""h => {
+          const capi = h.closest('.home-next-main').querySelector('.desk-capi')
+          const range = document.createRange()
+          const original = h.textContent
+          const failures = []
+          for (const title of [original, 'Direito Administrativo', 'Direito Processual Civil',
+                                'Responsabilidade Civil', 'Direito Previdenciário', 'Constitucionalidade']) {
+            h.textContent = title
+            const edge = capi.getBoundingClientRect().left
+            for (const match of title.matchAll(/\S+/g)) {
+              range.setStart(h.firstChild, match.index)
+              range.setEnd(h.firstChild, match.index + match[0].length)
+              if (range.getClientRects().length !== 1 || range.getBoundingClientRect().right > edge)
+                failures.push(match[0])
+            }
+          }
+          h.textContent = original
+          return failures
+        }""")
+        assert not split, (width, split)
+
+
 async def main():
     async with async_playwright() as p:
         browser, first, errors = await setup(p)
@@ -157,6 +194,8 @@ async def main():
             await ctx.close()
         await offline(first)
         print('OK offline', flush=True)
+        await home_title(first)
+        print('OK títulos de treino', flush=True)
         await browser.close()
 
 
