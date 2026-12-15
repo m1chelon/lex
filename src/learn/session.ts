@@ -1,7 +1,7 @@
 import { historyKey, saveScore, type Score } from './highlights';
 // Montagem de sessões: escopo (área/edital/lei/ramo), ordem, modo e modo infinito.
 import { scheduleSync } from '../data/cloudSync';
-import { db, kvGet, type CardRow, type Dim, type ReviewRow } from '../data/db';
+import { db, kvGet, type CardRow, type ReviewRow } from '../data/db';
 import { coverage, ensureLaws, getArticle, getLaw, getUnit, lawIdOf } from '../data/corpus';
 import { buildLiteral, buildOrder, buildRubric, buildWhich, canTrainArticle, findTargets, type Exercise } from './generators';
 import { buildCaseForProvision, buildCaseIdentify, buildCasePena } from './cases';
@@ -47,7 +47,7 @@ export interface SessionConfig {
 }
 export interface SessionState {
   id: string; config: SessionConfig; items: Exercise[]; index: number;
-  results: { key: string; correct: boolean | null; ms: number; reviewId?: number }[];
+  results: { key: string; correct: boolean | null; ms: number; reviewId?: number; transferred?: boolean }[];
   startedAt: number; pausedAt?: number; finishedAt?: number; timedOut?: boolean;
   keepsClockOnReload?: true;
   cursor?: number; seed?: number; // modo infinito / linear: posição no escopo
@@ -102,11 +102,12 @@ export async function requireCurrentSession(expected: SessionState | null) {
   const current = await loadSession();
   if (expected === null) {
     if (sessionInProgress(current)) throw new SessionConflict();
-    return;
+    return current;
   }
   if (!current || current.id !== expected.id || current.index !== expected.index
     || current.results.length !== expected.results.length || current.startedAt !== expected.startedAt
     || current.pausedAt !== expected.pausedAt || current.finishedAt !== expected.finishedAt) throw new SessionConflict();
+  return current;
 }
 
 export function isStudyQuestion({ kind }: Pick<Exercise, 'kind'>): boolean {
@@ -613,7 +614,7 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
           ? await revengeExercise(card, last, String(state.seed), isMemoryMode(cfg.mode))
           : await exerciseForCard(card, cfg.mode, String(state.seed), recent);
         if (exercise) recent.remember(exercise);
-        if (exercise?.kind === 'cloze-multi' || (exercise && !isMemoryMode(cfg.mode))) state.items.push({ ...exercise, practice: exercise.practice ?? 'revisao' });
+        if (exercise) state.items.push({ ...exercise, practice: exercise.practice ?? 'revisao' });
       }
     } else {
       state.items = cfg.activity === 'daily' ? await buildDaily(config) : await buildPairDrill(String(state.seed));
@@ -716,7 +717,7 @@ export async function finishSession(s: SessionState, timedOut = false, options?:
 }
 
 async function finishSessionInner(s: SessionState, timedOut = false, options?: { expected: SessionState; replacement?: SessionState }): Promise<SessionState> {
-  const next = { ...s, index: s.items.length, finishedAt: Date.now(), timedOut };
+  const next = { ...s, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.items.length, finishedAt: Date.now(), timedOut };
   const key = sequenceKey(s.config);
   let position: SequencePosition | null = null;
   if (key && s.results.length) {
@@ -747,7 +748,12 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
     }
   }
   await db.transaction('rw', db.kv, async () => {
-    if (options) await requireCurrentSession(options.expected);
+    if (options) {
+      const current = await requireCurrentSession(options.expected);
+      if (options.replacement) {
+        if (JSON.stringify(current?.draft ?? []) !== JSON.stringify(options.expected.draft ?? [])) throw new SessionConflict();
+      }
+    }
     if (s.results.some(r => r.correct != null)) {
       const history = await kvGet<Score[]>(historyKey, []);
       await db.kv.put({ key: historyKey, value: saveScore(Array.isArray(history) ? history : [], next) });
@@ -877,7 +883,7 @@ export async function resumeSession(): Promise<SessionState | null> {
   });
   if (refreshMemory) remaining = await completeSavedMemory(saved, remaining, firstPending);
   const used = new Set(saved.items.slice(0, firstPending).map((item) => item.key));
-  if (refreshMemory) {
+  if (refreshMemory && !saved.config.infinite) {
     for (let i = 0; i < remaining.length;) {
       const key = remaining[i].key;
       if (used.has(key)) remaining.splice(i, 1);

@@ -1,17 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import Dexie,{type Table,liveQuery} from 'dexie';
+import {liveQuery} from 'dexie';
 import {TextLayer,type PDFDocumentProxy} from 'pdfjs-dist';
 
-type Box={x:number;y:number;w:number;h:number};
-type Word=Box & {text:string};
-export type Mark={category?:string;id:string;page:string;text:string;boxes:Box[]};
-class Annotations extends Dexie {
-  marks!:Table<Mark,string>; words!:Table<Word[],string>;
-  constructor(){super('lex-pdf-annotations');this.version(1).stores({marks:'id,page',words:''})}
-}
-const storage=new Annotations();
-export const annotationStore = storage;
+import { annotationStore as storage, type Box, type Mark, type Word } from '../data/pdfAnnotations';
 const position=(b:Box)=>({left:b.x*100+'%',top:b.y*100+'%',width:b.w*100+'%',height:b.h*100+'%'});
 export type Tool='read'|'mark'|'erase';
 export function PdfMarks({doc,n,pageKey,tool,width,actions}:{doc:PDFDocumentProxy;n:number;pageKey:string;tool:Tool;width:number;actions:HTMLElement|null}){

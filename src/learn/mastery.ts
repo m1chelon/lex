@@ -68,11 +68,19 @@ export async function masteryFor(articleIds: string[]): Promise<Map<string, Arti
   // exercícios conceituais contam para todos os artigos referenciados
   let concept: CardRow[] = [];
   try { concept = await db.cards.where('dim').anyOf(['conceitual', 'aplicacao']).filter((c) => !!c.conceptId).toArray(); } catch { concept = []; }
+  const requested = new Set(articleIds);
+  const definitions = new Map(CONCEPTS.map(c => [c.id, c]));
   for (const c of concept) {
-    const def = CONCEPTS.find((x) => x.id === c.conceptId);
-    for (const r of def?.refs || []) {
+    const def = c.conceptId ? definitions.get(c.conceptId) : undefined;
+    if (!def) continue;
+    for (const r of def.refs) {
       const id = `${r.law}.${r.art}`;
-      if (articleIds.includes(id)) for (const d of def!.dims) by.set(id, [...(by.get(id) || []), { ...c, dim: d, articleId: id }]);
+      if (!requested.has(id)) continue;
+      const cards = by.get(id) ?? [];
+      for (const d of def.dims) {
+        if (!cards.some(card => card.id === c.id && card.dim === d)) cards.push({ ...c, dim:d, articleId:id });
+      }
+      by.set(id, cards);
     }
   }
   for (const id of articleIds) out.set(id, computeMastery(id, by.get(id) || []));

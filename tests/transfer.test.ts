@@ -8,7 +8,7 @@ const base = {dim:'literal',family:'literal',prompt:'Teste',expectedMs:12000,sta
 const example: SessionState = {
   id:'a', config:{ mode:'memorizar-guiada', focus:'auto', minutes:15 }, index:1,
   startedAt:5000, pausedAt:15000, questionMs:3200, previewSecond:11,
-  items:[{...base,key:'1',kind:'tf',stem:[]},{...base,key:'2',kind:'cloze-multi',stem:[],
+  items:[{...base,key:'1',kind:'tf',answer:'V',stem:[]},{...base,key:'2',kind:'cloze-multi',stem:[{t:'a',blank:true},{t:'c',blank:true}],
     blanks:[{answer:'a',options:['a','b']},{answer:'c',options:['c','d']}]}],
   draft:['a'], results:[{key:'1',correct:true,ms:3400,reviewId:77}],
 };

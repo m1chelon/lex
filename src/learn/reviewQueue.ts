@@ -1,5 +1,6 @@
 import { db, type ReviewRow } from '../data/db';
 import { isCurrentDoctrineQuestion } from './doctrineCourses';
+import { isGrammarKey, grammarExercise } from './gramatica';
 import { isDue } from './scheduler';
 
 export const REVIEW_REASON = {
@@ -27,7 +28,9 @@ export async function reviewQueue() {
   const now = new Date();
   return cards.flatMap((card) => {
     const last = latest.get(card.id);
-    if (!last || (!card.articleId && !card.conceptId && !card.id.startsWith('P:') && !isCurrentDoctrineQuestion(card.id))) return [];
+    if (!last) return [];
+    if (!card.articleId && !card.conceptId && !card.id.startsWith('P:') && !isCurrentDoctrineQuestion(card.id)
+      && !(isGrammarKey(card.id) && grammarExercise(card.id))) return [];
     const savedAt = marked.get(card.id);
     const reason: keyof typeof REVIEW_REASON | null = savedAt !== undefined ? 'saved' : !last.correct ? 'wrong' : last.guessed ? 'guessed' : isDue(card.fsrs, now) ? 'due' : null;
     return reason ? [{ card, last, reason, at: savedAt ?? last.at }] : [];

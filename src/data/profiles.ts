@@ -18,6 +18,7 @@ function readProfile(id: string): LocalProfile | undefined {
     const stored = JSON.parse(localStorage.getItem(RECORD_PREFIX + id) ?? 'null') as LocalProfile | null;
     if (stored?.id === id && (stored.kind === 'estudante' || stored.kind === 'assistente') && Number.isFinite(stored.createdAt)) return stored;
   } catch { /* Registro indisponível. */ }
+  return undefined;
 }
 
 function selectedProfile() {

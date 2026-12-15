@@ -78,11 +78,16 @@ export function isDue(card: Card, now = new Date()) { return card.state !== Stat
 export { State };
 export type { Dim };
 
+// Importações podem inserir uma tentativa antiga depois da mais recente.
+export async function latestCardReview(cardId: string) {
+  return (await db.reviews.where('cardId').equals(cardId).sortBy('at')).at(-1);
+}
+
 /** "Chutei": refaz a nota do último acerto como difícil (Hard), sem subir de degrau. */
 export async function regradeAsGuess(prev: CardRow | undefined, cardId: string, reviewId?: number) {
   await db.transaction('rw', db.cards, db.reviews, async () => {
     const current = await db.cards.get(cardId);
-    const last = await db.reviews.where('cardId').equals(cardId).last();
+    const last = await latestCardReview(cardId);
     if (!current || !last?.id || !last.correct || last.guessed || (reviewId !== undefined && last.id !== reviewId)) return;
     const next = engine.next(prev?.fsrs ?? newCard(), new Date(), Rating.Hard);
     await db.cards.put({ ...current, fsrs: next.card, stage: prev?.stage ?? Math.max(0, current.stage - 1) });

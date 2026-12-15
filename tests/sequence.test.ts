@@ -413,7 +413,7 @@ describe('persistência do simulado e backup', () => {
     const sim: Simulado = {
       id: 'sim-audit', estilo: 'leiseca', n: 2, tempoMin: null, createdAt: 1, startedAt: 1, title: 'Teste',
       position: 0, questoes: [{ id: 'S:cpp.10.cpt:B:prazos', articleId: 'cpp.10', unitId: 'cpp.10.cpt',
-        estilo: 'leiseca', enunciado: 'Qual é o prazo?', options: [{ id: 'ok', text: '10 dias', correct: true }] },
+        estilo: 'leiseca', enunciado: 'Qual é o prazo?', options: [{ id: 'ok', text: '10 dias', correct: true }, { id: 'other', text: '20 dias', correct: false }] },
       { id: 'S:cpp.10.cpt:CE', estilo: 'cebraspe', enunciado: 'Julgue o item.', ce: 'C' }],
       respostas: {},
     };

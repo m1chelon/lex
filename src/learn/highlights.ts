@@ -7,11 +7,26 @@ export function modeKey(cfg:SessionConfig) {
   return [cfg.area ?? 'geral',cfg.blitz ? 'relampago' : cfg.mode,cfg.activity ?? '',cfg.doctrine?.courseId ?? '',cfg.focus].join('|');
 }
 
+export function mergeScores(...sources: unknown[]): Score[] {
+  const scores = new Map<string, Score>();
+  for (const source of sources) {
+    if (!Array.isArray(source)) continue;
+    for (const row of source) {
+      if (!row || typeof row.id !== 'string' || typeof row.mode !== 'string' || !Number.isFinite(row.at)
+          || !Number.isSafeInteger(row.total) || !Number.isSafeInteger(row.hits)
+          || row.total <= 0 || row.hits < 0 || row.hits > row.total) continue;
+      const previous = scores.get(row.id);
+      if (!previous || row.at > previous.at) scores.set(row.id, row);
+    }
+  }
+  return [...scores.values()].sort((a,b) => b.at - a.at).slice(0,100);
+}
+
 export function saveScore(history: Score[], s: SessionState): Score[] {
   const answers = s.results.filter(r=>r.correct != null);
   if (!answers.length) return history;
   const row = { id:s.id, mode:modeKey(s.config), hits:answers.filter(r=>r.correct).length, total:answers.length, at:s.finishedAt ?? s.startedAt };
-  return [row,...history.filter(r=>r.id!==s.id)].slice(0,100);
+  return [row,...mergeScores(history).filter(r=>r.id!==s.id)].slice(0,100);
 }
 
 export function highlight(answers: boolean[]) {

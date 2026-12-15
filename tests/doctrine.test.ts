@@ -236,6 +236,10 @@ it('registra o progresso da doutrina e refaz erros sem misturar questões de lei
   expect((await buildDoctrineSession({ ...config.doctrine, filter: 'errors' }, 'a')).map(({ key }) => key)).toEqual([question.key]);
   expect((await buildDoctrineSession(config.doctrine, 'b')).map(({ key }) => key)).not.toContain(question.key);
   expect((await reviewQueue()).find(({ card }) => card.id === question.key)?.reason).toBe('wrong');
+  const review = await buildSession({ mode:'memorizar', minutes:7, focus:'auto',
+    activity:'review', practiceCardIds:[question.key] }, false);
+  expect(review.items).toHaveLength(1);
+  expect(review.items[0]).toMatchObject({key:question.key,kind:'doctrine',practice:'revanche'});
 
   const book = { courseId: 'constitucional', book: 'constitucional', filter: 'study' } as const;
   const secondBook = await buildDoctrineSession(book, 'segunda-obra');

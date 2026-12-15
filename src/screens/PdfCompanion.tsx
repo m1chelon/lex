@@ -5,7 +5,7 @@ import { profileStorageKey } from '../data/profiles';
 import { fold } from '../learn/text';
 import { IBook, ISearch, IClipboard, IClose, IText } from '../ui/icons';
 import { playSound } from '../ui/feedback';
-import { annotationStore, type Mark } from './PdfMarks';
+import { annotationStore, type Mark } from '../data/pdfAnnotations';
 import { useLiveAsync } from '../ui/primitives';
 
 const sections = [
@@ -40,7 +40,7 @@ function PageNotes({ page, pageKey }: { page: number; pageKey: string }) {
   const [note, setNote] = useState(() => {
     try { return localStorage.getItem(pageKey) ?? ''; } catch { return ''; }
   });
-  const [status, setStatus] = useState('Salvo apenas neste dispositivo.');
+  const [status, setStatus] = useState('Anotações ficam neste dispositivo.');
   return <label className="stack">Página {page}
     <textarea rows={5} maxLength={8000} value={note} placeholder="Escreva uma anotação…" onChange={e => {
       const text = e.currentTarget.value;
@@ -60,7 +60,7 @@ function TextSearch({ doc, prefix, go }: { doc: PDFDocumentProxy; prefix: string
   const [results, setResults] = useState<{ n: number; excerpt: string }[]>([]);
   const [status, setStatus] = useState('');
   useEffect(() => {
-    if (!term) return;
+    if (!term) { setResults([]); setStatus(''); return; }
     let active = true;
     async function search() {
       setResults([]); let count = 0, skipped = 0;

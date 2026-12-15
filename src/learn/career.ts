@@ -37,7 +37,8 @@ export async function getCareer(): Promise<Career> {
 
 /** A avaliação final inclui "Chutei" e respostas dadas antes de retomar o treino. */
 export async function sessionPoints(s: Pick<SessionState, 'items' | 'results'>) {
-  const hits = s.results.filter(r => r.correct);
+  // A cópia de um treino não cria avaliações no perfil de destino.
+  const hits = s.results.filter(r => r.correct && !r.transferred);
   const reviews = await db.reviews.bulkGet(hits.map(r => r.reviewId ?? -1));
   const gained = hits.reduce((sum, hit, i) => {
     const review = reviews[i];

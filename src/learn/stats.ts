@@ -21,9 +21,18 @@ export async function getStats(now = new Date()): Promise<Stats> {
     byDay.set(day, (byDay.get(day) ?? 0) + Math.max(0, Math.min(r.ms, 120000)));
   }
   let streak = 0;
-  for (let i = 0; i < 60; i++) {
-    const k = dayKey(calendarDate(now, -i));
-    if (byDay.has(k)) streak++; else if (i > 0) break;
+  let offset = byDay.has(today) ? 0 : 1;
+  while (offset <= 60 && byDay.has(dayKey(calendarDate(now, -offset)))) {
+    streak++;
+    offset++;
+  }
+  // Consulte só as datas anteriores se a sequência cruzar a janela das estatísticas.
+  if (offset > 60) {
+    try {
+      const dates = await db.reviews.where('at').below(+calendarDate(now, -60)).keys();
+      const older = new Set(dates.map(at => dayKey(new Date(Number(at)))));
+      while (older.has(dayKey(calendarDate(now, -offset)))) { streak++; offset++; }
+    } catch { /* Conserva os dias já confirmados. */ }
   }
   const last7 = reviews.filter((r) => r.at >= +calendarDate(now, -6));
   const days = Array.from({ length: 7 }, (_, i) => {

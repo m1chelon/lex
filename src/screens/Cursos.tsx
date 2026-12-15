@@ -19,7 +19,7 @@ import { useAmbient } from '../ui/ambient';
 import { nav } from '../ui/nav';
 import { PageHeader, SectionHeader, toast, useAsync } from '../ui/primitives';
 import { haptic, setSettings } from '../ui/settings';
-import { IStudy, IBrain, IColumns, IClipboard, IGraduation, IProgressChart, ICalendar, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
+import { IStudy, IBrain, IColumns, IClipboard, IProgressChart, ICalendar, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
 import { useCorpusVersion } from '../App';
 import { StudyMetrics } from '../ui/StudyMetrics';
 import { editalSubject } from '../content/editalBasico';

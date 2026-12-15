@@ -170,13 +170,16 @@ export function syncNow(): Promise<void> {
       if (remote && (legacy || remote.at > seen)) {
         const parts = await Promise.all(Array.from({ length: remote.chunks }, (_, i) => getDoc(doc(s.db, `${base}/backup/${legacy ? '' : 'v2-'}c${i}`))));
         const encoded = parts.map((p) => (p.data() as { d: string } | undefined)?.d ?? '').join('');
+        if (parts.some(part => !part.exists())) throw Error('Backup incompleto.');
         const json = await gunzip(encoded, remote.gz);
-        await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json });
+        if (s.a.currentUser?.uid !== uid) throw Error('A conta foi alterada.');
+        await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json }, 'cloud');
       }
       const local = stripLocalOnly(await (await createBackupBlob()).text());
       const { data, gz } = await gzip(local);
       const chunks = Math.max(1, Math.ceil(data.length / CHUNK));
       const at = Date.now();
+      if (s.a.currentUser?.uid !== uid) throw Error('A conta foi alterada.');
       const batch = writeBatch(s.db);
       for (let i = 0; i < chunks; i++) batch.set(doc(s.db, `${base}/backup/v2-c${i}`), { d: data.slice(i * CHUNK, (i + 1) * CHUNK) });
       batch.set(metaRef, { at, chunks, gz, size: local.length, device: navigator.userAgent.slice(0, 120) });
@@ -203,10 +206,13 @@ export async function transferSlot(send?: string) {
   if (send !== undefined) {
     const payload = await gzip(send);
     if (new Blob([payload.data]).size > 900000) throw Error('Treino extenso. Use a opção de arquivo.');
+    if (uid !== a.currentUser?.uid) throw Error('A conta foi alterada.');
     await store.setDoc(slot, payload);
     return send;
   }
   const saved = (await store.getDoc(slot)).data();
   if (!saved?.data) throw Error('Nenhum treino enviado nesta conta.');
-  return gunzip(saved.data, saved.gz);
+  const text = await gunzip(saved.data, saved.gz);
+  if (uid !== a.currentUser?.uid) throw Error('A conta foi alterada.');
+  return text;
 }

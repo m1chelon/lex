@@ -54,6 +54,7 @@ export function stateAt(features: Boundary[], lat: number, lon: number) {
     if (polygons.some(([outline, ...holes]) => outline && insideRing(outline, lat, lon)
       && !holes.some((hole) => insideRing(hole, lat, lon)))) return uf;
   }
+  return undefined;
 }
 
 let boundaries: Promise<Boundary[]> | undefined;

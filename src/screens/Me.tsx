@@ -9,12 +9,12 @@ import { activeProfile } from '../data/profiles';
 import { Segmented, Sheet, toast, useAsync } from '../ui/primitives';
 import { setSettings, useSettings, haptic } from '../ui/settings';
 import { nav } from '../ui/nav';
-import { db } from '../data/db';
+
 import { getStats } from '../learn/stats';
 import { getPlan } from '../learn/plan';
 import { getCalibration } from '../learn/scheduler';
 import { LEVELS } from './TermSheet';
-import { IChevR, IExternal, IShield, IUpload, IFull, IInfo, ISettings, IBook, ISparkle, IHeart, IShieldLock, IDoc, IDownload, ITrash, ICart, IPeople } from '../ui/icons';
+import { IChevR, IExternal, IShield, IUpload, IFull, IInfo, IBook, ISparkle, IHeart, IShieldLock, IDoc, IDownload, ITrash, ICart, IPeople } from '../ui/icons';
 import { Mascot } from '../ui/Mascot';
 import { AccountCard } from '../ui/AccountCard';
 import { profileDisplayName, profileKindLabel } from './Profiles';

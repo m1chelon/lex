@@ -27,3 +27,4 @@ Os testes usam perfis temporários do navegador. O roteiro `e2e.py modos` contin
 
 - `python e2e/experience.py` troca atalhos, volume e mão preferida, pausa uma questão com lacuna preenchida e transfere o arquivo para um contexto móvel isolado. Confere o relógio, as respostas, o texto legal lateral e o relatório. A conta Google é simulada apenas nos testes unitários.
 - O roteiro `reader.py` também testa os dois cadernos com notas, busca de texto, miniaturas e prática.
+- `python e2e/concurrency.py` abre duas abas no mesmo perfil e verifica se uma confirmação desatualizada pode substituir um treino que acabou de receber uma resposta.

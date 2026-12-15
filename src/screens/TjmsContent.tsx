@@ -1,11 +1,11 @@
 import { recordContent } from '../learn/calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
-import { databases, saveReadingPage, type Exam, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
+import { databases, lessonStorageKey as key, lessonPreferences, saveReadingPage, type Exam, installContent, getLesson, type LessonInfo, type LessonContent } from '../data/tjmsContent';
 import { TjmsSubject, TjmsHeadingIcon } from './TjmsSubject';
 import { IBook, IUpload, ITarget, IMap, IClipboard, ISearch, IChevR, IChevL, ICheck } from '../ui/icons';
 import { Mascot } from '../ui/Mascot';
-import { Sheet } from '../ui/primitives';
+import { Sheet, toast } from '../ui/primitives';
 import { TjmsQuestion, QuestionGrid, splitExamStem } from './TjmsQuestion';
 import { TjmsRestart } from './TjmsRestart';
 import { TjmsComment } from './TjmsComment';
@@ -16,8 +16,27 @@ const TjmsPdf = lazy(() => import('./TjmsPdf'));
 
 interface Run { startedAt?: number; elapsedMs?: number; ids: number[]; index: number; answers: Record<number,number>; review: boolean }
 interface Progress { accuracy?:number; started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
-const key = (id:string, exam:Exam) => 'lex.'+exam+(id==='prefs'?'.':'.v2.')+(localStorage.getItem('lex.active-profile') || 'principal')+'.'+id;
-function read(id:string, exam:Exam): Progress { return JSON.parse(localStorage.getItem(key(id,exam)) || '{"miss":[],"marks":{}}'); }
+function read(id:string, exam:Exam): Progress {
+  const empty: Progress = { miss:[], marks:{} };
+  try {
+    const p = JSON.parse(localStorage.getItem(key(id,exam)) ?? 'null') as Progress | null;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return empty;
+    const run = p.run;
+    const validRun = run && Array.isArray(run.ids) && run.ids.length && run.ids.every(Number.isSafeInteger)
+      && Number.isInteger(run.index) && run.index >= 0 && run.index < run.ids.length
+      && run.answers && typeof run.answers === 'object' && typeof run.review === 'boolean';
+    return { started: !!p.started, score: Number.isFinite(p.score) ? p.score : undefined,
+      accuracy: Number.isFinite(p.accuracy) ? p.accuracy : undefined,
+      miss: Array.isArray(p.miss) ? p.miss.filter(Number.isSafeInteger) : [],
+      marks: p.marks && typeof p.marks === 'object' ? p.marks : {},
+      last: Array.isArray(p.last?.ids) && p.last.ids.length && Number.isFinite(p.last.correct) ? p.last : undefined,
+      run: validRun ? run : undefined };
+  } catch { return empty; }
+}
+function write(id:string, exam:Exam, value:unknown) {
+  try { localStorage.setItem(key(id,exam),JSON.stringify(value)); }
+  catch { toast('Não foi possível salvar a aula. As alterações ficam só nesta tela.'); }
+}
 function quantity(n:number,one:string,many:string) { return n+' '+(n===1?one:many); }
 function status(p:Progress, goal:number) {
   if (p.score !== undefined) return p.score >= goal ? 'Meta atingida' : 'Abaixo da meta';
@@ -37,7 +56,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   const [lesson,setLesson] = useState<{meta:LessonInfo;content:LessonContent}>();
   const [p,setP] = useState<Progress>({miss:[],marks:{}});
   const [view,setView] = useState<'map'|'read'|'quiz'|'summary'>('map');
-  const [prefs,setPrefs] = useState<{target:number;size:number;font:string}>(() => JSON.parse(localStorage.getItem(key('prefs',exam)) || '{"target":80,"size":19,"font":"Georgia"}'));
+  const [prefs,setPrefs] = useState(() => lessonPreferences(exam));
   const [subject,setSubject]=useState('');
   const [query,setQuery]=useState('');
   const [resultFilter,setResultFilter]=useState(false);
@@ -110,7 +129,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     void getLesson(meta.id,exam).then(content=>{
       if(!active)return;
       const progress=read(meta.id,exam);
-      setLesson({meta,content});setP(progress);setView('read');
+      setPdf('');setReturnTo(undefined);setCorrections({});setLesson({meta,content});setP(progress);setView('read');
       if(launch.action==='Leitura')return;
       const review=launch.action==='Revisão';
       const ids=review?progress.miss:content.questions.map(q=>q.n);
@@ -120,7 +139,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
       }
       const run=progress.run?.review===review?progress.run:{ids,index:0,answers:{},review};
       const next={...progress,started:true,run:{...run,startedAt:Date.now()}};
-      localStorage.setItem(key(meta.id,exam),JSON.stringify(next));setP(next);setView('quiz');
+      write(meta.id,exam,next);setP(next);setView('quiz');
     }).catch(()=>setMessage('Não foi possível abrir a aula.'));
     return ()=>{active=false;};
   },[catalog,exam,launch]);
@@ -133,8 +152,8 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     pauseClock();
     setReturnTo(view==='summary'?'summary':'quiz');setView('read');
   }
-  function settings(next: typeof prefs){setPrefs(next);localStorage.setItem(key('prefs',exam),JSON.stringify(next));}
-  function store(next:Progress,id=lesson!.meta.id){if(lesson?.meta.id===id)next={...next,accuracy:accuracy(next,lesson.content)};localStorage.setItem(key(id,exam),JSON.stringify(next));setP(next);}
+  function settings(next: typeof prefs){setPrefs(next);write('prefs',exam,next);}
+  function store(next:Progress,id=lesson!.meta.id){if(lesson?.meta.id===id)next={...next,accuracy:accuracy(next,lesson.content)};write(id,exam,next);setP(next);}
   async function install(file?:File){
     if(!file)return;
     setInstallPercent(0);setBusy(true);setMessage('Instalando as aulas neste aparelho…');
@@ -153,8 +172,9 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     finally{setBusy(false);}
   }
   function start(review:boolean){
-    const current=read(lesson!.meta.id,exam);
+    const current=p;
     const run=current.run?.review===review ? current.run : {ids:review?[...current.miss]:lesson!.content.questions.map(q=>q.n),index:0,answers:{},review};
+    if (!run.ids.length) return;
     store({...current,run:{...run,startedAt:Date.now()}});setView('quiz');
   }
   function restart(){
