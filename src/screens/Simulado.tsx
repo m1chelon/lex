@@ -213,6 +213,11 @@ export function SimuladoRun({ id }: { id: string }) {
         </div>
         {q.doctrineKey ? <p className="question-module"><span className="muted">{q.disciplina}</span> · {q.where}</p>
           : q.where && q.estilo !== 'fgv' && <LegalReference key={q.where + (q.unitId ?? '')} where={q.where} unitId={q.unitId} />}
+        <div className="study-keys">
+          <span><kbd>1–{q.options?.length ?? 2}</kbd> Marcar alternativa</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> Mudar questão</span>
+          <span><kbd>Esc</kbd> Sair do simulado</span>
+        </div>
       </header>
       <div className="question-body" ref={body}>
         <div key={q.id} className="stack question-content">
@@ -228,8 +233,8 @@ export function SimuladoRun({ id }: { id: string }) {
         </div>
       </div>
       <div className="answer-dock row" style={{ gap: 10 }}>
-        <button className="btn btn-quiet" disabled={i === 0} onClick={() => setI(i - 1)}>Anterior</button>
-        {i < s.questoes.length - 1 ? <button className="btn btn-primary grow" onClick={() => { playSound("page"); setI(i + 1); }}>Próxima</button> : <button className="btn btn-primary grow" disabled={saving} onClick={() => setConfirm(true)}>{saving ? 'Calculando…' : 'Finalizar'}</button>}
+        <button className="btn btn-quiet" data-step="previous" disabled={i === 0} onClick={() => setI(i - 1)}>Anterior</button>
+        {i < s.questoes.length - 1 ? <button className="btn btn-primary grow" data-step="next" onClick={() => { playSound("page"); setI(i + 1); }}>Próxima</button> : <button className="btn btn-primary grow" disabled={saving} onClick={() => setConfirm(true)}>{saving ? 'Calculando…' : 'Finalizar'}</button>}
       </div>
       <Sheet open={grid} onClose={() => setGrid(false)} label="Questões">
         <div className="title-m" style={{ marginBottom: 10 }}>Questões</div>

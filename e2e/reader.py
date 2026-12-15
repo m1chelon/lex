@@ -43,6 +43,10 @@ async def read(page, exam):
     await button('Próxima página').click()
     await desk.locator('canvas[aria-label="Página 2"]').wait_for()
     await expect(desk.locator('.tj-folio strong')).to_have_text('2')
+    await page.set_viewport_size(dict(width=568, height=320))
+    await expect(desk.locator('.tj-folio strong')).to_have_text('2')
+    await expect(desk.locator('.pdf-window')).to_be_in_viewport()
+    await page.set_viewport_size(dict(width=768, height=1024))
     await button('Ajustes de leitura').click()
     sheet = page.locator('.tj-reader-sheet')
     await sheet.get_by_text('Sépia').click()
@@ -73,7 +77,11 @@ async def read(page, exam):
     await page.locator('.tj-open-lesson').first.click()
     await expect(desk.locator('.tj-folio strong')).to_have_text('3')
     await button('Questões').click()
-    await page.locator('.tj-session .opt').first.click()
+    await page.locator('.tj-session .opt').first.wait_for()
+    if exam == 'tjsp':
+        await page.keyboard.press('1')
+    else:
+        await page.locator('.tj-session .opt').first.click()
     await expect(page.locator('.tj-session .answer-feedback')).to_be_visible()
 
 

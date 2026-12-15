@@ -30,20 +30,6 @@ export function DoctrineQuestion({ parts, draft, result, active, onDraft, onAnsw
     content?.focus({ preventScroll: true });
   }, [index, result]);
 
-  useEffect(() => {
-    if (!active || result) return;
-    const select = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey
-        || target?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
-      if (!/^[1-4a-d]$/i.test(event.key)) return;
-      const choice = part.options[Number(event.key) - 1] ?? part.options[event.key.toLowerCase().charCodeAt(0) - 97];
-      if (choice) { event.preventDefault(); choose(choice.id); }
-    };
-    window.addEventListener('keydown', select);
-    return () => window.removeEventListener('keydown', select);
-  }, [active, result, part, draft, index, onDraft, onAnswer]);
-
   if (result) {
     const rows = parts.map((entry, i) => ({
       prompt: entry.prompt, selected: entry.options.find(({ id }) => id === result[i]), right: entry.options.find(({ correct }) => correct)!,
