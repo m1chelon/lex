@@ -1,3 +1,4 @@
+import { validOptions } from './validExercise';
 // Simulados: lei seca (5 alternativas), Certo/Errado (estilo CEBRASPE) e casos (estilo FGV).
 import type { Article, LawDoc, Unit } from '../core/types';
 import { coverage, ensureLaws, getArticle } from '../data/corpus';
@@ -455,6 +456,7 @@ export async function finishSimulado(id: string): Promise<Simulado> {
 export function readSavedSimulado(value: unknown, id: string): Simulado | null {
   const saved = value as Simulado | null;
   if (!saved || saved.id !== id || !Array.isArray(saved.questoes) || !saved.respostas || typeof saved.respostas !== 'object'
+    || !['leiseca','cebraspe','fgv'].includes(saved.estilo) || (saved.title != null && typeof saved.title !== 'string')
     || Array.isArray(saved.respostas) || !Number.isFinite(saved.startedAt)
     || (saved.tempoMin != null && (!Number.isFinite(saved.tempoMin) || saved.tempoMin < 0))
     || (saved.finishedAt != null && !Number.isFinite(saved.finishedAt))
@@ -463,16 +465,14 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
   const respostas: [string, string][] = [];
   for (const question of saved.questoes) {
     if (!question || typeof question.id !== 'string' || typeof question.enunciado !== 'string' || ids.has(question.id)) return null;
-    if (![question.contexto, question.contextoLegal, question.texto, question.disciplina, question.officialText, question.target,
+    if (![question.explicacao, question.where, question.bloco, question.contexto, question.contextoLegal, question.texto, question.disciplina, question.officialText, question.target,
       question.doctrineKey, question.doctrineCourse,
       question.mutation?.note, question.mutation?.from, question.mutation?.to]
       .every((text) => text == null || typeof text === 'string')) return null;
     if (question.dim != null && !DIMS.some(({ id }) => id === question.dim)) return null;
     if (question.estilo === 'cebraspe') {
       if (question.ce !== 'C' && question.ce !== 'E') return null;
-    } else if ((question.estilo !== 'leiseca' && question.estilo !== 'fgv') || !Array.isArray(question.options)
-      || !question.options.length || !question.options.every((option) => option && typeof option.id === 'string'
-        && typeof option.text === 'string' && typeof option.correct === 'boolean' && (option.why == null || typeof option.why === 'string'))) return null;
+    } else if ((question.estilo !== 'leiseca' && question.estilo !== 'fgv') || !validOptions(question.options)) return null;
     ids.add(question.id);
     const answer = saved.respostas[question.id];
     if (Object.hasOwn(saved.respostas, question.id) && (answer === '' || validOption(question, answer))) respostas.push([question.id, answer]);

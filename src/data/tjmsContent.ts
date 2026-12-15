@@ -1,7 +1,20 @@
-import { profileStorageKey } from './profiles';
+import { activeProfile, profileStorageKey } from './profiles';
 import Dexie, { type Table } from 'dexie';
 
 export type Exam = 'tjms' | 'tjsp';
+// Keep the same profile for the lifetime of the page, including when a second tab switches.
+export const lessonStorageKey = (id: string, exam: Exam) =>
+  'lex.' + exam + (id === 'prefs' ? '.' : '.v2.') + activeProfile.id + '.' + id;
+
+export function lessonPreferences(exam: Exam) {
+  const defaults = { target:80, size:19, font:'Georgia' };
+  try {
+    const value = JSON.parse(localStorage.getItem(lessonStorageKey('prefs', exam)) ?? '{}');
+    const target = Number(value?.target);
+    return { ...defaults, target: Number.isInteger(target) && target > 0 && target <= 100 ? target : defaults.target };
+  } catch { return defaults; }
+}
+
 export interface LessonInfo {
   id: string; title: string; subject: string; pdf: string; number: number;
 }
@@ -71,7 +84,22 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
 export async function getLesson(id: string, exam: Exam): Promise<LessonContent> {
   const file = await databases[exam].data.get(id);
   if (!file) throw Error('Reinstale o ZIP para recuperar esta aula.');
-  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  const content = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  if (!validLesson(content)) throw Error('A aula contém questões ou gabaritos inválidos. Confira o pacote original.');
+  return content;
+}
+
+export function validLesson(content: LessonContent | null): content is LessonContent {
+  if (!Array.isArray(content?.questions)) return false;
+  const ids = new Set<number>();
+  for (const q of content.questions) {
+    if (!q || !Number.isSafeInteger(q.n) || ids.has(q.n) || typeof q.stem !== 'string'
+      || !Array.isArray(q.choices) || q.choices.length < 2 || !q.choices.every(c => typeof c === 'string' && c.trim())
+      || !Number.isInteger(q.answer) || q.answer < 0 || q.answer >= q.choices.length
+      || (q.comment != null && typeof q.comment !== 'string')) return false;
+    ids.add(q.n);
+  }
+  return true;
 }
 
 // A mesma aula pode fazer parte de dois editais. A v2 usava uma chave única.

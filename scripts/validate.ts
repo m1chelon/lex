@@ -16,7 +16,7 @@ import { checkRefAgainst } from '../src/core/verifyRefs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[“”"'‘’]/g, '').replace(/\s+/g, ' ').trim();
-const normNum = (s: string) => s.replace(/[º°]/g, '').replace(/\./g, '').toUpperCase();
+
 
 const laws = new Map<string, LawDoc>();
 for (const s of SOURCES) {
@@ -89,7 +89,7 @@ const out = {
   internal,
   items: items.map((it) => ({ ...it, status: it.refs.some((r) => r.status === 'divergente') || it.docs.some((d) => d.status === 'divergente') ? 'divergente' : it.refs.some((r) => r.status === 'pendente') ? 'pendente' : 'verificado' })),
 };
-writeFileSync(join(ROOT, 'public/data/verification.json'), JSON.stringify(out));
+if (!process.argv.includes('--check')) writeFileSync(join(ROOT, 'public/data/verification.json'), JSON.stringify(out));
 
 console.log(`Referências legais: ${out.totals.verificado} verificadas · ${out.totals.pendente} aguardando importação · ${out.totals.divergente} divergentes`);
 console.log(`Referências doutrinárias verificadas: ${out.totals.doutrinaVerificada}`);

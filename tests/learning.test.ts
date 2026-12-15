@@ -186,3 +186,13 @@ describe('FSRS e comparação de redações', () => {
     expect(d.filter((p) => p.op === 'add').map((p) => p.t.trim()).join(' ')).toContain('12');
   });
 });
+
+it('distingue percentuais, quantidades e sinais em respostas digitadas', () => {
+  expect(checkTyped('70', '70% (setenta por cento)').ok).toBe(false);
+  expect(checkTyped('70', '70%').ok).toBe(false);
+  expect(checkTyped('70 %', '70 por cento').ok).toBe(true);
+  expect(checkTyped('70% (setenta por cento)', '70% (setenta por cento)').ok).toBe(true);
+  expect(checkTyped('5%', '5').ok).toBe(false);
+  expect(checkTyped('-5 dias', '5 dias').ok).toBe(false);
+  expect(checkTyped('−5', '-5').ok).toBe(true);
+});

@@ -6,7 +6,7 @@ import { motion, type PanInfo } from 'motion/react';
 import { TucaLoading } from '../ui/TucaLoading';
 import { useEffect, useMemo, useState } from 'react';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getLaws, getManifest, lawIdOf } from '../data/corpus';
-import { RAMOS, lawsByRamo, getArea } from '../core/areas';
+import { RAMOS, lawsByRamo } from '../core/areas';
 import { Study } from './Study';
 import { RAMO_STYLE } from '../ui/ramo';
 import type { Ramo } from '../core/sources';
@@ -19,8 +19,8 @@ import { PageHeader, SectionHeader, Sheet, toast, CType, spring, useAsync, useLi
 import { haptic, reducedMotion, useSettings } from '../ui/settings';
 import { ArticleView } from '../ui/LawText';
 import { openTerm } from '../ui/termStore';
-import { IBook, IChevR, IChevD, ISearch, IStar, IHighlight, INote, IPlay, IHistory, IDiff, ILink, IExternal, IChevL, IInfo } from '../ui/icons';
-import { fold } from '../learn/text';
+import { IBook, IChevR, IChevD, ISearch, IStar, IHighlight, INote, IPlay, IHistory, IDiff, ILink, IExternal, IChevL } from '../ui/icons';
+
 import { wordDiff } from '../learn/diff';
 import { termsInArticleText } from '../learn/terms';
 import { CONCEPTS } from '../content/concepts';

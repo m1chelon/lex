@@ -257,7 +257,7 @@ function distractors(entry: QuestionTarget, needed: number, r: () => number, rec
 export function pickProvisionTarget(law: LawDoc, art: Article, unit: Unit, choicesNeeded = 1, seed = '', recent?: RecentTopics, dim?: Target['dim']): QuestionTarget | undefined {
   if (!canTrainArticle(art) || !hasProvisionText(unit)) return;
   const top = ranked(law, art, unit, seed, choicesNeeded, recent, dim)[0]?.entry;
-  if (top) return { ...top, choices: distractors(top, choicesNeeded, rng(unit.id + ':' + seed), recent) };
+  return top ? { ...top, choices: distractors(top, choicesNeeded, rng(unit.id + ':' + seed), recent) } : undefined;
 }
 
 function briefStem(art: Article, unit: Unit, target: Target) {

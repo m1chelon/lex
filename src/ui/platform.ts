@@ -26,7 +26,7 @@ function studyKey(event: KeyboardEvent) {
   } else if (/^[1-9a-e]$/i.test(key) && !panel.hasAttribute('data-preview')) {
     if (!/\d/.test(key) && !panel.querySelector('.opt-key')) return;
     const index = /\d/.test(key) ? Number(key) - 1 : key.toLowerCase().charCodeAt(0) - 97;
-    control = panel.querySelectorAll<HTMLButtonElement>('.study-options > .opt, .memory-choices > .chip, .law-check > button')[index];
+    control = panel.querySelectorAll<HTMLButtonElement>('.study-options > .opt, .memory-choices > .chip, .law-check > button, .order-options > .opt')[index];
   }
   if (!control || control.disabled || !control.getClientRects().length) return;
   event.preventDefault();

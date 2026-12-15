@@ -522,7 +522,7 @@ export async function buildGrammarSession(topic: GramTopic | undefined, seed: st
   };
   // Revisões vencidas e erros mais recentes (até metade da rodada).
   const latest = new Map<string, boolean>();
-  for (const row of await db.reviews.where('cardId').startsWith('G:').toArray()) latest.set(row.cardId, row.correct);
+  for (const row of await db.reviews.where('cardId').startsWith('G:').sortBy('at')) latest.set(row.cardId, row.correct);
   const retry = [...cards.filter((card) => isDue(card.fsrs, now)).map(({ id }) => id), ...[...latest].filter(([, ok]) => !ok).map(([id]) => id)];
   for (const key of shuffle([...new Set(retry)], random)) { if (items.length >= Math.floor(size / 2)) break; push(key); }
   // Regras ordenadas por necessidade: nunca vistas e com mais erros primeiro.

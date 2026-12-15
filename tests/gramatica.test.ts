@@ -49,3 +49,16 @@ it('evita a repetição da mesma combinação de frase e resposta na rodada', as
     expect(new Set(keys).size).toBe(session.length);
   }
 });
+
+it('abre uma questão de gramática salva pela fila Minha revisão', async () => {
+  const { reviewQueue, setReviewMark } = await import('../src/learn/reviewQueue');
+  const { buildSession } = await import('../src/learn/session');
+  const question = grammarExercise('G:' + GRAM_RULES[0].id + ':8203')!;
+  await recordAnswer({cardId:question.key, base:{dim:question.dim,type:question.kind},
+    correct:true, ms:1200, expectedMs:question.expectedMs, mode:'memorizar', type:question.kind});
+  await setReviewMark(question.key,true);
+  expect((await reviewQueue()).find(item=>item.card.id===question.key)?.reason).toBe('saved');
+  const session = await buildSession({area:'geral',focus:'auto',mode:'memorizar',minutes:7,
+    activity:'review',practiceCardIds:[question.key]},false);
+  expect(session.items.map(q=>q.key)).toEqual([question.key]);
+});

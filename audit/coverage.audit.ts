@@ -9,7 +9,8 @@ import { areaLaws, type AreaId } from '../src/core/areas';
 import { coverage, ensureLaws, getArticle, initCorpus } from '../src/data/corpus';
 import { provisionUnits } from '../src/learn/provisions';
 import { buildSession, type Mode, type SessionConfig } from '../src/learn/session';
-import { gerarSimulado, type Estilo } from '../src/learn/simulado';
+import { validImportedSession } from '../src/learn/validExercise';
+import { gerarSimulado, readSavedSimulado, type Estilo } from '../src/learn/simulado';
 import { normAnswer } from '../src/learn/text';
 import { recordAnswer } from '../src/learn/scheduler';
 
@@ -72,7 +73,9 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
       // simula rodadas sucessivas, registrando as respostas, até esgotar o artigo.
       const rounds = m.id === 'relampago' ? Math.ceil(expected.length / 20) + 2 : 1;
       for (let round = 0; round < rounds; round++) {
-      const { items } = await buildSession({ ...base, ...m.cfg }, false);
+      const session = await buildSession({ ...base, ...m.cfg }, false);
+      const { items } = session;
+      if (!validImportedSession(session)) errors.push('restauração ' + m.id + ' ' + id);
       if (m.id === 'relampago') for (const item of items) {
         if (!item.unitId) continue;
         await recordAnswer({ cardId: item.key, base: { articleId: item.articleId, unitId: item.unitId, dim: item.dim, type: 'law' },
@@ -93,6 +96,7 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
     }
     for (const style of styles) {
       const exam = await gerarSimulado(base, style, expected.length, null);
+      if (!readSavedSimulado(exam, exam.id)) errors.push('restauração simulado ' + style + ' ' + id);
       for (const q of exam.questoes) {
         if (q.options) validate(q.id, q.options, q.conceptId ? undefined : 5);
         else if (!q.ce || q.ce === 'E' && q.texto === q.officialText) errors.push(q.id);

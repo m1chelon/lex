@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { IFocusPage, IRestorePage, IChevL, IChevR, IMoon, ISun, IStudy, IClipboard, IBook, IHighlight, ITrash, ISliders } from '../ui/icons';
-import { Sheet } from '../ui/primitives';
+import { Sheet, toast } from '../ui/primitives';
 import { profileStorageKey } from '../data/profiles';
 
 import { PdfMarks, type Tool } from './PdfMarks';
@@ -74,6 +74,14 @@ function Page({ doc, n, width, theme, measure }: { measure:(page:number,ratio:nu
     <canvas ref={canvas} hidden={failed} aria-label={'Página '+n} /></>;
 }
 
+function preference(key:string, fallback:string) {
+  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+}
+function rememberPreference(key:string, value:string) {
+  try { localStorage.setItem(key,value); }
+  catch { toast('Ajuste aplicado somente nesta leitura.'); }
+}
+
 export default function TjmsPdf({questions,exam,url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{questions:Question[];exam:Exam;url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [actions,setActions]=useState<HTMLDivElement|null>(null);
@@ -85,10 +93,10 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
   const themeKey = profileStorageKey('tjms.pdf.theme');
   const brightnessKey=profileStorageKey('tjms.pdf.brightness');
   const [brightness,setBrightness]=useState(()=>{
-    const saved=Number(localStorage.getItem(brightnessKey) ?? 100);
+    const saved=Number(preference(brightnessKey,'100'));
     return Number.isFinite(saved)?Math.min(100,Math.max(30,saved)):100;
   });
-  const [theme,setTheme] = useState(()=>localStorage.getItem(themeKey) || 'original');
+  const [theme,setTheme] = useState(()=>themes.find(t => t.id === preference(themeKey,'original'))?.id ?? 'original');
   const [doc,setDoc] = useState<PDFDocumentProxy>();
   const [error,setError] = useState(false);
   const [current,setCurrent] = useState(1);
@@ -218,9 +226,9 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
     <Sheet open={!!panel} label={panel==='page'?'Ir para página':'Ajustes de leitura'} onClose={()=>setPanel(undefined)}>
       {panel==='page'?<form className="tj-reader-sheet stack" onSubmit={e=>{e.preventDefault();go(Number(jump));setPanel(undefined);}}>
         <h2 className="title-m">Ir para página</h2><label>Página <input type="number" aria-label="Número da página" min={1} max={doc?.numPages} required value={jump} onChange={e=>setJump(e.target.value)}/> de {doc?.numPages}</label><button className="btn btn-primary">Ir para página</button>
-      </form>:<div className="tj-reader-sheet stack"><h2 className="title-m">Ajustes de leitura</h2><h3>Aparência</h3><div className="tj-papers">{themes.map(({id:mode,label,Icon})=><button key={mode} data-tone={mode} aria-pressed={mode===theme} onClick={()=>{setTheme(mode);localStorage.setItem(themeKey,mode);}}><span>Aa</span><small><Icon size={13}/>{label}</small></button>)}</div>
+      </form>:<div className="tj-reader-sheet stack"><h2 className="title-m">Ajustes de leitura</h2><h3>Aparência</h3><div className="tj-papers">{themes.map(({id:mode,label,Icon})=><button key={mode} data-tone={mode} aria-pressed={mode===theme} onClick={()=>{setTheme(mode);rememberPreference(themeKey,mode);}}><span>Aa</span><small><Icon size={13}/>{label}</small></button>)}</div>
       <div className="tj-brightness"><div><label htmlFor="tj-pdf-brightness"><ISun size={17}/> Brilho da página</label><output htmlFor="tj-pdf-brightness">{brightness}%</output></div>
-        <input type="range" id="tj-pdf-brightness" min={30} max={100} step={1} value={brightness} aria-valuetext={brightness+'%'} onChange={e=>{const value=Number(e.target.value);setBrightness(value);localStorage.setItem(brightnessKey,String(value));}}/></div>
+        <input type="range" id="tj-pdf-brightness" min={30} max={100} step={1} value={brightness} aria-valuetext={brightness+'%'} onChange={e=>{const value=Number(e.target.value);setBrightness(value);rememberPreference(brightnessKey,String(value));}}/></div>
       <h3>Ampliação</h3><div className="tj-zoom">{zoomSteps.map(z=><button key={z} className="chip" aria-pressed={zoom===z} onClick={()=>setZoom(z)}>{z*100}%</button>)}</div>{more}</div>}
     </Sheet>
   </dialog>;

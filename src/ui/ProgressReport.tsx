@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { kvGet } from '../data/db';
 import { articleTitle, getArticle } from '../data/corpus';
-import { historyKey, recentScores, type Score } from '../learn/highlights';
+import { historyKey, mergeScores, recentScores, type Score } from '../learn/highlights';
 import { masteryFor } from '../learn/mastery';
 import type { SessionState } from '../learn/session';
 import { useAsync } from './primitives';
@@ -23,7 +23,7 @@ export function ProgressReport({ session }: {session: SessionState}) {
   },[session]);
   const report = useAsync(async () => {
     const history = await kvGet<Score[]>(historyKey,[]);
-    const series = recentScores(Array.isArray(history) ? history : [], session.config);
+    const series = recentScores(mergeScores(history), session.config);
     const mastery = stats.seen.length ? await masteryFor(stats.seen) : new Map();
     const strong = stats.seen.filter(id=>mastery.get(id)?.level===5).map(id=>{
       const item = getArticle(id);

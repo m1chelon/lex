@@ -1,7 +1,7 @@
 import { scheduleSync } from '../data/cloudSync';
 import { ProgressReport } from '../ui/ProgressReport';
 import { ScoreCard } from '../ui/ScoreCard';
-import { historyKey, modeKey, streakMessage, type Score } from '../learn/highlights';
+import { historyKey, mergeScores, modeKey, streakMessage, type Score } from '../learn/highlights';
 import { fitWord, playSound } from '../ui/feedback';
 import { Award, ClockRing, ModeArt, Sparks, XPTokens } from '../ui/GameArt';
 import { dayKey } from '../learn/mood';
@@ -10,7 +10,7 @@ import { doctrineLabel, doctrineQuestion } from '../learn/doctrineCourses';
 import { reviewMarkId, setReviewMark } from '../learn/reviewQueue';
 import { TucaLoading } from '../ui/TucaLoading';
 import { trapNote } from '../content/traps';
-import { isDue, regradeAsGuess } from '../learn/scheduler';
+import { isDue, latestCardReview, regradeAsGuess } from '../learn/scheduler';
 import { sessionPoints } from '../learn/career';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -18,7 +18,7 @@ import { BLITZ_SECONDS, blitzDeadline, buildSession, canConsultStudySource, exte
 import { contextChain, findTargets, shuffledOrderItems, type Exercise, type Seg } from '../learn/generators';
 import { GUIDED_MEMORY_SECONDS, savePlan, type Plan } from '../learn/plan';
 import { recordAnswer, markSeen } from '../learn/scheduler';
-import { checkTyped, shuffle, rng, fold } from '../learn/text';
+import { checkTyped, fold } from '../learn/text';
 import { db, kvGet, kvSet, type CardRow } from '../data/db';
 import { getArticle, getLaw, getUnit, articleTitle } from '../data/corpus';
 import { historyArticleStatus, sessionArticleStatus } from '../learn/articleStatus';
@@ -29,7 +29,7 @@ import { nav } from '../ui/nav';
 import { CType, Progress, Segmented, Sheet, spring, toast, useAsync } from '../ui/primitives';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { haptic, isLowPerformance, reducedMotion, setSettings, useSettings } from '../ui/settings';
-import { IClose, ICheck, IX, IChevR, ISparkle, IFlame, IBolt, IText, ILock } from '../ui/icons';
+import { IClose, ICheck, IX, IChevR, IFlame, IBolt, IText, ILock } from '../ui/icons';
 import { Mascot, MascotQuestion } from '../ui/Mascot';
 import type { CapiReaction } from '../ui/capi';
 import { LegalReference } from '../ui/LegalReference';
@@ -202,10 +202,10 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect, draft, 
     );
   }
   if (ex.kind === 'concept') {
-    const c = findLawConcept(ex.conceptId!)!;
+    const c = ex.conceptId ? findLawConcept(ex.conceptId) : undefined;
     return (
       <div className="stack" style={{ gap: 14 }}>
-        {c.situacao && (
+        {c?.situacao && (
           <div className="card elev">
             <CType k="hipotetico" />
             <p style={{ marginTop: 8, lineHeight: 1.55 }}>{terms ? <TermText text={c.situacao} onTerm={openTerm} seen={new Set()} /> : c.situacao}</p>
@@ -223,7 +223,7 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect, draft, 
                 <strong>{String.fromCharCode(65 + i)}.</strong> {o.why}
               </div>
             ))}
-            <ConceptRefs id={c.id} />
+            {c && <ConceptRefs id={c.id} />}
           </details>
         )}
       </div>
@@ -246,7 +246,7 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect, draft, 
         ) : (
           <div className="stack" style={{ gap: 10 }}>
             {feedback}
-            <Official ex={ex} highlight={isAltered ? ex.altered!.from : undefined} />
+            <Official ex={ex} highlight={isAltered ? ex.altered?.from : undefined} />
           </div>
         )}
       </div>
@@ -258,7 +258,7 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect, draft, 
       <div className="stack" style={{ gap: 12 }}>
         <MascotQuestion text={ex.prompt} />
         {ex.context?.length ? <div className="law-art law" style={{ fontSize: 15.5 }}><Segs segs={ex.context} lawId={lawId} terms={terms} /></div> : null}
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="stack order-options" style={{ gap: 8 }}>
           {shuffledOrder.map((it) => {
             const pos = displayedOrder.indexOf(it.id);
             const right = answered ? ex.orderItems!.findIndex((x) => x.id === it.id) : -1;
@@ -321,7 +321,7 @@ function ConceptRefs({ id }: { id: string }) {
 
 function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void; onNext: (cfg: SessionConfig, retryItems?: Exercise[]) => void }) {
   const previous = useAsync(async () => {
-    const last = (await kvGet<Score[]>(historyKey, [])).find(r => r.id !== s.id && r.mode === modeKey(s.config) && r.total > 0 && r.at <= s.startedAt);
+    const last = mergeScores(await kvGet<Score[]>(historyKey, [])).find(r => r.id !== s.id && r.mode === modeKey(s.config) && r.total > 0 && r.at <= s.startedAt);
     return last ? Math.round(100 * last.hits / last.total) : undefined;
   }, [s.id]);
   const graded = s.results.filter((r) => r.correct !== null);
@@ -502,21 +502,12 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     await saveSession(next, saved);
     return next;
   };
-  const openNew = async (options: SessionConfig, _interrupted?: SessionState) => {
+  const openNew = async (options: SessionConfig, interrupted?: SessionState) => {
     const next = await buildSession(options, false, retryItems);
     if (!next.items.length) return next;
-    // Começar um treino novo é uma escolha explícita: encerra a sessão salva no momento (a mais recente,
-    // mesmo que outra aba ou uma atualização do app a tenha alterado) e grava a nova no lugar.
-    for (let attempt = 0; ; attempt++) {
-      const latest = await loadSession();
-      try {
-        if (sessionInProgress(latest)) await finishSession(latest, false, { expected: latest, replacement: next });
-        else await saveSession(next, latest ?? null);
-        break;
-      } catch (error) {
-        if (!(error instanceof SessionConflict) || attempt >= 2) throw error;
-      }
-    }
+    // A confirmação vale só para o treino que foi mostrado ao jogador.
+    if (interrupted) await finishSession(interrupted, false, { expected: interrupted, replacement: next });
+    else await saveSession(next, null);
     if (plan) savePlan(plan);
     return next;
   };
@@ -541,7 +532,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       else show(state);
     }).catch((error) => {
       if (!mounted) return;
-      console.error(error);
+      if (!(error instanceof SessionConflict)) console.error(error);
       setErr(error instanceof SessionConflict ? error.message : 'Não foi possível montar a sessão.');
     });
     return () => { mounted = false; };
@@ -554,8 +545,11 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       show(keep ? await openSaved() : config ? await openNew(config, previous) : null);
       setPrevious(null);
     } catch (error) {
-      console.error(error);
-      toast(error instanceof SessionConflict ? error.message : 'Não foi possível abrir o treino. Sua sessão anterior continua salva.');
+      if (!(error instanceof SessionConflict)) console.error(error);
+      if (error instanceof SessionConflict) {
+        setPrevious(null);
+        setErr(error.message);
+      } else toast('Não foi possível abrir o treino. Sua sessão anterior continua salva.');
     } finally { acting.current = false; }
   };
 
@@ -657,7 +651,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             const [latest, firstToday] = await Promise.all([
-              db.reviews.where('cardId').equals(ex.key).reverse().first(),
+              latestCardReview(ex.key),
               db.reviews.where('at').aboveOrEqual(today.getTime()).filter((review) => review.correct).first(),
             ]);
             capiReaction = latest?.correct === false ? 'recovered' : firstToday ? 'correct' : 'first';
@@ -679,7 +673,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       setReadingExplanation(false);
       setAnswer({ ...a, capiReaction });
     } catch (error) {
-      console.error(error);
+      if (!(error instanceof SessionConflict)) console.error(error);
       reviewId.current = undefined;
       toast(error instanceof SessionConflict ? error.message : 'Não foi possível salvar a resposta. Tente de novo.');
     } finally { acting.current = false; }
@@ -755,11 +749,18 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
 
   useEffect(() => {
     if (!active || !answer?.correct || autoPaused || levelSheet || lawSheet || readingExplanation) return;
-    const tick = setTimeout(() => {
-      if (seconds === 1) void advance();
-      else setSeconds(seconds - 1);
-    }, 1000);
-    return () => clearTimeout(tick);
+    let tick: number;
+    const schedule = () => {
+      window.clearTimeout(tick);
+      if (!document.hidden) tick = window.setTimeout(() => {
+        if (document.hidden) return;
+        if (seconds === 1) void advance();
+        else setSeconds(seconds - 1);
+      }, 1000);
+    };
+    schedule();
+    document.addEventListener('visibilitychange',schedule);
+    return () => { window.clearTimeout(tick); document.removeEventListener('visibilitychange',schedule); };
   }, [active, answer, autoPaused, levelSheet, lawSheet, readingExplanation, seconds, advance]);
   useLayoutEffect(() => {
     const body = questionBody.current;
@@ -898,6 +899,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
         </details>}
         <div className="study-keys">
           {!readingPreview && !answer && ex.kind === 'cloze-multi' && <span><kbd>1–9</kbd> Escolher pela numeração</span>}
+          {!answer && ex.kind === 'order' && <span><kbd>1–{ex.orderItems?.length}</kbd> Selecionar inciso</span>}
           {!answer && ex.kind === 'tf' && <span><kbd>1</kbd> Igual à lei · <kbd>2</kbd> Há alteração</span>}
           {!readingPreview && !answer && ex.options && !ex.doctrineParts && <span><kbd>1–{ex.options.length}</kbd> Selecionar alternativa</span>}
           {(readingPreview || needsContinue) && <span><kbd>{settings.bindings.advance}</kbd> Avançar</span>}

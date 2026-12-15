@@ -1,10 +1,12 @@
 // Backup do progresso e restauração local.
+import { validImportedSession } from '../learn/validExercise';
+import { historyKey, mergeScores } from '../learn/highlights';
 import { db, type CardRow, type KV, type MarkRow, type ReviewRow } from './db';
 import { setSettings, type Settings } from '../ui/settings';
 import { clearPlan, isPlan, savePlan } from '../learn/plan';
 import { readSavedSession, sessionInProgress } from '../learn/session';
 import { CAPI_WARDROBE_KEY, mergeWardrobes } from '../learn/capiShop';
-import { PROFILE_SETTINGS_KEY, profileStorageKey } from './profiles';
+import { activeProfile, PROFILE_SETTINGS_KEY, profileStorageKey } from './profiles';
 import { backupKey } from './profileBackup';
 import { mergePontos } from '../learn/ponto';
 import { readSavedSimulado } from '../learn/simulado';
@@ -38,12 +40,17 @@ function parseBackup(value: unknown) {
   });
   const kv = rows(value.kv).map((row) => {
     if (typeof row.key !== 'string' || !('value' in row)) throw new Error('Preferência inválida');
-    if (row.key === 'session' && row.value != null && !readSavedSession(row.value)) throw new Error('Treino inválido');
+    if (row.key === 'session' && row.value != null) {
+      const state = readSavedSession(row.value);
+      if (!state || !validImportedSession(state)) throw new Error('Treino inválido');
+      return { key: row.key, value: state };
+    }
     if (row.key === 'studyPlanner' && row.value != null && !readStudyPlanner(row.value)) throw new Error('Planner inválido');
     if (row.key.startsWith('plannerTask:') && row.value != null && !readPlannerTask(row.value, row.key)) throw new Error('Meta inválida');
     if (row.key.startsWith('sim:') && row.value != null && !readSavedSimulado(row.value, row.key.slice(4))) throw new Error('Simulado inválido');
     return row as unknown as KV;
   });
+  if (new Set(kv.map(row => row.key)).size !== kv.length) throw Error('Preferência duplicada no backup');
   return { cards, reviews, marks, kv: kv.filter(({ key }) => backupKey(key)),
     plan: isPlan(value.plan) ? value.plan : null, settings: object(value.settings) ? value.settings as Partial<Settings> : {} };
 }
@@ -51,7 +58,7 @@ function parseBackup(value: unknown) {
 const reviewFingerprint = (r: ReviewRow) => JSON.stringify([r.cardId, r.at, r.correct, r.mode, r.type, r.ms, r.given, r.expected]);
 
 /** Mantém o histórico dos dois aparelhos e escolhe o cartão mais recente em caso de conflito. */
-export async function importBackup(f: Pick<File, 'text'>) {
+export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'cloud' = 'file') {
   const data = parseBackup(JSON.parse(await f.text()));
   await db.transaction('rw', db.cards, db.reviews, db.marks, db.kv, async () => {
     const [currentCards, currentReviews, currentMarks, currentKeys] = await Promise.all([
@@ -66,9 +73,12 @@ export async function importBackup(f: Pick<File, 'text'>) {
     }));
     const fingerprints = new Map(currentReviews.map((review) => [reviewFingerprint(review), review]));
     const incoming: ReviewRow[] = [];
+    const originalReviews = new Map<number, ReviewRow>();
+    // Os IDs numéricos pertencem ao banco de origem e podem apontar para outro cartão aqui.
     for (const { id, ...review } of data.reviews) {
       const fingerprint = reviewFingerprint(review);
       const existing = fingerprints.get(fingerprint);
+      if (id !== undefined) originalReviews.set(id, existing ?? review);
       if (!existing) {
         fingerprints.set(fingerprint, review);
         incoming.push(review);
@@ -78,18 +88,35 @@ export async function importBackup(f: Pick<File, 'text'>) {
         Object.assign(existing, grade);
       }
     }
-    await db.reviews.bulkAdd(incoming);
+    const newIds = await db.reviews.bulkAdd(incoming, { allKeys: true });
+    incoming.forEach((row,i) => { row.id = newIds[i]; });
+    const localScores = (await db.kv.get(historyKey))?.value;
+    const remoteScores = data.kv.find(row => row.key === historyKey);
+    const history = mergeScores(localScores, remoteScores?.value);
     await db.marks.bulkPut(data.marks.filter((mark, i) => !currentMarks[i] || mark.at > currentMarks[i]!.at));
     const importedKeys = data.kv.filter(({ key, value }, i) => {
-      if (key === CAPI_WARDROBE_KEY || key === 'pontos' || key.startsWith('sim:')) return false;
+      if (key === historyKey || key === CAPI_WARDROBE_KEY || key === 'pontos' || key.startsWith('sim:')) return false;
       const current = currentKeys[i];
+      if (key === 'session') {
+        const local = readSavedSession(current?.value);
+        const restored = readSavedSession(value);
+        if (!sessionInProgress(restored)) return false;
+        if (source === 'cloud' && (local?.id === restored.id || history.some(row => row.id === restored.id))) return false;
+        if (sessionInProgress(local)) return false;
+        restored.results = restored.results.map(r => {
+          if (r.reviewId == null) return r;
+          const review = originalReviews.get(r.reviewId);
+          return review?.id && review.cardId === r.key && review.correct === r.correct
+            ? { ...r, reviewId:review.id } : { key:r.key, ms:r.ms, correct:r.correct, transferred:true };
+        });
+        return true;
+      }
       if (!current) return true;
-      if (key === 'session') return !sessionInProgress(readSavedSession(current.value))
-        && sessionInProgress(readSavedSession(value));
       if (key === 'studyPlanner') return !readStudyPlanner(current.value) && !!readStudyPlanner(value);
       if (key.startsWith('plannerTask:')) return !readPlannerTask(current.value, key) && !!readPlannerTask(value, key);
       return false;
     });
+    if (remoteScores) importedKeys.push({ key: historyKey, value: history });
     data.kv.forEach(({ key, value }, i) => {
       if (!key.startsWith('sim:')) return;
       const id = key.slice(4);
@@ -133,13 +160,22 @@ export async function importBackup(f: Pick<File, 'text'>) {
 
 /** A legislação pública baixada fica disponível após a limpeza. */
 export async function eraseProfileData() {
+  const { clearPdfAnnotations } = await import('./pdfAnnotations');
   await db.transaction('rw', db.cards, db.reviews, db.marks, db.kv, async () => {
     await db.cards.clear(); await db.reviews.clear(); await db.marks.clear(); await db.kv.filter(({ key }) => key !== 'corpus-manifest').delete();
   });
+  await clearPdfAnnotations();
   clearPlan();
   try {
-    for (const key of [PROFILE_SETTINGS_KEY, 'lex.weather', 'lex.pomodoro']) localStorage.removeItem(profileStorageKey(key));
-    const notes = profileStorageKey('pdf.note.');
-    for (const key of Object.keys(localStorage)) if (key.startsWith(notes)) localStorage.removeItem(key);
+    const single = [PROFILE_SETTINGS_KEY, 'lex.weather', 'lex.pomodoro', 'lex.room.v1', 'calendar.hours',
+      'calendar.blocks', 'tjms.pdf.theme', 'tjms.pdf.brightness'].map(key => profileStorageKey(key));
+    const prefixes = ['pdf.note.', 'tjms.pdf.v2.page.', 'tjms.pdf.v3.page.', 'tjsp.pdf.v3.page.'].map(key => profileStorageKey(key));
+    for (const exam of ['tjms','tjsp']) {
+      single.push(`lex.${exam}.${activeProfile.id}.prefs`);
+      prefixes.push(`lex.${exam}.v2.${activeProfile.id}.`);
+    }
+    for (const key of Object.keys(localStorage)) {
+      if (single.includes(key) || prefixes.some(prefix => key.startsWith(prefix))) localStorage.removeItem(key);
+    }
   } catch { /* sem armazenamento */ }
 }

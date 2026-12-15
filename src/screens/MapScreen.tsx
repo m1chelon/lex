@@ -131,7 +131,7 @@ function EditalMap() {
   const dominated = counts[4] + counts[5];
   const pendingReqs = cov.items.filter((i) => !i.articles.length);
   const m = sel ? mastery?.get(sel) : undefined;
-  const hit = sel ? getArticle(sel) : undefined;
+
 
   const REQS = getArea(area).requirements;
   return (

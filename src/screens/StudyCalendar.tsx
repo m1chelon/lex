@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { db } from '../data/db';
-import { databases, type Exam, type LessonInfo } from '../data/tjmsContent';
-import { activeProfile, profileStorageKey } from '../data/profiles';
+import { databases, lessonStorageKey, lessonPreferences, type Exam, type LessonInfo } from '../data/tjmsContent';
+import { profileStorageKey } from '../data/profiles';
 import { SOURCES } from '../core/sources';
 import { dayKey } from '../learn/mood';
 import { courseTopics, topicoLabel } from '../learn/plan';
@@ -24,7 +24,10 @@ const trackOptions:Track[]=['Conteúdo','Lei seca','Simulado'];
 const total=(rows:Activity[])=>rows.reduce((a,r)=>({n:a.n+r.attempts,ok:a.ok+r.hits,rev:a.rev+r.retries,recovered:a.recovered+r.recovered}),{n:0,ok:0,rev:0,recovered:0});
 const label=(day:string)=>plannerDate(day).toLocaleDateString('pt-BR',{day:'numeric',month:'short'});
 function saved<T,>(key:string,fallback:T):T{try{return JSON.parse(localStorage.getItem(profileStorageKey(key)) ?? 'null') ?? fallback;}catch{return fallback;}}
-function save(key:string,value:unknown){localStorage.setItem(profileStorageKey(key),JSON.stringify(value));}
+function save(key:string,value:unknown) {
+  try { localStorage.setItem(profileStorageKey(key),JSON.stringify(value)); }
+  catch { toast('Sem espaço para salvar o calendário. As mudanças ficam só nesta tela.'); }
+}
 function launch(b:Block){
   if(b.lesson)nav.push({name:'planned-lesson',exam:b.exam,lesson:b.lesson,action:b.action});
   else nav.push({name:'session',config:{area:b.exam,focus:'topico:'+b.topic,mode:b.action==='Leitura'?'aprender':'memorizar',minutes:b.minutes}});
@@ -56,8 +59,16 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
   const [view,setView]=useState<View>(initialView),[exam,setExam]=useState<Exam>(initialExam ?? 'tjms');
   const [all,setAll]=useState(!initialExam),[day,setDay]=useState(today);
   const [rows,setRows]=useState<Activity[]>([]),[lessons,setLessons]=useState<LessonInfo[]>([]);
-  const [blocks,setBlocks]=useState<Block[]>(()=>saved('calendar.blocks',[]));
-  const [hours,setHours]=useState<number[]>(()=>saved('calendar.hours',[1,1,1,1,1,0,0]));
+  const [blocks,setBlocks]=useState<Block[]>(() => {
+    const list = saved<Block[]>('calendar.blocks',[]);
+    return Array.isArray(list) ? list.filter(b => b && typeof b.id === 'string' && typeof b.day === 'string'
+      && typeof b.subject === 'string' && exams.includes(b.exam) && Number.isFinite(b.minutes)) : [];
+  });
+  const [hours,setHours]=useState<number[]>(() => {
+    const values = saved<number[]>('calendar.hours',[]);
+    return Array.isArray(values) && values.length===7 && values.every(h=>Number.isFinite(h) && h>=0 && h<=24)
+      ? values : [1,1,1,1,1,0,0];
+  });
   const [preview,setPreview]=useState<Block[]|null>(null),[period,setPeriod]=useState(30),[track,setTrack]=useState('');
   const [chosen,setChosen]=useState(''),[action,setAction]=useState<Action>('Questões'),[minutes,setMinutes]=useState(30);
   const [week,setWeek]=useState(weekStart(today));
@@ -66,7 +77,7 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
   const topics=courseTopics(exam);
   const subjects=[...new Set([...topics.map(t=>topicoLabel(t.topico)),...lessons.map(l=>l.subject)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const subject=subjects.includes(chosen)?chosen:subjects[0];
-  const goal=Number(JSON.parse(localStorage.getItem('lex.'+exam+'.'+activeProfile.id+'.prefs') || '{}').target) || 80;
+  const goal=lessonPreferences(exam).target;
   const examRows=rows.filter(r=>r.exam===exam);
   const scores=[...new Set([...subjects,...examRows.map(r=>r.subject)])].map(name=>{
     const records=examRows.filter(r=>r.subject===name && (!period || r.day>=plannerDateKey(today,1-period)) && (!track || track===r.track));
@@ -127,7 +138,7 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
   function selectExam(next:Exam){setExam(next);setAll(false);setPreview(null);setChosen('');}
   const accumulated=(view==='stats'?lessons:[]).flatMap(l=>{
     let p;
-    try {p=JSON.parse(localStorage.getItem('lex.'+exam+'.v2.'+activeProfile.id+'.'+l.id) || '{}');}
+    try {p=JSON.parse(localStorage.getItem(lessonStorageKey(l.id,exam)) || '{}');}
     catch {return [];}
     if(!p)return [];
     const pct=p.accuracy ?? p.score;
