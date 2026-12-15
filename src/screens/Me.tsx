@@ -24,7 +24,7 @@ type BIPEvent = Event & { prompt: () => Promise<void> };
 let deferred: BIPEvent | null = null;
 if (typeof window !== 'undefined') window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e as BIPEvent; });
 
-const isIOS = () => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isIOS = () => typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const isStandalone = () => typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
 export function Me() {
@@ -32,6 +32,18 @@ export function Me() {
   const profileName = profileDisplayName(s.name, activeProfile.id);
   const stats = useAsync(getStats, []);
   const [install, setInstall] = useState(false);
+  const [installed, setInstalled] = useState(isStandalone);
+  useEffect(() => {
+    const done = () => { deferred = null; setInstalled(true); setInstall(false); };
+    window.addEventListener('appinstalled', done);
+    return () => window.removeEventListener('appinstalled', done);
+  }, []);
+  async function installApp() {
+    const request = deferred;
+    deferred = null;
+    if (!request) return setInstall(true);
+    try { await request.prompt(); } catch { setInstall(true); }
+  }
   const [help, setHelp] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [persisted, setPersisted] = useState<boolean | null>(null);
@@ -118,8 +130,8 @@ export function Me() {
         <label className="row between small">Efeitos sonoros<input type="checkbox" checked={s.sound} onChange={e => { setSettings({ sound: e.target.checked }); playSound('glass'); }} /></label>
         <label className="row between small">Reflexos ao inclinar o aparelho<input type="checkbox" checked={s.tilt} onChange={e => void enableTilt(e.target.checked)} /></label>
         <label className="row between small"><span>Vibração (quando o aparelho permite)</span><input type="checkbox" checked={s.haptics} onChange={(e) => { setSettings({ haptics: e.target.checked }); haptic('ok'); }} /></label>
-        <button className="row small" style={{ gap: 8 }} onClick={fullscreen}><IFull size={17} /> Alternar tela cheia</button>
-        {!isStandalone() && <button className="row small muted" style={{ gap: 8 }} onClick={async () => { if (deferred) { await deferred.prompt(); deferred = null; } else setInstall(true); }}><IUpload size={17} /> Instalar na tela de início (recomendado)</button>}
+        {document.fullscreenEnabled && <button className="row small" style={{ gap: 8 }} onClick={fullscreen}><IFull size={17} /> Alternar tela cheia</button>}
+        {!installed && <button className="row small muted" style={{ gap: 8 }} onClick={installApp}><IUpload size={17} /> Instalar o LEX neste dispositivo</button>}
       </div>
 
       <div className="caps" style={{ margin: '8px 4px 0' }}>Doutrina (acervo pessoal)</div>
@@ -169,22 +181,22 @@ export function Me() {
         </div>
       </Sheet>
       <Sheet open={install} onClose={() => setInstall(false)} label="Instalar">
-        <div className="title-m" style={{ marginBottom: 6 }}>Instalar o LEX no iPhone</div>
-        <p className="small muted" style={{ marginBottom: 12 }}>Instalado na tela de início, o LEX abre em tela cheia e pode usar offline as leis já baixadas. Exporte um backup para guardar uma cópia do seu progresso.</p>
+        <div className="title-m" style={{ marginBottom: 6 }}>Instalar o LEX</div>
+        <p className="small muted" style={{ marginBottom: 12 }}>Abra o LEX com internet no dispositivo em que pretende estudar. Antes de ficar offline, confira se as leis que você quer ler estão disponíveis.</p>
         {isIOS() ? (
           <ol className="small stack" style={{ gap: 10, paddingLeft: 18, lineHeight: 1.5 }}>
             <li>Abra este endereço no <strong>Safari</strong>.</li>
             <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
             <li>Escolha <strong>Adicionar à Tela de Início</strong> e confirme.</li>
-            <li>Abra o LEX pelo novo ícone e, na primeira vez, importe a doutrina em Você → Doutrina (o app instalado tem armazenamento próprio).</li>
+            <li>Abra o LEX pelo novo ícone e confira seu perfil.</li>
           </ol>
         ) : (
           <ol className="small stack" style={{ gap: 10, paddingLeft: 18, lineHeight: 1.5 }}>
-            <li>No Chrome/Edge, abra o menu (⋮).</li>
-            <li>Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+            <li>Procure a opção de instalação na barra de endereço ou no menu do navegador.</li>
+            <li>Se aparecer <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>, selecione e confirme. Se a opção estiver indisponível, salve o LEX nos favoritos.</li>
           </ol>
         )}
-        <p className="xsmall muted" style={{ marginTop: 12 }}>No iPhone, o Safari não permite vibração para apps web; os demais recursos funcionam normalmente.</p>
+        <p className="xsmall muted" style={{ marginTop: 12 }}>Para mudar de aparelho, sincronize o progresso na sua conta ou exporte um backup em Dados do perfil.</p>
       </Sheet>
       <Sheet open={confirmReset} onClose={() => setConfirmReset(false)} label="Apagar dados do perfil">
         <div className="title-m">Apagar dados do perfil?</div>

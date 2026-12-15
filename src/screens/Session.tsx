@@ -237,7 +237,7 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect }: {
           {ex.stem.map((s, i) => <span key={i} className={[answered && s.altered ? 'altered' : '', s.strong && ART_TAG.test(s.t) ? 'art-tag' : ''].join(' ').trim() || undefined} style={s.strong ? { fontWeight: 680 } : undefined}>{s.t}</span>)}
         </div>
         {!answered ? (
-          <div className="row" style={{ gap: 10 }}>
+          <div className="row law-check" style={{ gap: 10 }}>
             <button className="btn btn-quiet grow" onClick={() => onAnswer({ correct: !isAltered, given: 'V' })}>Igual à lei</button>
             <button className="btn btn-quiet grow" onClick={() => onAnswer({ correct: isAltered, given: 'F' })}>Há alteração</button>
           </div>
@@ -747,22 +747,23 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     }, 1000);
     return () => clearTimeout(tick);
   }, [active, answer, autoPaused, levelSheet, lawSheet, readingExplanation, seconds, advance]);
-  useEffect(() => {
-    if (!active) return;
-    const k = (e: KeyboardEvent) => {
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
-      if (e.key === 'Enter' && target?.closest('button, a, summary, [role="button"]')) return;
-      if (e.key === 'Enter' && (answer || (ex && ['read', 'term'].includes(ex.kind)))) { e.preventDefault(); void advance(); }
-      if (!answer && ex?.options && !ex.doctrineParts && /^[1-9a-e]$/i.test(e.key)) {
-        const i = /\d/.test(e.key) ? +e.key - 1 : e.key.toLowerCase().charCodeAt(0) - 97;
-        const o = ex.options[i]; if (o) void submit({ correct: o.correct, given: o.text, optionId: o.id });
+  useLayoutEffect(() => {
+    const body = questionBody.current;
+    const verdict = body?.querySelector('.answer-feedback .verdict');
+    if (!answer || !body || !verdict) return;
+    const reveal = (initial: boolean) => {
+      const frame = body.getBoundingClientRect(), result = verdict.getBoundingClientRect();
+      // On rotation, leave the reader in the explanation if they scrolled past the verdict.
+      if (!initial && result.top < frame.top) return;
+      if (result.top < frame.top + 32 || result.bottom > frame.bottom) {
+        body.scrollTop += result.top - frame.top - 36;
       }
     };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [active, answer, ex, advance, submit]);
+    reveal(true);
+    const observer = new ResizeObserver(() => reveal(false));
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [answer]);
 
   const close = async () => {
     if (acting.current) return;
@@ -840,7 +841,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   );
 
   return (
-    <div className="ex-wrap study-layout" data-outcome={answer?.correct == null ? undefined : answer.correct ? "ok" : "bad"}>
+    <div className="ex-wrap study-layout" data-preview={readingPreview || undefined} data-outcome={answer?.correct == null ? undefined : answer.correct ? "ok" : "bad"}>
       <header className="question-head">
         <div className="row question-toolbar">
           <button className="icon-btn glass" aria-label="Pausar e voltar" onClick={close}><IClose /></button>
@@ -872,6 +873,13 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             {article && !canConsult && !readingPreview && <span className="reference-lock"><ILock size={14} /> Texto após responder</span>}
           </div>)}
         {showMap && <LawStatusStrip ids={sessionMap!.order} status={sessionMap!.status} current={ex.articleId} onOpen={() => { setAutoPaused(true); setMapSheet(true); }} />}
+        <div className="study-keys">
+          {!readingPreview && !answer && ex.kind === 'cloze-multi' && <span><kbd>1–9</kbd> Escolher pela numeração</span>}
+          {!answer && ex.kind === 'tf' && <span><kbd>1</kbd> Igual à lei · <kbd>2</kbd> Há alteração</span>}
+          {!readingPreview && !answer && ex.options && !ex.doctrineParts && <span><kbd>1–{ex.options.length}</kbd> Selecionar alternativa</span>}
+          {(readingPreview || needsContinue) && <span><kbd>Enter</kbd> Avançar</span>}
+          <span><kbd>Esc</kbd> Pausar e voltar</span>
+        </div>
       </header>
       <div className="question-body" ref={questionBody}>
         <div key={`${s.index}:${ex.key}:${readingPreview}`} className="stack question-content" data-blitz={s.config.blitz || undefined}>
@@ -1046,7 +1054,7 @@ function MultiView({ ex, answered, onAnswer, feedback }: { ex: Exercise; answere
       {!answered && blanks[cur] && (
         <div className="stack" style={{ gap: 8 }}>
           <div className="xsmall muted">Lacuna {cur + 1} de {blanks.length}</div>
-          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{o}</button>)}</div>
+          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o, i) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{i < 9 && <kbd className="choice-key" aria-hidden="true" data-key={i + 1} />}{o}</button>)}</div>
         </div>
       )}
       {!answered && cur > 0 && <button className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setFilled(filled.slice(0, -1))}>Desfazer</button>}

@@ -3,6 +3,8 @@ import { useAtmosphere } from './ui/feedback';
 import './styles/liquid.css';
 import './styles/crystal.css';
 import './styles/atelier.css';
+import './styles/platform.css';
+import { usePlatform } from './ui/platform';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
@@ -148,6 +150,7 @@ function quickPlay() {
 export function App() {
   useGlassReflections();
   useAtmosphere();
+  usePlatform();
   const [needsProfile] = useState(() => activeProfile.id === PRIMARY_PROFILE_ID && !primaryHasName());
   const preserve = useAsync(() => needsProfile
     ? primaryHasPreferences() ? Promise.resolve(true) : hasPrimaryProgress().catch(() => false)
