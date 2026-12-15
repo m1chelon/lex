@@ -1,3 +1,5 @@
+import { InputPreferences } from '../ui/InputPreferences';
+import { TransferPanel } from '../ui/TransferPanel';
 import { enableTilt, playSound } from '../ui/feedback';
 import { ModeArt } from '../ui/GameArt';
 import { useEffect, useRef, useState } from 'react';
@@ -76,6 +78,7 @@ export function Me() {
         <button className="btn btn-quiet btn-sm" onClick={() => { haptic('soft'); nav.push({ name: 'perfis' }); }}><IPeople size={18} /> Trocar perfil</button>
       </div>
       <AccountCard />
+      <TransferPanel />
       <div className="list">
         <button className="list-item" onClick={() => nav.push({ name: 'room' })}>
           <ModeArt mode="lamp" /><div className="grow"><strong>Sala de estudos</strong><p className="small muted">Decoração, conquistas e Pomodoro</p></div><IChevR className="chev" />
@@ -128,6 +131,9 @@ export function Me() {
         <Segmented label="Movimento" value={s.motion} options={[{ id: 'auto', label: 'Sistema' }, { id: 'full', label: 'Completo' }, { id: 'reduced', label: 'Reduzido' }]} onChange={(v) => setSettings({ motion: v })} />
         <label className="row between small"><span>Modo de desempenho (sem desfoque)</span><input type="checkbox" checked={s.perf === 'low'} onChange={(e) => setSettings({ perf: e.target.checked ? 'low' : 'auto' })} /></label>
         <label className="row between small">Efeitos sonoros<input type="checkbox" checked={s.sound} onChange={e => { setSettings({ sound: e.target.checked }); playSound('glass'); }} /></label>
+        <span className="small muted">Mão usada para avançar no celular</span>
+        <Segmented label="Mão preferida" value={s.hand} options={[{id:'left',label:'Esquerda'},{id:'right',label:'Direita'}]} onChange={hand=>setSettings({hand})}/>
+        <InputPreferences />
         <label className="row between small">Reflexos ao inclinar o aparelho<input type="checkbox" checked={s.tilt} onChange={e => void enableTilt(e.target.checked)} /></label>
         <label className="row between small"><span>Vibração (quando o aparelho permite)</span><input type="checkbox" checked={s.haptics} onChange={(e) => { setSettings({ haptics: e.target.checked }); haptic('ok'); }} /></label>
         {document.fullscreenEnabled && <button className="row small" style={{ gap: 8 }} onClick={fullscreen}><IFull size={17} /> Alternar tela cheia</button>}
@@ -166,7 +172,7 @@ export function Me() {
         <button className="list-item" onClick={async () => { const ok = await navigator.storage?.persist?.(); setPersisted(!!ok); toast(ok ? 'Armazenamento protegido' : 'O navegador não concedeu proteção'); }}><IInfo /><div className="grow">Proteger dados contra limpeza automática<div className="xsmall muted">{persisted ? 'Ativo' : 'Recomendado'}</div></div></button>
         <button className="list-item" style={{ color: 'var(--bad)' }} onClick={() => setConfirmReset(true)}><span className="set-ico" style={{ background: 'linear-gradient(160deg,#fb7185,#e11d48)' }}><ITrash size={18} /></span><div className="grow">Apagar dados do perfil</div></button>
       </div>
-      <p className="xsmall faint" style={{ padding: '0 4px' }}>Seu progresso, destaques e anotações ficam neste aparelho. Para usar em outro aparelho, entre com a conta Google (no topo desta tela) ou use o backup.</p>
+      <p className="xsmall faint" style={{ padding: '0 4px' }}>Sincronize seu progresso com o Google ou exporte um backup. Anotações e destaques dos PDFs ficam neste aparelho.</p>
 
       <Sheet open={help} onClose={() => setHelp(false)} label="Ajuda e contato">
         <div className="stack">
@@ -174,7 +180,7 @@ export function Me() {
           <div className="stack">
             <p className="small"><strong>Onde retomar?</strong> O Início mostra a sessão em andamento em Seu estudo.</p>
             <p className="small"><strong>Como mudar o treino?</strong> Abra Jogar e toque em Ajustar treino para escolher a matéria, o modo e a duração.</p>
-            <p className="small"><strong>Como levar o progresso para outro aparelho?</strong> Exporte o backup na seção Dados do perfil.</p>
+            <p className="small"><strong>Como levar o progresso para outro aparelho?</strong> Exporte o backup em Dados do perfil. Para retomar uma questão pausada, use Continuar em outro aparelho.</p>
           </div>
           <a className="btn btn-quiet btn-block" href="https://github.com/m1chelon/lex/issues" target="_blank" rel="noreferrer"><IExternal size={17} /> Relatar um problema no GitHub</a>
           <button className="btn btn-quiet btn-block" onClick={() => setHelp(false)}>Fechar ajuda</button>

@@ -1,3 +1,4 @@
+import type { ReviewRow } from '../data/db';
 import type { Article, LawDoc, Unit } from '../core/types';
 import { buildRead, canTrainArticle, clozeStem, contextualAlternatives, findTargets, literalPrompt, unitContext, whereOf, type Exercise, type Target } from './generators';
 import { contextualTargets, hasProvisionText, provisionUnits, shortAnswer, type QuestionTarget } from './provisions';
@@ -120,9 +121,45 @@ function sanctionTargets(unit: Unit): QuestionTarget[] {
 const mainTargets = (law: LawDoc, unit: Unit) => unit.k === 'pena' ? sanctionTargets(unit) : questionTargets(law, unit);
 
 
-// A janela pertence à rodada. Não compartilhar entre perfis nem gravar no banco.
+// Only the current profile contributes. Keep recent mistakes for spaced practice,
+// but avoid rehearsing the same high-frequency term across unrelated provisions.
 export class RecentTopics {
   private window: string[][] = [];
+  private focus = new Map<string, number>();
+  private exposure = new Map<string, number>();
+  private shown = new Map<string, number>();
+  learn(rows: ReviewRow[], now = Date.now()) {
+    const day = 86400000;
+    // Rows are newest first. An older miss never takes priority over a later success.
+    for (const row of rows) {
+      if (!row.unitId || !Number.isFinite(row.at)) continue;
+      const age = Math.max(0, (now - row.at) / day);
+      const weight = Math.pow(.5, age / 18);
+      const terms = row.type === 'cloze-multi' ? (typeof row.expected === 'string' ? row.expected.split(' | ') : []) : [row.target ?? row.expected];
+      const given = typeof row.given === 'string' ? row.given.split(' | ') : [];
+      terms?.forEach((text, i) => {
+        if (typeof text !== 'string' || !text || !shortAnswer(text)) return;
+        const key = topicKey(text), id = row.unitId + ':' + key;
+        const miss = row.guessed || (!row.correct && (row.type !== 'cloze-multi' || fold(given?.[i] ?? '') !== fold(text)));
+        if (!this.focus.has(id)) this.focus.set(id, miss && age >= 1 ? 9 * weight : -6 * weight);
+        this.exposure.set(key, (this.exposure.get(key) ?? 0) + weight);
+      });
+      if (Array.isArray(row.alternatives)) for (const option of row.alternatives) {
+        if (typeof option !== 'string') continue;
+        const key = normAnswer(option);
+        this.shown.set(key, (this.shown.get(key) ?? 0) + weight);
+      }
+    }
+    return this;
+  }
+  adjust(key: string, unit: string) {
+    const focus = this.focus.get(unit + ':' + key) ?? 0;
+    return focus - Math.min(9, 3 * Math.log2(1 + (this.exposure.get(key) ?? 0)));
+  }
+  rotate(options: string[]) {
+    const cost = (text: string) => this.shown.get(normAnswer(text)) ?? 0;
+    return this.shown.size ? options.sort((a,b) => cost(a) - cost(b)) : options;
+  }
   private previous = new Map<string, string[]>();
   constructor(history: Iterable<{ unitId?: string; lastBlanks?: string[] }> = []) {
     for (const { unitId, lastBlanks } of history) {
@@ -197,12 +234,15 @@ function ranked(law: LawDoc, art: Article, unit: Unit, seed: string, needed: num
       if (recent?.has(key, unit.id)) score -= 11;
       if (choices.length < 2 && target.dim !== 'excecoes') score -= 2;
     }
+    const adjustment = recent?.adjust(key, unit.id) ?? 0;
+    // Preserve priority of legal deadlines and curated contrasts.
+    score += specific ? Math.max(-5, adjustment) : adjustment;
     return [{ entry, score, rank: score + r() * 8 }];
   });
   return scored.sort((a, b) => b.rank - a.rank);
 }
 
-function distractors(entry: QuestionTarget, needed: number, r: () => number, excluded = new Set<string>()) {
+function distractors(entry: QuestionTarget, needed: number, r: () => number, recent?: RecentTopics, excluded = new Set<string>()) {
   const pool = entry.choices.filter(c => !excluded.has(normAnswer(c)));
   // Conservar a precedência das alternativas compatíveis e dos valores mais próximos.
   const strong = entry.choices.slice(0, entry.strong ?? entry.choices.length).filter(c => !excluded.has(normAnswer(c)));
@@ -210,13 +250,14 @@ function distractors(entry: QuestionTarget, needed: number, r: () => number, exc
   const candidates = best.slice(0, entry.target.amount ? 6 : 7);
   // Manter os dois limites próximos evita que o valor correto seja sempre um extremo.
   if (entry.target.amount) return [...shuffle(candidates.slice(0, 2), r), ...shuffle(candidates.slice(2), r)];
-  return shuffle(candidates, r);
+  const mixed = shuffle(candidates, r);
+  return recent?.rotate(mixed) ?? mixed;
 }
 
 export function pickProvisionTarget(law: LawDoc, art: Article, unit: Unit, choicesNeeded = 1, seed = '', recent?: RecentTopics, dim?: Target['dim']): QuestionTarget | undefined {
   if (!canTrainArticle(art) || !hasProvisionText(unit)) return;
   const top = ranked(law, art, unit, seed, choicesNeeded, recent, dim)[0]?.entry;
-  if (top) return { ...top, choices: distractors(top, choicesNeeded, rng(unit.id + ':' + seed)) };
+  if (top) return { ...top, choices: distractors(top, choicesNeeded, rng(unit.id + ':' + seed), recent) };
 }
 
 function briefStem(art: Article, unit: Unit, target: Target) {
@@ -272,7 +313,7 @@ export function buildMemory(law: LawDoc, art: Article, unit: Unit, stage: number
     stage, where: whereOf(law, art, unit), priority: chosen[0].target.priority ?? 1 };
   if (quick) {
     const [{ target }] = chosen;
-    const choices = distractors(chosen[0], 1, r);
+    const choices = distractors(chosen[0], 1, r, recent);
     const options = shuffle([{ id: 'ok', text: target.text, correct: true },
       ...choices.slice(0, 3).map((text, i) => ({ id: `d${i}`, text, correct: false }))], r);
     return { ...base, stem: briefStem(art, unit, target), kind: 'cloze-mc', prompt: literalPrompt(target), answer: target.text, options, expectedMs: 10_000 };
@@ -282,7 +323,7 @@ export function buildMemory(law: LawDoc, art: Article, unit: Unit, stage: number
   const answers = new Set(chosen.map(({ target }) => normAnswer(target.text)));
   const blanks = chosen.map(entry => ({
     answer: entry.target.text,
-    options: shuffle([entry.target.text, ...distractors(entry, 1, r, answers).slice(0, 4)], r),
+    options: shuffle([entry.target.text, ...distractors(entry, 1, r, recent, answers).slice(0, 4)], r),
   }));
   return { ...base, stem, context: unitContext(art, unit), kind: 'cloze-multi', blanks,
     prompt: unit.k === 'pena' ? 'Complete os elementos da sanção.' : prompts[Math.floor(r() * prompts.length)], answer: blanks.map(({ answer }) => answer).join(' | '),

@@ -55,14 +55,14 @@ function openBook(card: HTMLButtonElement) {
     const header = document.querySelector<HTMLElement>('.screen:not([aria-hidden]) .contest-cover-header');
     const target = header?.getBoundingClientRect();
     const width = target?.width || Math.min(innerWidth - 32, rect.width * 1.3);
-    const left = (innerWidth-width)/2;
+    const left = target?.left ?? (innerWidth-width)/2;
     const top = target?.top ?? Math.max(16, rect.top-48);
     const end = { left:left+'px', top:top+'px', width:width+'px', height:(target?.height || rect.height)+'px' };
     const animation = book.animate([
       { transform:'perspective(900px) rotateY(0deg)', opacity:1 },
-      { transform:'perspective(900px) translateZ(42px) rotateY(-12deg)', offset:.28 },
-      { ...end, transform:'perspective(900px) rotateY(0deg)', opacity:.95, offset:.64 },
-      { ...end, transform:'perspective(900px) rotateY(-90deg)', opacity:0 },
+      { transform:'perspective(900px) translateZ(21px) rotateY(-5deg)', offset:.21 },
+      { ...end, transform:'none', opacity:.96, borderRadius:'22px', offset:.72 },
+      { ...end, transform:'none', borderRadius:'22px', opacity:0 },
     ], { duration:580, easing:'cubic-bezier(.3,.6,.4,1)' });
     animation.onfinish = animation.oncancel = () => book.remove();
   });

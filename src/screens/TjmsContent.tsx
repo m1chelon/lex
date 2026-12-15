@@ -226,7 +226,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     }}/>;
   return <section className="contest-panel tjms-content"><button className="btn" onClick={()=>{setView('map');setLesson(undefined);}}>Mapa da trilha</button><h2 className="title-m">{meta.title}</h2>{notice}
     <div className={view==='read'?'pdf-area':'study-area'} ref={area}>
-    {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf exam={exam} key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
+    {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf questions={content.questions} exam={exam} key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
       actionLabel={returnTo==='quiz'?'Voltar à correção':returnTo==='summary'?'Ver resultado':p.run?'Continuar questões':'Questões'}
       onAction={()=>{if(returnTo){if(returnTo==='quiz' && p.run)store({...p,run:{...p.run,startedAt:Date.now()}});setView(returnTo);setReturnTo(undefined);}else start(p.run?.review ?? false);}}
       onClose={()=>{setView('map');setLesson(undefined);}} more={<div className="tj-reader-extras">{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{p.last && <button className="btn" onClick={()=>setView('summary')}>Resultado da aula</button>}</div>}/></Suspense>}

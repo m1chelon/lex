@@ -4,7 +4,30 @@ import type { AreaId } from '../core/areas';
 import { PROFILE_SETTINGS_KEY, profileStorageKey } from '../data/profiles';
 import { ufOf, type WeatherLocation } from './locations';
 
+export const soundLabels = { glass:'Vidro', page:'Papel', writing:'Escrita', correct:'Acerto', stamp:'Carimbo', award:'Conquista' };
+export type Cue = keyof typeof soundLabels;
+export const defaultKeys = { next: 'ArrowRight', previous: 'ArrowLeft', advance: 'Enter', pause: 'Escape' };
+export type Controls = typeof defaultKeys;
+const volumes = { glass:70, page:70, writing:55, correct:75, stamp:65, award:80 };
+export function validKey(key:string) {
+  return typeof key === 'string' && /^(?:[f-z]|ArrowRight|ArrowLeft|Enter|Escape)$/i.test(key);
+}
+function preferences(value:Partial<Settings>) {
+  const levels = { ...volumes };
+  for (const key of Object.keys(levels) as Cue[]) {
+    const level = value.levels?.[key];
+    if (typeof level === 'number' && Number.isFinite(level)) levels[key] = Math.min(100, Math.max(0,level));
+  }
+  const bindings = { ...defaultKeys };
+  for (const key of Object.keys(bindings) as (keyof Controls)[]) {
+    const hotkey = value.bindings?.[key];
+    if (hotkey && validKey(hotkey)) bindings[key] = hotkey;
+  }
+  return { levels, bindings: new Set(Object.values(bindings).map(k=>k.toLowerCase())).size===4 ? bindings : defaultKeys };
+}
 export interface Settings {
+  levels: Record<Cue,number>;
+  bindings: Controls;
   level: Level;
   dailyMinutes: number;
   lawFont: 'sans' | 'serif';
@@ -31,8 +54,9 @@ export interface Settings {
   wellbeing: boolean;
   studio: 'estudio' | 'biblioteca' | 'forum';
   studyFocus: boolean;
+  hand: 'left' | 'right';
 }
-const DEFAULTS: Settings = { level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', sound: false, tilt: false, library: 'estante', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studio: 'estudio', studyFocus: false };
+const DEFAULTS: Settings = { hand:'right', bindings:defaultKeys, levels:volumes, level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', sound: false, tilt: false, library: 'estante', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studio: 'estudio', studyFocus: false };
 function normalizedSettings(value: Partial<Settings>): Settings {
   return {
     level: ['simples', 'tecnico', 'concurso'].includes(value.level ?? '') ? value.level! : DEFAULTS.level,
@@ -43,6 +67,7 @@ function normalizedSettings(value: Partial<Settings>): Settings {
     motion: value.motion === 'full' || value.motion === 'reduced' ? value.motion : DEFAULTS.motion,
     perf: value.perf === 'low' ? 'low' : DEFAULTS.perf,
     sound: value.sound === true,
+    ...preferences(value),
     tilt: value.tilt === true,
     library: value.library === 'grade' || value.library === 'lista' ? value.library : 'estante',
     haptics: typeof value.haptics === 'boolean' ? value.haptics : DEFAULTS.haptics,
@@ -62,6 +87,7 @@ function normalizedSettings(value: Partial<Settings>): Settings {
     wellbeing: typeof value.wellbeing === 'boolean' ? value.wellbeing : DEFAULTS.wellbeing,
     studio: value.studio === 'biblioteca' || value.studio === 'forum' ? value.studio : 'estudio',
     studyFocus: value.studyFocus === true,
+    hand: value.hand==='left' ? 'left' : 'right',
   };
 }
 
@@ -78,6 +104,7 @@ export function subscribeSettings(fn: () => void) { subs.add(fn); return () => s
 function apply() {
   if (typeof document === 'undefined') return;
   const r = document.documentElement;
+  r.dataset.hand = state.hand;
   r.dataset.lawfont = state.lawFont;
   r.dataset.textsize = state.textSize;
   if (state.transparency === 'auto') delete r.dataset.transparency; else r.dataset.transparency = state.transparency;

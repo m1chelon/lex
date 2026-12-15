@@ -22,6 +22,8 @@ export function CourseCover({ kind, eager }: { kind: CoverKind; eager?: boolean 
   return (
     <span className="cover" data-cover={kind} aria-hidden="true">
       <img className="cover-painting" src={PAINTINGS[kind]} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      <span className="cover-sky" />
+      <span className="cover-depth" />
       <span className="cover-light" />
     </span>
   );

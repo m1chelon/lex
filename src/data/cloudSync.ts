@@ -192,3 +192,21 @@ export function syncNow(): Promise<void> {
   })();
   return running;
 }
+
+// Only a deliberate send publishes a paused session across the account's device-local profiles.
+export async function transferSlot(send?: string) {
+  const uid = state.user?.uid;
+  if (!uid || state.status !== 'signed-in') throw Error('Entre na mesma conta Google nos dois aparelhos.');
+  const { store, db: cloud, a } = await ensureSdk();
+  if (uid !== a.currentUser?.uid) throw Error('Confira sua conta e tente de novo.');
+  const slot = store.doc(cloud, `users/${uid}/profiles/transfer/backup/paused-v1`);
+  if (send !== undefined) {
+    const payload = await gzip(send);
+    if (new Blob([payload.data]).size > 900000) throw Error('Treino extenso. Use a opção de arquivo.');
+    await store.setDoc(slot, payload);
+    return send;
+  }
+  const saved = (await store.getDoc(slot)).data();
+  if (!saved?.data) throw Error('Nenhum treino enviado nesta conta.');
+  return gunzip(saved.data, saved.gz);
+}

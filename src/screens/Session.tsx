@@ -1,5 +1,7 @@
+import { scheduleSync } from '../data/cloudSync';
+import { ProgressReport } from '../ui/ProgressReport';
 import { ScoreCard } from '../ui/ScoreCard';
-import { historyKey, modeKey, type Score } from '../learn/highlights';
+import { historyKey, modeKey, streakMessage, type Score } from '../learn/highlights';
 import { fitWord, playSound } from '../ui/feedback';
 import { Award, ClockRing, ModeArt, Sparks, XPTokens } from '../ui/GameArt';
 import { dayKey } from '../learn/mood';
@@ -125,17 +127,17 @@ export function OptionList({ options, answered, chosen, onPick }: { options: Non
   );
 }
 
-function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect }: {
+function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect, draft, onDraft }: {
+  draft: string[]; onDraft: (words: string[]) => void;
   ex: Exercise; mode: string; onAnswer: (a: Answer) => void; answer: Answer | null; feedback: React.ReactNode;
   onInspect: (reading: boolean) => void;
 }) {
-  const [typed, setTyped] = useState('');
-  const [order, setOrder] = useState<string[]>([]);
+  const typed = draft[0] ?? '';
+  const order = draft;
   const terms = mode !== 'provar' && canConsultStudySource(ex, answer?.correct);
   const lawId = ex.lawId;
   const answered = !!answer;
   const selected = answer?.optionId ?? ex.options?.find((option) => option.text === answer?.given)?.id;
-  useEffect(() => { setTyped(''); setOrder([]); }, [ex.key]);
   const shuffledOrder = useMemo(() => shuffledOrderItems(ex), [ex]);
 
   const pick = (id: string) => {
@@ -262,21 +264,21 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect }: {
             const right = answered ? ex.orderItems!.findIndex((x) => x.id === it.id) : -1;
             return (
               <button key={it.id} className={`opt ${answered ? (pos === right ? 'correct' : 'wrong') : ''}`} disabled={answered || pos >= 0}
-                onClick={() => { haptic('soft'); const next = [...order, it.id]; setOrder(next); if (next.length === ex.orderItems!.length) onAnswer({ correct: next.join('|') === ex.answer, given: next.join('|') }); }}>
+                onClick={() => { haptic('soft'); const next = [...order, it.id]; if (next.length < ex.orderItems!.length) onDraft(next); else onAnswer({ correct: next.join('|') === ex.answer, given: next.join('|') }); }}>
                 <span className="opt-key">{pos >= 0 ? pos + 1 : '·'}</span>
                 <span className="grow" style={{ fontSize: 15 }}>{answered ? <><strong>{it.lab} – </strong></> : null}{it.t}</span>
               </button>
             );
           })}
         </div>
-        {!answered && order.length > 0 && <button className="btn btn-sm btn-ghost" onClick={() => setOrder([])}>Recomeçar</button>}
+        {!answered && order.length > 0 && <button className="btn btn-sm btn-ghost" onClick={() => onDraft([])}>Recomeçar</button>}
         {feedback}
         {answered && <Official ex={ex} />}
       </div>
     );
   }
   if (ex.kind === 'spot') return <SpotView ex={ex} answer={answer} onAnswer={onAnswer} lawId={lawId} feedback={feedback} />;
-  if (ex.kind === 'cloze-multi') return <MultiView ex={ex} answered={answered} onAnswer={onAnswer} feedback={feedback} />;
+  if (ex.kind === 'cloze-multi') return <MultiView ex={ex} draft={draft} onDraft={onDraft} given={answer?.given} answered={answered} onAnswer={onAnswer} feedback={feedback} />;
   // cloze-mc, cloze-type, which-article, rubric
   const blankShown = ex.kind === 'cloze-type' && answered ? (answer?.correct ? ex.answer : answer?.given || '—') : ex.kind === 'cloze-mc' && answered ? ex.answer : undefined;
   return (
@@ -289,7 +291,7 @@ function ExerciseView({ ex, mode, onAnswer, answer, feedback, onInspect }: {
       {ex.kind === 'cloze-type' ? (
         !answered ? (
           <form className="stack" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); const r = checkTyped(typed, ex.answer!); onAnswer({ correct: r.ok, given: typed }); }}>
-            <input className="input" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Digite a lacuna" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Resposta" />
+            <input className="input" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Digite a lacuna" value={typed} maxLength={500} onChange={(e) => onDraft([e.target.value])} aria-label="Resposta" />
             <button className="btn btn-primary btn-block" type="submit" disabled={!typed.trim()}>Verificar</button>
           </form>
         ) : (
@@ -391,6 +393,7 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
       </div>
       <ScoreCard answers={graded.map(r=>!!r.correct)} previous={previous} label={blitz ? 'Relâmpago' : 'Resultado do treino'}
         complete={!s.timedOut && !!s.results.length && s.results.length >= s.items.length} />
+      <ProgressReport session={s} />
       {summaryMap.order.length > 1 && (
         <section className="card stack" style={{ gap: 10 }} aria-label="Mapa da legislação desta sessão">
           <div className="caps">Mapa da legislação</div>
@@ -493,7 +496,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const saved = await resumeSession();
     const item = saved?.items[saved.index];
     if (!saved || !item || saved.results.length <= saved.index || saved.results.at(-1)?.key !== item.key) return saved;
-    let next = { ...saved, index: saved.index + 1, draft: undefined } as SessionState;
+    let next = { ...saved, index: saved.index + 1, draft: undefined, previewSecond: undefined, questionMs: undefined } as SessionState;
     if (next.config.infinite && next.index >= next.items.length - 3) next = await extendSession(next);
     if (next.index >= next.items.length) return finishSession(next, false, { expected: saved });
     await saveSession(next, saved);
@@ -523,7 +526,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       return;
     }
     setS(st);
-    shownAt.current = Date.now();
+    shownAt.current = Date.now() - (st.questionMs ?? 0);
   };
   useEffect(() => {
     let mounted = true;
@@ -559,7 +562,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   const ex = s && s.index < s.items.length ? s.items[s.index] : null;
   const previewKey = s?.config.mode === 'memorizar-guiada' && ex?.kind === 'cloze-multi' && !answer ? `${s.id}:${s.index}` : null;
   const [preview, setPreview] = useState<{ key: string; second: number } | null>(null);
-  const previewSecond = preview && preview.key === previewKey ? preview.second : 1;
+  const previewSecond = preview && preview.key === previewKey ? preview.second : s?.previewSecond ?? (s?.draft?.length ? GUIDED_MEMORY_SECONDS + 1 : 1);
   const previewArticle = previewKey && ex?.articleId ? getArticle(ex.articleId)?.art : undefined;
   const previewCompanion = previewArticle && ex?.companionUnitId ? getUnit(ex.companionUnitId) : undefined;
   const readingPreview = !!previewArticle && previewSecond <= GUIDED_MEMORY_SECONDS;
@@ -569,7 +572,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   }, [previewArticle, ex?.unitId]);
   useEffect(() => {
     if (!active || !readingPreview || !previewKey) return;
-    const started = performance.now();
+    const started = performance.now() - ((s?.previewSecond ?? 1) - 1) * 1000;
     let timer: number;
     const tick = () => {
       const elapsed = performance.now() - started;
@@ -585,7 +588,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [active, previewKey, readingPreview]);
+  }, [active, previewKey, readingPreview, s?.previewSecond]);
   const skipPreview = () => {
     if (!previewKey) return;
     haptic('soft');
@@ -601,16 +604,21 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     return () => cancelAnimationFrame(frame);
   }, [lawSheet]);
 
+  const draftTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(draftTimer.current), []);
   const updateDraft = useCallback((draft: string[]) => {
     if (!s || acting.current) return;
-    const { id, index } = s;
+    const { id, index, startedAt } = s;
+    window.clearTimeout(draftTimer.current);
     setS((current) => current?.id === id && current.index === index ? { ...current, draft } : current);
-    void db.transaction('rw', db.kv, async () => {
+    const persist = () => void db.transaction('rw', db.kv, async () => {
       const stored = (await db.kv.get('session'))?.value as SessionState | null;
-      if (stored?.id === id && stored.index === index && !stored.finishedAt && !stored.pausedAt && stored.results.length <= index) {
+      if (stored?.id === id && stored.index === index && stored.startedAt === startedAt && !stored.finishedAt && !stored.pausedAt && stored.results.length <= index) {
         await db.kv.put({ key: 'session', value: { ...stored, draft } });
       }
     }).catch(() => {});
+    if (s.items[index]?.kind === 'cloze-type') draftTimer.current = window.setTimeout(persist, 250);
+    else persist();
   }, [s]);
 
   const prevCard = useRef<CardRow | undefined>(undefined);
@@ -627,12 +635,15 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     }
     const a = s.config.blitz && now >= blitzDeadline(shownAt.current) ? BLITZ_TIMEOUT : response;
     acting.current = true;
-    if (a.correct != null) playSound(a.correct ? 'correct' : 'stamp', trailing(s.results) + 1);
-    haptic(a.correct ? 'ok' : a.correct === false ? 'bad' : 'tap');
+    const streak = trailing(s.results) + 1;
+    const award = a.correct && streakMessage(streak);
+    if (award) { playSound('award',streak); haptic('award'); }
+    else if (a.correct != null) playSound(a.correct ? 'correct' : 'stamp', streak);
+    if (!award) haptic(a.correct ? 'ok' : a.correct === false ? 'bad' : 'tap');
     const elapsed = Math.max(0, now - shownAt.current);
     const ms = s.config.blitz ? Math.min(elapsed, BLITZ_SECONDS * 1000) : elapsed;
     const base = { articleId: ex.articleId, unitId: ex.unitId, conceptId: ex.conceptId, dim: ex.dim, type: ex.kind };
-    const next: SessionState = { ...s, draft: undefined, results: [...s.results, { key: ex.key, correct: a.correct, ms }] };
+    const next: SessionState = { ...s, draft: undefined, questionMs: undefined, previewSecond: undefined, results: [...s.results, { key: ex.key, correct: a.correct, ms }] };
     let capiReaction: CapiReaction | undefined;
     try {
       reviewId.current = undefined;
@@ -651,7 +662,10 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             ]);
             capiReaction = latest?.correct === false ? 'recovered' : firstToday ? 'correct' : 'first';
           }
-          const recorded = await recordAnswer({ exam:s.config.area, subject:s.config.focus.startsWith('topico:')?s.config.focus.slice(7):undefined, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind, given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
+          const recorded = await recordAnswer({ exam:s.config.area, subject:s.config.focus.startsWith('topico:')?s.config.focus.slice(7):undefined, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind,
+            alternatives: ex.blanks?.flatMap(b => b.options.filter(o => o !== b.answer))
+              ?? ex.options?.filter(o => !o.correct && o.text.length <= 80).map(o => o.text),
+            given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
           prevCard.current = recorded.previous;
           reviewId.current = recorded.reviewId;
           next.results[next.results.length - 1].reviewId = recorded.reviewId;
@@ -677,7 +691,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     haptic('tap');
     try {
       const results = answer ? s.results : [...s.results, { key: ex.key, correct: null, ms: Date.now() - shownAt.current }];
-      let next: SessionState = { ...s, results, draft: undefined, index: s.index + 1 };
+      let next: SessionState = { ...s, results, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.index + 1 };
       if (s.config.infinite && next.index >= next.items.length - 3) {
         try { next = await extendSession(next); } catch { /* Ainda pode haver questões disponíveis. */ }
       }
@@ -770,7 +784,12 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     haptic('soft');
     acting.current = true;
     try {
-      if (s && !s.finishedAt) await saveSession({ ...s, pausedAt: Date.now() }, s);
+      if (s && !s.finishedAt) {
+        const pausedAt = Date.now();
+        await saveSession({ ...s, pausedAt, questionMs: Math.max(0, pausedAt - shownAt.current),
+          previewSecond: previewKey ? previewSecond : undefined }, s);
+        scheduleSync(0);
+      }
       nav.back();
     } catch (error) {
       if (error instanceof SessionConflict) { toast(error.message); nav.back(); }
@@ -873,12 +892,16 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             {article && !canConsult && !readingPreview && <span className="reference-lock"><ILock size={14} /> Texto após responder</span>}
           </div>)}
         {showMap && <LawStatusStrip ids={sessionMap!.order} status={sessionMap!.status} current={ex.articleId} onOpen={() => { setAutoPaused(true); setMapSheet(true); }} />}
+        {canConsult && article && answer && !settings.studyFocus && <details className="study-reference-pane" onToggle={e=>{ if (e.currentTarget.open) setAutoPaused(true); }}>
+          <summary>Texto legal ao lado</summary>
+          <ArticleView art={article.art} selectedUnit={ex.unitId} showNotes={false}/>
+        </details>}
         <div className="study-keys">
           {!readingPreview && !answer && ex.kind === 'cloze-multi' && <span><kbd>1–9</kbd> Escolher pela numeração</span>}
           {!answer && ex.kind === 'tf' && <span><kbd>1</kbd> Igual à lei · <kbd>2</kbd> Há alteração</span>}
           {!readingPreview && !answer && ex.options && !ex.doctrineParts && <span><kbd>1–{ex.options.length}</kbd> Selecionar alternativa</span>}
-          {(readingPreview || needsContinue) && <span><kbd>Enter</kbd> Avançar</span>}
-          <span><kbd>Esc</kbd> Pausar e voltar</span>
+          {(readingPreview || needsContinue) && <span><kbd>{settings.bindings.advance}</kbd> Avançar</span>}
+          <span><kbd>{settings.bindings.pause}</kbd> Pausar e voltar</span>
         </div>
       </header>
       <div className="question-body" ref={questionBody}>
@@ -909,7 +932,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
           ) : (
             <>
               <KindBadge ex={ex} />
-              <ExerciseView ex={ex} mode={s.config.mode} onAnswer={submit} answer={answer} feedback={feedback}
+              <ExerciseView ex={ex} draft={s.draft ?? []} onDraft={updateDraft} mode={s.config.mode} onAnswer={submit} answer={answer} feedback={feedback}
                 onInspect={setReadingExplanation} />
             </>
           )}
@@ -970,17 +993,19 @@ function trailing(results: SessionState['results']) {
 }
 
 export function TucaReact({ correct, reaction, combo, method, review, confidence }: { correct: boolean; reaction?: CapiReaction; combo: number; method?: string; review: boolean; confidence?: { value: 'sabia' | 'chutei' | null; onPick: (v: 'sabia' | 'chutei') => void } }) {
-  const mood = reaction === 'recovered' ? 'proud' : correct ? 'cheer' : 'sad';
+  const milestone = streakMessage(combo);
+  const mood = milestone && combo>=20 ? 'proud' : reaction === 'recovered' ? 'proud' : correct ? 'cheer' : 'sad';
   const say = confidence?.value === 'chutei'
     ? 'Vou trazer esta questão mais cedo na revisão.'
     : [method, correct && (review || reaction === 'recovered') ? 'Acertou na revisão' : null].filter(Boolean).join(' · ');
   return (
-    <div className={`tuca-react verdict ${correct ? 'ok' : 'bad'}`} role="status">
+    <div data-milestone={milestone ? combo : undefined} className={`tuca-react verdict ${correct ? 'ok' : 'bad'}`} role="status">
       {correct && <Sparks count={Math.min(20, 6 + combo * 2)} />}
       <Mascot mood={mood} size={58} reaction={reaction ?? (correct ? 'correct' : 'incorrect')} />
       <Stamp ok={correct} />
       <div className="grow">
-        <div className="row" style={{ gap: 6 }}>{correct ? <ICheck size={18} /> : <IX size={18} />}<strong>{correct ? 'Correto' : 'Não foi dessa vez'}</strong>{combo >= 3 && <span className="combo" data-streak={combo >= 10 ? 10 : combo >= 5 ? 5 : 3}><IFlame size={13} /> {combo}</span>}</div>
+        <div className="row" style={{ gap: 6 }}>{correct ? <ICheck size={18} /> : <IX size={18} />}<strong>{correct ? 'Correto' : 'Não foi dessa vez'}</strong>{combo >= 3 && <span className="combo" data-streak={combo >= 50 ? 50 : combo >= 20 ? 20 : combo >= 10 ? 10 : combo >= 5 ? 5 : 3}><IFlame size={13} /> {combo}</span>}</div>
+        {milestone && <strong className="streak-message">{milestone}</strong>}
         {say && <div className="say" style={{ color: 'var(--text)' }}>{say}</div>}
         {confidence && (
           <div className="row" style={{ gap: 6, marginTop: 6 }} role="group" aria-label="Você tinha certeza?">
@@ -1025,16 +1050,16 @@ function SpotView({ ex, answer, onAnswer, lawId, feedback }: { ex: Exercise; ans
 }
 
 /** Várias lacunas: preencha uma por vez, tocando nas alternativas. */
-function MultiView({ ex, answered, onAnswer, feedback }: { ex: Exercise; answered: boolean; onAnswer: (a: Answer) => void; feedback: React.ReactNode }) {
-  const [filled, setFilled] = useState<string[]>([]);
-  useEffect(() => setFilled([]), [ex.key]);
+function MultiView({ ex, answered, onAnswer, feedback, draft, onDraft, given }: {
+  draft: string[]; onDraft: (words: string[]) => void; given?: string; ex: Exercise; answered: boolean; onAnswer: (a: Answer) => void; feedback: React.ReactNode }) {
+  const filled = answered ? given?.split(' | ') ?? [] : draft;
   const blanks = ex.blanks ?? [];
   const cur = filled.length;
   const choose = (w: string) => {
     if (answered) return;
     haptic('soft');
     const next = [...filled, w];
-    setFilled(next);
+    if (next.length < blanks.length) onDraft(next);
     if (next.length === blanks.length) onAnswer({ correct: next.every((x, i) => fold(x) === fold(blanks[i].answer)), given: next.join(' | ') });
   };
   let bi = -1;
@@ -1057,7 +1082,7 @@ function MultiView({ ex, answered, onAnswer, feedback }: { ex: Exercise; answere
           <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o, i) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{i < 9 && <kbd className="choice-key" aria-hidden="true" data-key={i + 1} />}{o}</button>)}</div>
         </div>
       )}
-      {!answered && cur > 0 && <button className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setFilled(filled.slice(0, -1))}>Desfazer</button>}
+      {!answered && cur > 0 && <button className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => onDraft(filled.slice(0, -1))}>Desfazer</button>}
       {feedback}
       {answered && <Official ex={ex} />}
     </div>
@@ -1083,6 +1108,22 @@ function SaveReview({ cardId }: { cardId: string }) {
 }
 
 function AnswerCorrection({ ex, answer }: { ex: Exercise; answer: Answer }) {
+  if (ex.kind === 'cloze-multi' && ex.blanks) {
+    const given = (answer.given ?? '').split(' | ');
+    const errors = ex.blanks.flatMap((blank, i) => {
+      const entered = given[i]?.trim() || 'Em branco';
+      if (fold(entered) === fold(blank.answer)) return [];
+      const diff = wordDiff(entered,blank.answer);
+      const note = trapNote(blank.answer,entered);
+      return [<section key={i} className="blank-compare">
+        <strong>Lacuna {i+1}</strong>
+        <p>Sua resposta · {diff.map((part,k)=>part.op==='add'?null:part.op==='del'?<del key={k}>{part.t}</del>:part.t)}</p>
+        <p>A lei diz · {diff.map((part,k)=>part.op==='del'?null:part.op==='add'?<mark className="answer-change" key={k}>{part.t}</mark>:part.t)}</p>
+        {note && <small>{note.texto}</small>}
+      </section>];
+    });
+    return errors.length ? <div className="trap-card small">{errors}</div> : null;
+  }
   const timedOut = answer.given === '(tempo esgotado)';
   const option = ex.options?.find((o) => o.correct);
   const wrongExplanation = !answer.correct && ex.options?.find((o) => o.id === answer.optionId)?.why;
@@ -1105,13 +1146,6 @@ function AnswerCorrection({ ex, answer }: { ex: Exercise; answer: Answer }) {
       change = `O enunciado trazia “${ex.altered.to}”.`;
       note = trapNote(ex.altered.from, ex.altered.to);
     }
-  } else if (ex.kind === 'cloze-multi') {
-    const submitted = (answer.given ?? '').split(' | ');
-    const index = ex.blanks?.findIndex((b, i) => fold(b.answer) !== fold(submitted[i] ?? '')) ?? -1;
-    if (index < 0) return null;
-    right = ex.blanks![index].answer;
-    given = submitted[index]?.trim() || 'Em branco';
-    label = `A lei diz na lacuna ${index + 1}`;
   } else if (ex.kind === 'order') {
     const order = (answer.given ?? '').split('|');
     const index = ex.orderItems?.findIndex((item, i) => item.id !== order[i]) ?? -1;
@@ -1137,7 +1171,7 @@ function AnswerCorrection({ ex, answer }: { ex: Exercise; answer: Answer }) {
     ? wordDiff(comparison, right) : [];
   return (
     <div className="trap-card small">
-      {(!answer.correct || ex.kind === 'tf' || ex.kind === 'spot' || fold(given) !== fold(right)) && <p><strong>Sua resposta</strong> · {given}</p>}
+      {(!answer.correct || ex.kind === 'tf' || ex.kind === 'spot' || fold(given) !== fold(right)) && <p><strong>Sua resposta</strong> · {comparison === given && diff.length ? diff.map((part,k)=>part.op==='add'?null:part.op==='del'?<del key={k}>{part.t}</del>:part.t) : given}</p>}
       <p><strong>{label}</strong> · {diff.length ? diff.map((part, index) => part.op === 'del' ? null
         : part.op === 'add' ? <mark className="answer-change" key={index}>{part.t}</mark> : <span key={index}>{part.t}</span>) : right}</p>
       {explanation && <p className="muted"><strong>O que muda</strong> · {explanation}</p>}

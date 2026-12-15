@@ -1,3 +1,4 @@
+import { getSettings } from './settings';
 import { useEffect } from 'react';
 
 const field = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
@@ -14,12 +15,14 @@ function studyKey(event: KeyboardEvent) {
   if (panels.length !== 1) return;
   const panel = panels[0];
   const key = event.key;
+  const keys = getSettings().bindings;
+  const matches = (value:string) => key.toLowerCase() === value.toLowerCase();
   let control: HTMLButtonElement | null | undefined;
-  if (key === 'Escape') control = panel.querySelector<HTMLButtonElement>('.question-toolbar > button:first-child');
-  else if (key === 'Enter' && !target?.closest('button, a, summary, [role="button"]')) {
+  if (matches(keys.pause)) control = panel.querySelector<HTMLButtonElement>('.question-toolbar > button:first-child');
+  else if (matches(keys.advance) && (key !== 'Enter' || !target?.closest('button, a, summary, [role=button]'))) {
     control = panel.querySelector<HTMLButtonElement>('footer.answer-dock .btn-primary');
-  } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-    control = panel.querySelector<HTMLButtonElement>(key === 'ArrowLeft' ? '[data-step=previous]' : '[data-step=next]');
+  } else if (matches(keys.previous) || matches(keys.next)) {
+    control = panel.querySelector<HTMLButtonElement>(matches(keys.previous) ? '[data-step=previous]' : '[data-step=next]');
   } else if (/^[1-9a-e]$/i.test(key) && !panel.hasAttribute('data-preview')) {
     if (!/\d/.test(key) && !panel.querySelector('.opt-key')) return;
     const index = /\d/.test(key) ? Number(key) - 1 : key.toLowerCase().charCodeAt(0) - 97;

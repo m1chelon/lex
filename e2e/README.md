@@ -24,3 +24,6 @@ instale as dependências de teste com `pip install "playwright>=1.51" reportlab`
 - `python e2e/reader.py` cria em memória um ZIP de três páginas para cada concurso. Testa orientação, zoom, página salva, foco, seleção, remoção de destaque e passagem para questões. O PDF tem texto nativo e não depende de OCR.
 
 Os testes usam perfis temporários do navegador. O roteiro `e2e.py modos` continua útil para os conflitos entre sessões, em complemento ao teste isolado de cada modalidade.
+
+- `python e2e/experience.py` troca atalhos, volume e mão preferida, pausa uma questão com lacuna preenchida e transfere o arquivo para um contexto móvel isolado. Confere o relógio, as respostas, o texto legal lateral e o relatório. A conta Google é simulada apenas nos testes unitários.
+- O roteiro `reader.py` também testa os dois cadernos com notas, busca de texto, miniaturas e prática.
