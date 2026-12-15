@@ -26,11 +26,16 @@
 #root .home-next-art .cover-painting { filter:saturate(1.12); object-position:center 45%; }
 #root .home-next-art::after { background:var(--glide),linear-gradient(91deg,#0e193aef,#162446a6 56%,#14204518 96%),linear-gradient(0deg,#111c3c 12%,transparent 78%); }
 .home-next .home-next-main {
-  position:relative; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); align-items:center; gap:12px 2px; padding:clamp(14px,3vw,28px);
+  position:relative; container-type:inline-size;
+  grid-template-columns:minmax(auto,1.6fr) minmax(0,1fr);
+  align-items:center; gap:12px 6px; padding:clamp(14px,3vw,28px);
 }
-.home-next-main .home-next-copy { grid-area:1/1; min-width:0; }
+/* A palavra mais larga pode ocupar um pouco do espaço da Capi. */
+.home-next-main .home-next-copy { grid-area:1/1; justify-self:stretch; max-width:min(43ch,82cqi); }
 #root .home-next-title .home-study-icon { display:none; }
-.home-next-copy p { overflow-wrap:anywhere; }
+.home-next-title { max-width:inherit; }
+.home-next-title h2 { min-width:0; }
+.home-next-copy p { overflow-wrap:anywhere; text-wrap:balance; }
 .home-next-main .home-next-action { align-self:center; }
 .home-next-main .home-goal-status { grid-column:1/-1; }
 #root .home-next-main .home-next-action { grid-row:2; grid-column:1/-1; max-width:100%; justify-self:stretch; justify-content:center; }
@@ -48,7 +53,7 @@
 .desk-capi[data-action=write] .mode-art { left:35%; width:44%; }
 .desk-capi[data-action=write]::before { content:""; position:absolute; bottom:5%; left:20%; width:54%; height:12%; background:#fff2ce; border-radius:3px; transform:skewX(-18deg); z-index:1; }
 .desk-capi[data-action=write] .mode-art { z-index:2; }
-.home-next-main .desk-capi { grid-area:1/2; width:min(116%,186px); justify-self:center; }
+.home-next-main .desk-capi { grid-area:1/2; width:min(100%,186px); justify-self:center; }
 .home-next-main .desk-capi::after { position:absolute; content:""; width:140%; height:90%; background:radial-gradient(ellipse,#ffdb9a77,transparent 65%); z-index:-1; }
 .room-link { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:20px; border:1px solid #edce844d; background:radial-gradient(ellipse at left bottom,#a85a455c,transparent 65%),var(--lens); box-shadow:var(--lens-rim); color:#fff5df; text-align:left; }
 .room-link span { flex:1; }
