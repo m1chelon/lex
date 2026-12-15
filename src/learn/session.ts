@@ -1,3 +1,4 @@
+import { historyKey, saveScore, type Score } from './highlights';
 // Montagem de sessões: escopo (área/edital/lei/ramo), ordem, modo e modo infinito.
 import { scheduleSync } from '../data/cloudSync';
 import { db, kvGet, type CardRow, type Dim, type ReviewRow } from '../data/db';
@@ -731,6 +732,10 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
   }
   await db.transaction('rw', db.kv, async () => {
     if (options) await requireCurrentSession(options.expected);
+    if (s.results.some(r => r.correct != null)) {
+      const history = await kvGet<Score[]>(historyKey, []);
+      await db.kv.put({ key: historyKey, value: saveScore(Array.isArray(history) ? history : [], next) });
+    }
     if (key && s.results.length) await db.kv.put({ key, value: position });
     await db.kv.put({ key: 'session', value: options?.replacement ?? next });
   });

@@ -1,7 +1,8 @@
+import { ModeArt } from '../ui/GameArt';
 import { TjmsContent } from "./TjmsContent";
 // Treino por edital e acesso à legislação por matéria.
 import { liveQuery } from 'dexie';
-import { CatalogCard, CatalogSearch } from '../ui/Catalog';
+import { CatalogCard, CatalogSearch, Library } from '../ui/Catalog';
 import { fold } from '../learn/text';
 import { Fragment, useEffect, useState } from 'react';
 import { areaLaws, getArea } from '../core/areas';
@@ -48,10 +49,10 @@ export function ConcursosScreen() {
   }, [version]);
   return (
     <div className="stack tab-content">
-      <SectionHeader title="Concursos" description="Escolha o edital do seu concurso: o treino segue as leis que ele cobra." icon={<span className="section-icon contests"><IClipboard /></span>}
+      <SectionHeader title="Concursos" description="Escolha o edital do seu concurso: o treino segue as leis que ele cobra." icon={<span className="section-icon contests"><ModeArt mode="hammer" /></span>}
         right={<button className="icon-btn glass" aria-label="Buscar no LEX" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /></button>} />
       <CatalogSearch label="Buscar concurso ou cargo" query={query} change={setQuery} />
-      <div className="contest-catalog">
+      <Library>
         {exams.map(id => {
           const progress = coverageByArea[id];
           return <CatalogCard key={id} kind={id} title={COURSE_NAME[id]}
@@ -64,7 +65,7 @@ export function ConcursosScreen() {
         {showGeneral && <CatalogCard kind="geral" title="Sem edital" subtitle="Escolha uma lei ou matéria"
           icon={<Flag area="geral" width={26} rounded={4} wave />}
           onOpen={() => nav.push({ name: 'jogar', scope: general, adjust: true })} />}
-      </div>
+      </Library>
       {!exams.length && !showGeneral && <p role="status">Nenhum concurso encontrado. Tente TJSP ou TJMS.</p>}
     </div>
   );

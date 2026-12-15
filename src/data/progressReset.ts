@@ -1,5 +1,5 @@
 // Scope the reset to study history. Profile settings, annotations and installed content are independent.
-const historyKeys = new Set(['session', 'pontos', 'simulados', 'readArticles', 'lessonsDone', 'termsIntroduced', 'calib', 'blitzBest', 'nav']);
+const historyKeys = new Set(['session', 'pontos', 'simulados', 'readArticles', 'lessonsDone', 'termsIntroduced', 'calib', 'blitzBest', 'nav', 'scoreHistory']);
 export function isStudyHistory(key: string) {
   return historyKeys.has(key) || key.startsWith('sim:') || key.startsWith('plannerTask:') || key.startsWith('["sequencia",');
 }

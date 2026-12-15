@@ -1,3 +1,5 @@
+import { ScoreCard } from '../ui/ScoreCard';
+import { playSound } from '../ui/feedback';
 import { Award, ClockRing } from '../ui/GameArt';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { liveQuery } from 'dexie';
@@ -220,14 +222,14 @@ export function SimuladoRun({ id }: { id: string }) {
           {q.texto && <div className="law-art law" style={{ whiteSpace: 'pre-line' }}>{q.texto}</div>}
           <div className="study-options" role="group" aria-label="Alternativas">
             {q.estilo === 'cebraspe'
-              ? (['C', 'E'] as const).map((v) => <button key={v} className={`opt ${s.respostas[q.id] === v ? 'selected' : ''}`} aria-pressed={s.respostas[q.id] === v} onClick={() => answer(v)}><strong>{v === 'C' ? 'Certo' : 'Errado'}</strong></button>)
-              : q.options!.map((o, k) => <button key={o.id} className={`opt ${s.respostas[q.id] === o.id ? 'selected' : ''}`} aria-pressed={s.respostas[q.id] === o.id} onClick={() => answer(o.id)}><span className="opt-key">{letra(k)}</span><span className="grow">{o.text}</span></button>)}
+              ? (['C', 'E'] as const).map((v) => <button key={v} className={`opt ${s.respostas[q.id] === v ? 'selected' : ''}`} aria-pressed={s.respostas[q.id] === v} onClick={() => { playSound("glass"); answer(v); }}><strong>{v === 'C' ? 'Certo' : 'Errado'}</strong></button>)
+              : q.options!.map((o, k) => <button key={o.id} className={`opt ${s.respostas[q.id] === o.id ? 'selected' : ''}`} aria-pressed={s.respostas[q.id] === o.id} onClick={() => { playSound("glass"); answer(o.id); }}><span className="opt-key">{letra(k)}</span><span className="grow">{o.text}</span></button>)}
           </div>
         </div>
       </div>
       <div className="answer-dock row" style={{ gap: 10 }}>
         <button className="btn btn-quiet" disabled={i === 0} onClick={() => setI(i - 1)}>Anterior</button>
-        {i < s.questoes.length - 1 ? <button className="btn btn-primary grow" onClick={() => setI(i + 1)}>Próxima</button> : <button className="btn btn-primary grow" disabled={saving} onClick={() => setConfirm(true)}>{saving ? 'Calculando…' : 'Finalizar'}</button>}
+        {i < s.questoes.length - 1 ? <button className="btn btn-primary grow" onClick={() => { playSound("page"); setI(i + 1); }}>Próxima</button> : <button className="btn btn-primary grow" disabled={saving} onClick={() => setConfirm(true)}>{saving ? 'Calculando…' : 'Finalizar'}</button>}
       </div>
       <Sheet open={grid} onClose={() => setGrid(false)} label="Questões">
         <div className="title-m" style={{ marginBottom: 10 }}>Questões</div>
@@ -249,6 +251,13 @@ export function SimuladoRun({ id }: { id: string }) {
 }
 
 function SimuladoResult({ s }: { s: Simulado }) {
+  const previous = useLiveAsync(async () => {
+    const last = (await listSimulados()).filter(p => p.id !== s.id && p.finishedAt && p.finishedAt <= s.startedAt && p.estilo === s.estilo && p.edital === s.edital && p.area === s.area)
+      .sort((a,b) => b.createdAt-a.createdAt)[0];
+    if (!last) return undefined;
+    const result = corrigir(last);
+    return result.total ? Math.round(100 * result.certas / result.total) : undefined;
+  }, [s.id]);
   const c = useMemo(() => corrigir(s), [s]);
   const errors = useMemo(() => simuladoErrors(s), [s]);
   const pct = c.total ? c.certas / c.total : 0;
@@ -286,6 +295,7 @@ function SimuladoResult({ s }: { s: Simulado }) {
         <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{c.erradas}</div><div className="xsmall muted">erros</div></div>
         <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{s.estilo === 'cebraspe' ? c.liquida : `${Math.round(pct * 100)}%`}</div><div className="xsmall muted">{s.estilo === 'cebraspe' ? 'nota líquida' : 'aproveitamento'}</div></div>
       </div>
+      <ScoreCard answers={s.questoes.map(q=>isSimuladoAnswerCorrect(q,s.respostas[q.id]))} previous={previous} label="Simulado" complete={!!s.finishedAt} />
       {!!errors.length && <button className="btn btn-primary btn-block" onClick={() => nav.push({
         name: 'session', retryItems: errors, config: { area: s.area, focus: 'auto', mode: 'memorizar', minutes: 0, activity: 'retry', title: 'Revisão dos erros' },
       })}><IPlay size={17} /> Refazer {errors.length} {errors.length === 1 ? 'erro' : 'erros'} agora</button>}

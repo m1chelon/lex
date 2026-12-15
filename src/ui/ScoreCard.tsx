@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import { highlight } from '../learn/highlights';
+import { Ring, toast } from './primitives';
+import { ModeArt } from './GameArt';
+
+function makeCard(label:string, pct:number, hits:number, total:number, best:number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createLinearGradient(100,0,920,1080);
+  gradient.addColorStop(0,'#38558c');
+  gradient.addColorStop(.6,'#191e46');
+  gradient.addColorStop(1,'#453363');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,1080,1080);
+  ctx.lineWidth=3;
+  ctx.strokeStyle='#ebc985';
+  ctx.strokeRect(42,42,996,996);
+  ctx.textAlign='center';
+  function line(text:string, y:number, font:string, color='#fff9ea') {
+    ctx.fillStyle=color;
+    ctx.font=font;
+    ctx.fillText(text,540,y,890);
+  }
+  line('L E X',160,'bold 78px Georgia','#ffe1a1');
+  line(label,250,'42px Georgia');
+  for (const fraction of [1,pct/100]) {
+    ctx.beginPath();
+    ctx.strokeStyle=fraction===1 && pct!==100 ? '#ffffff28' : '#91f0d9';
+    ctx.lineWidth=22;
+    ctx.lineCap='round';
+    ctx.arc(540,536,212,-Math.PI/2,(fraction*2-.5)*Math.PI);
+    ctx.stroke();
+  }
+  line(pct+'%',564,'bold 124px Georgia');
+  line(hits+' de '+total+' acertos',640,'32px sans-serif');
+  line('Melhor sequência · '+best,875,'46px Georgia');
+  line('m1chelon.github.io/lex',962,'30px sans-serif','#bdcff6');
+  return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error()),'image/png'));
+}
+
+export function ScoreCard({ answers, previous, label, complete }: { answers:boolean[]; previous?:number; label:string; complete:boolean }) {
+  const [busy,setBusy] = useState(false);
+  if (!answers.length) return null;
+  const { best,start,end } = highlight(answers);
+  const hits = answers.filter(Boolean).length;
+  const pct = Math.round(hits*100/answers.length);
+  const delta = previous == null ? null : pct-previous;
+  const count = Math.min(12,answers.length);
+  async function share() {
+    setBusy(true);
+    try {
+      const blob = await makeCard(label,pct,hits,answers.length,best);
+      const file = new File([blob],'LEX-resultado.png',{type:blob.type});
+      if (navigator.canShare?.({files:[file]})) {
+        try { await navigator.share({files:[file],title:'Meu resultado no LEX'}); return; }
+        catch(e) { if ((e as Error).name === 'AbortError') return; }
+      }
+      const link = document.createElement('a');
+      link.href=URL.createObjectURL(blob);
+      link.download=file.name;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),15000);
+    } catch { toast('Não foi possível criar o cartão.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="score-card stack" aria-label="Desempenho da partida">
+    <div className="row">
+      <Ring value={pct/100} size={82} stroke={7}><strong>{pct}%</strong></Ring>
+      <div className="grow">
+        <h2 className="title-s">{label}</h2>
+        <p className="small muted">{best>1 ? `${best} acertos seguidos · questões ${start} a ${end}` : best ? 'Primeiro acerto · questão '+start : 'Revise os erros e tente outra vez.'}</p>
+      </div>
+      {complete && <span className="seal">Concluído</span>}
+    </div>
+    <div className="score-bars" aria-label="Percentual de acertos por trecho da partida">
+      {Array.from({length:count},(_,i)=>{
+        const a=Math.floor(i*answers.length/count), b=Math.floor((i+1)*answers.length/count);
+        const rate = Math.round(answers.slice(a,b).filter(Boolean).length*100/(b-a));
+        return <span key={i} title={`Questões ${a+1}–${b} · ${rate}%`}><i style={{height:rate+'%',animationDelay:i*45+'ms'}} /></span>;
+      })}
+    </div>
+    <div className="row between xsmall muted"><span>Início</span><span>Acertos por trecho</span><span>Fim</span></div>
+    {delta != null && <p className="small comparison">Anterior · {previous}% <b>{delta>0?'+':''}{delta} p.p.</b></p>}
+    <button className="btn btn-quiet" disabled={busy} onClick={() => void share()}><ModeArt mode="medal" /> Compartilhar resultado</button>
+  </section>;
+}

@@ -1,3 +1,6 @@
+import { CatalogCard, Library } from '../ui/Catalog';
+import { ModeArt } from '../ui/GameArt';
+import type { CoverKind } from '../ui/CourseCover';
 import { DoutrinaCard } from './DoutrinaCard';
 import { motion, type PanInfo } from 'motion/react';
 import { TucaLoading } from '../ui/TucaLoading';
@@ -16,7 +19,7 @@ import { PageHeader, SectionHeader, Sheet, toast, CType, spring, useAsync, useLi
 import { haptic, reducedMotion, useSettings } from '../ui/settings';
 import { ArticleView } from '../ui/LawText';
 import { openTerm } from '../ui/termStore';
-import { IBook, IChevR, IChevD, ISearch, IStar, IHighlight, INote, IPlay, IHistory, IDiff, ILink, IExternal, IChevL, IInfo, IScale } from '../ui/icons';
+import { IBook, IChevR, IChevD, ISearch, IStar, IHighlight, INote, IPlay, IHistory, IDiff, ILink, IExternal, IChevL, IInfo } from '../ui/icons';
 import { fold } from '../learn/text';
 import { wordDiff } from '../learn/diff';
 import { termsInArticleText } from '../learn/terms';
@@ -58,7 +61,7 @@ export function VadeHome() {
   const [q, setQ] = useState('');
   return (
     <div className="stack tab-content">
-      <SectionHeader title="Leis" description="Lei seca: leia e treine a Constituição, os códigos e as leis, por matéria." icon={<span className="section-icon legislation"><IScale /></span>} />
+      <SectionHeader title="Leis" description="Lei seca: leia e treine a Constituição, os códigos e as leis, por matéria." icon={<span className="section-icon legislation"><ModeArt mode="scale" /></span>} />
       <form onSubmit={(e) => { e.preventDefault(); nav.push({ name: 'search', q: q.trim() || undefined }); }}>
         <div className="search-field glass">
           <input type="search" name="q" autoComplete="off" placeholder="Ex. art. 37 CF" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar na legislação" enterKeyHint="search" />
@@ -67,22 +70,17 @@ export function VadeHome() {
       </form>
       <section className="stack" aria-labelledby="vade-branches">
       <h2 id="vade-branches" className="title-m">Matérias</h2>
-      <div className="branch-grid">
+      <Library extra="law-library">
         {BROWSE_BRANCHES.map((ramo) => {
-          const style = RAMO_STYLE[ramo];
           const progress = branchCoverage?.get(ramo);
-          return <button className="branch-card" key={ramo} onClick={() => { haptic('tap'); nav.push({ name: 'ramo', ramo }); }}>
-            <span className={`law-glyph${ramo === 'Civil' ? ' civil-glyph' : ''}`} style={{ ['--tint' as string]: TINT[style.color] }}>{style.icon(21)}</span>
-            <span className="branch-name"><strong>{branchTitle(ramo)}</strong><IChevR size={15} /></span>
-            <span className="branch-progress">
-              <small>{progress ? `${branchPercent.format(progress.seen / progress.total)} estudado` : coverageStatus}</small>
-              <progress value={progress?.seen ?? 0} max={progress?.total ?? 1} aria-label={`Progresso em ${branchTitle(ramo)}`}
-                aria-valuetext={progress ? `${progress.seen} de ${progress.total} artigos estudados` : undefined}
-                aria-hidden={!progress} />
-            </span>
-          </button>;
+          const cover:Record<Ramo,CoverKind> = { Constitucional:'const', Administrativo:'administrativo', Civil:'civil',
+            'Processual Civil':'processoCivil', Penal:'penal', 'Processual Penal':'processoPenal', Eleitoral:'eleit',
+            'Direitos sociais':'consumidor','Interna TJSP':'tjsp','Interna TJMS':'tjms' };
+          return <CatalogCard key={ramo} kind={cover[ramo]} title={branchTitle(ramo)} icon={RAMO_STYLE[ramo].icon(21)}
+            seen={progress?.seen} total={progress?.total} subtitle={progress ? `${branchPercent.format(progress.seen / progress.total)} estudado · ${progress.total} artigos` : coverageStatus}
+            onOpen={() => nav.push({ name:'ramo',ramo })} />;
         })}
-      </div>
+      </Library>
       </section>
       <div className="list">
         <button className="list-item" onClick={() => nav.push({ name: 'favorites' })}><IStar style={{ color: 'var(--gold)' }} /><span className="grow">Favoritos, destaques e anotações</span><IChevR className="chev" /></button>
@@ -142,6 +140,11 @@ export function RamoScreen({ ramo }: { ramo: Ramo }) {
   </div>;
 }
 
+function articleOrigin(button: HTMLElement) {
+  const box = button.getBoundingClientRect();
+  document.documentElement.style.setProperty('--article-origin', (box.top + box.height/2) + 'px');
+}
+
 function HeadingTree({ law, roots, onPick }: { law: LawDoc; roots?: string[]; onPick: (a: Article) => void }) {
   const cov = coverage();
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -160,7 +163,7 @@ function HeadingTree({ law, roots, onPick }: { law: LawDoc; roots?: string[]; on
     const out: JSX.Element[] = [];
     for (const a of subset ? [] : artsBy.get(parent) || []) {
       out.push(
-        <button key={a.id} className="list-item" style={{ paddingLeft: 16 + depth * 12, minHeight: 48 }} onClick={() => onPick(a)}>
+        <button key={a.id} className="list-item turn-page" style={{ paddingLeft: 16 + depth * 12, minHeight: 48 }} onClick={event => { articleOrigin(event.currentTarget); onPick(a); }}>
           <div className="grow small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             <strong style={{ color: a.rev ? 'var(--text-3)' : 'var(--text)' }}>{a.lab}</strong>{a.rub ? <span className="gold"> · {a.rub}</span> : null}{' '}
             <span className="muted">{a.units[0]?.t.slice(0, 80)}</span>
@@ -241,7 +244,7 @@ export function LawScreen({ id, headingId }: { id: string; headingId?: string })
           {reqArts.map((a) => {
             const path = headingPath(law, a).map((h) => h.label).join(' › ');
             return (
-              <button key={a.id} className="list-item" onClick={() => nav.push({ name: 'article', id: a.id })}>
+              <button key={a.id} className="list-item turn-page" onClick={e => { articleOrigin(e.currentTarget); nav.push({ name:'article', id:a.id }); }}>
                 <div className="grow small"><strong>{a.lab}</strong>{a.rub ? <span className="gold"> · {a.rub}</span> : null}<div className="xsmall muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{path}</div></div>
                 <IChevR className="chev" />
               </button>
@@ -340,7 +343,8 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
         {m && <span className="badge badge-muted">{LEVEL_LABEL[m.level]}</span>}
       </div>
 
-      <article className="law-art">
+      <article className="law-art editorial">
+        {art.h && art.h !== prev?.h && <div className="chapter-mark">{headingPath(law,art).at(-1)?.title || headingPath(law,art).at(-1)?.label}</div>}
         <ArticleView art={art} onTerm={openTerm} highlights={hls} selectedUnit={sel?.id ?? unitId} onUnitTap={(u) => { haptic('soft'); setSel(sel?.id === u.id ? null : u); }} />
         {notes.length > 0 && <div className="divider" />}
         {notes.map((n) => {
@@ -420,8 +424,8 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
       {reqs.length > 0 && <div className="card"><div className="caps" style={{ marginBottom: 6 }}>Previsão no edital</div>{reqs.map((r) => <p key={r.id} className="small" style={{ lineHeight: 1.45 }}>{r.texto}</p>)}</div>}
 
       <div className="row" style={{ gap: 10 }}>
-        {prev && <button className="btn btn-quiet grow btn-sm" onClick={() => nav.replace({ name: 'article', id: prev.id })}><IChevL size={16} /> {prev.lab}</button>}
-        {next && <button className="btn btn-quiet grow btn-sm" onClick={() => nav.replace({ name: 'article', id: next.id })}>{next.lab} <IChevR size={16} /></button>}
+        {prev && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: prev.id })}><IChevL size={16} /> {prev.lab}</button>}
+        {next && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: next.id })}>{next.lab} <IChevR size={16} /></button>}
       </div>
 
       <Sheet open={!!noteFor} onClose={() => setNoteFor(null)} label="Anotação">

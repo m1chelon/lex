@@ -1,3 +1,4 @@
+import { ModeArt } from '../ui/GameArt';
 import { useMemo, useState } from 'react';
 import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { RAMOS, areaLaws, lawsByRamo } from '../core/areas';
@@ -102,7 +103,7 @@ export function PlannerScreen({ pending }: { pending?: SessionState | null }) {
       {!state ? <p className="small muted" role="status">Carregando seu plano…</p> : view === 'today' ? (
         goal ? <TodayPlanCard today={today} goal={goal} task={state.task} carry={plan?.carry[today]} pending={pending} onEdit={() => setEditing(true)} />
           : <section className="planner-today">
-            <ICalendar size={24} />
+            <ModeArt mode="calendar" />
             <h2>{plan ? 'Dia livre' : 'Monte sua semana de estudos'}</h2>
             <p className="muted">{plan ? 'Hoje está livre no seu plano.' : 'Escolha o conteúdo e a meta de cada dia.'}</p>
             <button className="btn btn-primary" onClick={() => setEditing(true)}>{plan ? 'Editar semana' : 'Criar plano'}</button>

@@ -1,3 +1,4 @@
+import { ModeArt } from '../ui/GameArt';
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'react';
 import type { DoctrineChapter } from '../content/doctrineBooks';
@@ -5,7 +6,7 @@ import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { doctrineCatalogCounts, doctrineProgress, isCurrentDoctrineQuestion, type DoctrineScope } from '../learn/doctrineCourses';
 import { loadSession, type SessionState } from '../learn/session';
 import { fold } from '../learn/text';
-import { CatalogCard, CatalogSearch } from '../ui/Catalog';
+import { CatalogCard, CatalogSearch, Library } from '../ui/Catalog';
 import { CourseCover } from '../ui/CourseCover';
 import { IBook, IHistory, IPlay, ISearch } from '../ui/icons';
 import { nav } from '../ui/nav';
@@ -42,13 +43,13 @@ export function DoctrineCatalog() {
   const visible = courseCatalog.filter(course => (!started || progress.get(course.id)) && course.search.includes(term));
   return (
     <section className="stack tab-content">
-      <SectionHeader title="Cursos" description="Questões comentadas por matéria: doutrina jurídica, Português e Informática." icon={<span className="section-icon courses"><IBook /></span>}
+      <SectionHeader title="Cursos" description="Questões comentadas por matéria: doutrina jurídica, Português e Informática." icon={<span className="section-icon courses"><ModeArt mode="aprender" /></span>}
         right={<button className="icon-btn glass" aria-label="Buscar no LEX" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /></button>} />
       <div className="catalog-controls">
         <CatalogSearch label="Buscar curso ou tema" query={query} change={setQuery} />
         <button className="chip" aria-pressed={started} onClick={() => setStarted(!started)}><IHistory size={16} /> Iniciados</button>
       </div>
-      <div className="contest-catalog doctrine-catalog">
+      <Library extra="doctrine-catalog">
         {visible.map(course => {
           const seen = progress.get(course.id) ?? 0;
           const match = term && !fold(course.title).includes(term)
@@ -59,7 +60,7 @@ export function DoctrineCatalog() {
             subtitle={(seen ? seen.toLocaleString('pt-BR') + ' de ' : '') + course.total.toLocaleString('pt-BR') + ' questões'}
             onOpen={() => nav.push({ name: 'doutrina-curso', id: course.id, moduleId: match?.id })} />;
         })}
-      </div>
+      </Library>
       {!visible.length && <p role="status">{started ? 'Nenhum curso iniciado com esses filtros.' : 'Nenhum curso encontrado. Tente outro tema.'}</p>}
     </section>
   );

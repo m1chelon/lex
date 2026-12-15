@@ -12,6 +12,9 @@ export interface Settings {
   transparency: 'auto' | 'full' | 'reduced';
   motion: 'auto' | 'full' | 'reduced';
   perf: 'auto' | 'low';
+  sound: boolean;
+  tilt: boolean;
+  library: 'estante' | 'grade' | 'lista';
   haptics: boolean;
   underlineAll: boolean;
   area: AreaId;
@@ -29,7 +32,7 @@ export interface Settings {
   studio: 'estudio' | 'biblioteca' | 'forum';
   studyFocus: boolean;
 }
-const DEFAULTS: Settings = { level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studio: 'estudio', studyFocus: false };
+const DEFAULTS: Settings = { level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', sound: false, tilt: false, library: 'estante', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studio: 'estudio', studyFocus: false };
 function normalizedSettings(value: Partial<Settings>): Settings {
   return {
     level: ['simples', 'tecnico', 'concurso'].includes(value.level ?? '') ? value.level! : DEFAULTS.level,
@@ -39,6 +42,9 @@ function normalizedSettings(value: Partial<Settings>): Settings {
     transparency: value.transparency === 'full' || value.transparency === 'reduced' ? value.transparency : DEFAULTS.transparency,
     motion: value.motion === 'full' || value.motion === 'reduced' ? value.motion : DEFAULTS.motion,
     perf: value.perf === 'low' ? 'low' : DEFAULTS.perf,
+    sound: value.sound === true,
+    tilt: value.tilt === true,
+    library: value.library === 'grade' || value.library === 'lista' ? value.library : 'estante',
     haptics: typeof value.haptics === 'boolean' ? value.haptics : DEFAULTS.haptics,
     underlineAll: value.underlineAll === true,
     area: value.area === 'tjsp' || value.area === 'tjms' ? value.area : DEFAULTS.area,
@@ -110,8 +116,8 @@ export function reducedMotion() {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function haptic(kind: 'tap' | 'ok' | 'bad' | 'soft' = 'tap') {
+export function haptic(kind: 'tap' | 'ok' | 'bad' | 'soft' | 'award' = 'tap') {
   if (!state.haptics || typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
-  const pattern = { tap: 8, soft: 4, ok: [10, 40, 14], bad: [28, 50, 28] }[kind];
+  const pattern = { tap: 8, soft: 4, ok: [10, 40, 14], bad: [28, 50, 28], award: [12, 35, 12, 35, 32] }[kind];
   try { navigator.vibrate(pattern as number | number[]); } catch { /* sem suporte */ }
 }
