@@ -74,7 +74,7 @@ describe('clima e expressões do Capi', () => {
   it('descarta a previsão da cidade anterior mesmo se ela chegar depois da troca', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('window', { addEventListener: vi.fn() });
-    vi.stubGlobal('document', { documentElement: { dataset: {} }, addEventListener: vi.fn(), querySelector: () => null });
+    vi.stubGlobal('document', { documentElement: { dataset: {}, style: { setProperty: vi.fn() } }, addEventListener: vi.fn(), querySelector: () => null });
     const requests: ((data: Response) => void)[] = [];
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => requests.push(resolve))));
     const forecast = (temp: number) => new Response(JSON.stringify({

@@ -82,3 +82,19 @@ it('respeita concordância e o contexto do vocabulário', () => {
   expect(legalContrastsOf('estrangeiros')).toContain('apátridas');
   expect(legalContrastsOf('recursos', 'recursos orçamentários')).not.toContain('agravos');
 });
+
+it('aprende os trechos e alternativas por dispositivo e respeita a resposta mais recente', () => {
+  const now = Date.now();
+  const day = 86400000;
+  const base = { unitId:'cf.37.cpt', cardId:'card', type:'cloze-multi', dim:'literal' as const,
+    mode:'memorizar', correct:false, at:now-3*day, ms:1000, rating:1, expected:'federal | eficiência',
+    given:'federal | eficácia', alternatives:['eficácia','impessoalidade'] };
+  const history = new RecentTopics().learn([base], now);
+  expect(history.adjust('federal',base.unitId)).toBeLessThan(0);
+  expect(history.adjust('eficiencia',base.unitId)).toBeGreaterThan(0);
+  expect(history.adjust('eficiencia','cf.1.cpt')).toBeLessThan(0);
+  expect(history.rotate(['eficácia','transparência'])[0]).toBe('transparência');
+  const corrected = new RecentTopics().learn([{ ...base, correct:true, at:now-day },base], now);
+  expect(corrected.adjust('eficiencia',base.unitId)).toBeLessThan(0);
+  expect(new RecentTopics().adjust('eficiencia',base.unitId)).toBe(0);
+});

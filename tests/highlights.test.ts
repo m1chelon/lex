@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { SessionState } from '../src/learn/session';
-import { highlight, historyKey, modeKey, saveScore } from '../src/learn/highlights';
+import { highlight, historyKey, modeKey, saveScore, streakMessage, recentScores } from '../src/learn/highlights';
 import { isStudyHistory } from '../src/data/progressReset';
 
 const training: SessionState = {
@@ -32,4 +32,11 @@ it('separa editais, escopos e modalidades e limita o histórico',()=>{
   for (let i=0;i<120;i++) history=saveScore(history,{...training,id:'new'+i});
   expect(history.length).toBe(100);
   expect(history[0].id).toBe('new119');
+});
+
+it('comemora uma vez em cada marco e compara os oito últimos treinos do mesmo escopo', () => {
+  expect(Array.from({length:55},(_,i)=>i).filter(streakMessage)).toEqual([5,10,20,50]);
+  const history = Array.from({length:11},(_,i)=>({id:String(i),mode:modeKey(training.config),hits:i,total:10,at:i}));
+  history.push({...history[0],at:15,mode:'outro'});
+  expect(recentScores(history.reverse(),training.config)).toEqual([30,40,50,60,70,80,90,100]);
 });

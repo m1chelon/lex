@@ -22,3 +22,12 @@ export function highlight(answers: boolean[]) {
   });
   return { best, start:end-best+1, end };
 }
+
+const milestones = new Map([[5,'Bom ritmo!'],[10,'Dez seguidas!'],[20,'Vinte sem errar!'],[50,'Cinquenta seguidas!']]);
+export const streakMessage = (combo: number) => milestones.get(combo);
+
+export function recentScores(history: Score[], config: SessionConfig) {
+  const mode = modeKey(config);
+  return history.filter(r => r?.total > 0 && r.mode === mode)
+    .sort((a,b) => a.at - b.at).slice(-8).map(r => Math.round(100 * r.hits / r.total));
+}

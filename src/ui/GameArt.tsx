@@ -61,6 +61,19 @@ export function useGlassReflections() {
       active?.style.removeProperty('--shine');
       active = null;
     };
+    let looking: HTMLElement | null = null;
+    function look(event: Event) {
+      const choice = event.target instanceof Element && event.target.closest<HTMLElement>('.study-options .opt, .memory-choices .chip, .law-check button');
+      const mascot = choice && choice.closest('.question-content')?.querySelector<HTMLElement>('.mascot-question');
+      if (looking) looking.removeAttribute('data-look');
+      looking = null;
+      if (!choice || !mascot || reducedMotion() || isLowPerformance()) return;
+      const box = choice.getBoundingClientRect(), eye = mascot.getBoundingClientRect();
+      mascot.dataset.look = box.left+box.width/2 > eye.left+eye.width/2 ? 'right' : 'down';
+      looking = mascot;
+    }
+    document.addEventListener('focusin', look);
+    document.addEventListener('pointerover', look, { passive:true });
     function move(event: PointerEvent) {
       if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
       const surface = event.target.closest<HTMLElement>('.home-guide-grid button,.jg-mode,.tabbar,.home-search,.btn-primary,.branch-card,.study-options .opt,.memory-choices .chip,.contest-panel');
@@ -78,6 +91,8 @@ export function useGlassReflections() {
     document.addEventListener('scroll', clear, true);
     return () => {
       clear();
+      document.removeEventListener('focusin',look);
+      document.removeEventListener('pointerover',look);
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerleave', clear);
       document.removeEventListener('scroll', clear, true);

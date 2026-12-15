@@ -161,7 +161,7 @@ export function SimuladoRun({ id }: { id: string }) {
   const finishing = useRef(false);
   const deadlineReached = useRef(false);
   const body = useRef<HTMLDivElement>(null);
-  const { studyFocus } = useSettings();
+  const { studyFocus, bindings } = useSettings();
   useLayoutEffect(() => { body.current?.scrollTo({ top: 0 }); }, [s?.position]);
   useEffect(() => {
     const subscription = liveQuery(() => loadSimulado(id)).subscribe({
@@ -215,8 +215,8 @@ export function SimuladoRun({ id }: { id: string }) {
           : q.where && q.estilo !== 'fgv' && <LegalReference key={q.where + (q.unitId ?? '')} where={q.where} unitId={q.unitId} />}
         <div className="study-keys">
           <span><kbd>1–{q.options?.length ?? 2}</kbd> Marcar alternativa</span>
-          <span><kbd>←</kbd> <kbd>→</kbd> Mudar questão</span>
-          <span><kbd>Esc</kbd> Sair do simulado</span>
+          <span><kbd>{bindings.previous}</kbd> <kbd>{bindings.next}</kbd> Mudar questão</span>
+          <span><kbd>{bindings.pause}</kbd> Sair do simulado</span>
         </div>
       </header>
       <div className="question-body" ref={body}>

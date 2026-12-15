@@ -95,6 +95,10 @@ const subs = new Set<() => void>();
 function apply() {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  const hour = hourOf(state.now, state.weather?.timezone);
+  const lowSun = state.light === 'twilight' || (!state.weather?.sunrise && [5,6,17,18].includes(hour));
+  root.dataset.sky = lowSun ? (hour<12?'dawn':'sunset') : state.light === 'night' ? 'night' : 'day';
+  root.style.setProperty('--sun-x', Math.round(14 + 72*Math.max(0,Math.min(1,(hour-6)/12)))+'%');
   root.dataset.period = state.period;
   root.dataset.light = state.light ?? 'night';
   if (state.wx) root.dataset.wx = state.wx; else delete root.dataset.wx;

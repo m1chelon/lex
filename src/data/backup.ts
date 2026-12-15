@@ -137,5 +137,9 @@ export async function eraseProfileData() {
     await db.cards.clear(); await db.reviews.clear(); await db.marks.clear(); await db.kv.filter(({ key }) => key !== 'corpus-manifest').delete();
   });
   clearPlan();
-  try { for (const key of [PROFILE_SETTINGS_KEY, 'lex.weather', 'lex.pomodoro']) localStorage.removeItem(profileStorageKey(key)); } catch { /* sem armazenamento */ }
+  try {
+    for (const key of [PROFILE_SETTINGS_KEY, 'lex.weather', 'lex.pomodoro']) localStorage.removeItem(profileStorageKey(key));
+    const notes = profileStorageKey('pdf.note.');
+    for (const key of Object.keys(localStorage)) if (key.startsWith(notes)) localStorage.removeItem(key);
+  } catch { /* sem armazenamento */ }
 }

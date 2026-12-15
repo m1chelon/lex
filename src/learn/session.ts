@@ -52,7 +52,9 @@ export interface SessionState {
   keepsClockOnReload?: true;
   cursor?: number; seed?: number; // modo infinito / linear: posição no escopo
   provisionCoverage?: true;
-  draft?: string[]; // escolhas parciais da questão de doutrina
+  draft?: string[]; // respostas parciais da questão atual
+  questionMs?: number;
+  previewSecond?: number;
 }
 
 export function sessionInProgress(state: SessionState | null | undefined): state is SessionState {
@@ -225,6 +227,15 @@ function caseItems(artId: string, seed: string, recent: RecentTopics): Exercise[
     });
 }
 
+export async function practiceHistory(cards: CardRow[]) {
+  const recent = new RecentTopics(cards);
+  try {
+    const rows = await db.reviews.where('at').above(Date.now() - 84 * 86400000).reverse().limit(1600).toArray();
+    recent.learn(rows);
+  } catch { /* A rodada ainda pode usar os cartões disponíveis. */ }
+  return recent;
+}
+
 /** Gera o próximo lote a partir do cursor (usado no início, no modo infinito e no linear). */
 async function nextBatch(state: SessionState, budgetSec: number, repeat = false): Promise<{ items: Exercise[]; cursor: number }> {
   const cfg = state.config;
@@ -236,7 +247,7 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
   const byKey = new Map(all.map((c) => [c.id, c]));
   const seed = `${state.seed}:${state.cursor}`;
   const items: Exercise[] = [];
-  const recent = new RecentTopics(all);
+  const recent = await practiceHistory(all);
   state.items.slice(-8).forEach(item => recent.remember(item));
   const practiced = new Set(cfg.sequenceSkip);
   const backfillEnd = cfg.backfillThrough ? articles.indexOf(cfg.backfillThrough) : -1;
@@ -264,7 +275,7 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
     for (const id of cfg.practiceCardIds) {
       const card = byKey.get(id);
       const review = latest?.get(id);
-      const exercise = card && (review && !review.correct ? await revengeExercise(card, review, seed, isMemoryMode(cfg.mode)) : await exerciseForCard(card, cfg.mode, seed));
+      const exercise = card && (review && !review.correct ? await revengeExercise(card, review, seed, isMemoryMode(cfg.mode)) : await exerciseForCard(card, cfg.mode, seed, recent));
       if (exercise) push(exercise);
       if (spent >= budgetSec) break;
     }
@@ -275,7 +286,7 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
     const due = all.filter((c) => isDue(c.fsrs) && ((c.articleId && articlesInScope.has(c.articleId)) || (c.conceptId && conceptIds.has(c.conceptId))))
       .filter((c) => (mix === 'literal' ? c.id.startsWith('L:') : mix === 'casos' ? /^(?:C|CPR|CI|CP):/.test(c.id) : !/^[OW]:/.test(c.id)))
       .sort((a, b) => retrievability(a.fsrs) - retrievability(b.fsrs));
-    for (const c of due.slice(0, 40)) { const ex = await exerciseForCard(c, cfg.mode, seed); if (ex) push(ex); if (spent > budgetSec * 0.6) break; }
+    for (const c of due.slice(0, 40)) { const ex = await exerciseForCard(c, cfg.mode, seed, recent); if (ex) push(ex); if (spent > budgetSec * 0.6) break; }
   }
 
   // No modo sequencial, cada caso aparece junto ao primeiro artigo que fundamenta a questão.
@@ -324,7 +335,7 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
   return { items: cfg.mode === 'provar' && !linear ? shuffle(items, rng(seed)) : items, cursor };
 }
 
-export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): Promise<Exercise | null> {
+export async function exerciseForCard(card: CardRow, mode: Mode, seed: string, recent = new RecentTopics([card])): Promise<Exercise | null> {
   if (card.id.startsWith('D:')) return doctrineExercise(card.id, seed);
   if (card.id.startsWith('G:')) return grammarExercise(card.id);
   if (card.id.startsWith('P:')) return (await buildPairDrill(seed)).find((item) => item.key === card.id) ?? null;
@@ -336,16 +347,16 @@ export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): 
   if (!a) return null;
   if (isMemoryMode(mode) && (kind === 'L' || kind === 'S' || kind === 'R')) {
     const unit = a.art.units.find((item) => item.id === (card.unitId ?? (kind === 'L' ? card.id.split(':')[1] : undefined)));
-    const ex = unit && buildMemory(a.law, a.art, unit, Math.max(1, card.stage), seed, false, new RecentTopics([card]));
+    const ex = unit && buildMemory(a.law, a.art, unit, Math.max(1, card.stage), seed, false, recent);
     return ex ? { ...ex, key: card.id } : null;
   }
   if (kind === 'L') {
     const unit = a.art.units.find((item) => item.id === card.unitId);
     if (!unit || !hasProvisionText(unit)) return null;
     const stage = Math.max(1, card.stage);
-    const typed = mode === 'provar' && card.dim !== 'penas' ? buildProvisionTyped(a.law, a.art, unit, stage, seed, new RecentTopics([card]), card.dim) : null;
+    const typed = mode === 'provar' && card.dim !== 'penas' ? buildProvisionTyped(a.law, a.art, unit, stage, seed, recent, card.dim) : null;
     const exercise = typed ?? buildLiteral(a.law, a.art, unit, card.dim, stage, mode === 'provar' ? 'provar' : 'memorizar', seed)
-      ?? (mode === 'provar' ? buildProvisionTyped(a.law, a.art, unit, stage, seed) : buildMemory(a.law, a.art, unit, stage, seed, true));
+      ?? (mode === 'provar' ? buildProvisionTyped(a.law, a.art, unit, stage, seed, recent) : buildMemory(a.law, a.art, unit, stage, seed, true, recent));
     return exercise ? { ...exercise, key: card.id } : null;
   }
   if (kind === 'O') return parent ? buildOrder(a.law, a.art, card.stage, parent) : null;
@@ -355,7 +366,7 @@ export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): 
     const simulatedKind = card.id.split(':', 3)[1];
     if (simulatedKind === 'CPR') {
       const unit = a.art.units.find((item) => item.id === card.unitId);
-      const exercise = unit && buildCaseForProvision(a.law, a.art, unit, seed);
+      const exercise = unit && buildCaseForProvision(a.law, a.art, unit, seed, recent);
       return exercise ? { ...exercise, key: card.id } : null;
     }
     if (simulatedKind === 'CI' || simulatedKind === 'CP') {
@@ -371,7 +382,7 @@ export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): 
   if (kind === 'CP') return buildCasePena(a.law, a.art, seed);
   if (kind === 'CPR') {
     const unit = a.art.units.find((item) => item.id === card.unitId);
-    return unit ? buildCaseForProvision(a.law, a.art, unit, seed, new RecentTopics([card])) : null;
+    return unit ? buildCaseForProvision(a.law, a.art, unit, seed, recent) : null;
   }
   return null;
 }
@@ -407,6 +418,7 @@ export async function buildDaily(cfg: SessionConfig, now = new Date()): Promise<
   const scoped = new Set(ids);
   const [cards, reviews] = await Promise.all([db.cards.toArray(), latestReviews()]);
   const eligible = cards.filter((card) => card.articleId && scoped.has(card.articleId) && ['L', 'O', 'W', 'S', 'P'].includes(card.id.split(':')[0]));
+  const recent = await practiceHistory(eligible);
   const wrong = eligible.filter((card) => reviews.get(card.id)?.correct === false)
     .sort((a, b) => reviews.get(b.id)!.at - reviews.get(a.id)!.at);
   const due = eligible.filter((card) => isDue(card.fsrs, now) && reviews.get(card.id)?.correct !== false)
@@ -416,12 +428,13 @@ export async function buildDaily(cfg: SessionConfig, now = new Date()): Promise<
   const add = (ex: Exercise | null, practice: Exercise['practice']) => {
     if (!ex || used.has(ex.key)) return false;
     used.add(ex.key);
+    recent.remember(ex);
     result.push({ ...ex, practice: ex.practice ?? practice });
     return true;
   };
   let revisions = 0;
   for (const card of due) {
-    if (add(await exerciseForCard(card, 'memorizar', seed), 'revisao') && ++revisions >= 3) break;
+    if (add(await exerciseForCard(card, 'memorizar', seed, recent), 'revisao') && ++revisions >= 3) break;
   }
   let errors = 0;
   for (const card of wrong) {
@@ -432,7 +445,7 @@ export async function buildDaily(cfg: SessionConfig, now = new Date()): Promise<
   const additional: Exercise[] = [];
   for (const id of ids) {
     if (result.length >= newLimit) break;
-    const firstAndOthers = unitItems(id, 'memorizar', new Map(), seed, true).filter(({ key }) => !seen.has(key) && !used.has(key));
+    const firstAndOthers = unitItems(id, 'memorizar', new Map(), seed, true, false, recent).filter(({ key }) => !seen.has(key) && !used.has(key));
     const [first, ...others] = firstAndOthers;
     if (first) add(first, 'nova');
     if (others.length) additional.push(...others.slice(0, newLimit));
@@ -454,7 +467,7 @@ async function buildBlitz(config: SessionConfig, state: SessionState) {
   const ids = await scopeArticles({ ...config, order: 'misturado' }, state.seed ?? 1);
   const cards = await db.cards.toArray();
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
-  const recent = new RecentTopics(cards);
+  const recent = await practiceHistory(cards);
   const pool = ids.flatMap((id) => {
     const hit = getArticle(id);
     // Penas entram no sorteio: espécie e limites da sanção são cobrados com frequência pela VUNESP.
@@ -479,10 +492,11 @@ async function buildPlannedStudy(state: SessionState, planner: NonNullable<Sessi
   const completed = new Set(saved?.done);
   const seed = String(state.seed);
   const cards = new Map((await db.cards.toArray()).map((card) => [card.id, card]));
+  const recent = await practiceHistory([...cards.values()]);
   const getArticleItems = (id: string) => {
     const hit = getArticle(id);
     if (!hit || !canTrainArticle(hit.art) || !hit.art.units.some((unit) => unit.t && !unit.rev)) return [];
-    const exercises = unitItems(id, 'memorizar', cards, day + ':' + id, true);
+    const exercises = unitItems(id, 'memorizar', cards, day + ':' + id, true, false, recent);
     return exercises.length ? exercises : [buildGuidedRead(hit.law, hit.art)];
   };
   let groups: PlannerTask['groups'] = saved?.groups ?? [];
@@ -539,7 +553,7 @@ async function buildPlannedStudy(state: SessionState, planner: NonNullable<Sessi
       const card = cards.get(key);
       const exercise = legal ? legal.get(key)
         : goal.kind === 'doctrine' ? doctrineExercise(key, seed)
-          : card ? await exerciseForCard(card, 'memorizar', seed) : null;
+          : card ? await exerciseForCard(card, 'memorizar', seed, recent) : null;
       if (!exercise) continue;
       state.items.push(exercise);
       spent += exercise.expectedMs / 1000;
@@ -590,13 +604,15 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
       state.config.infinite = false;
     } else if (cfg.activity === 'review') {
       const [cards, latest] = await Promise.all([db.cards.bulkGet(cfg.practiceCardIds ?? []), latestReviews()]);
+      const recent = await practiceHistory(cards.filter((c): c is CardRow => !!c));
       await ensureLaws([...new Set(cards.flatMap((card) => card?.articleId ? [card.articleId.split('.')[0]] : []))]);
       for (const card of cards) {
         if (!card) continue;
         const last = latest.get(card.id);
         const exercise = last && !last.correct
           ? await revengeExercise(card, last, String(state.seed), isMemoryMode(cfg.mode))
-          : await exerciseForCard(card, cfg.mode, String(state.seed));
+          : await exerciseForCard(card, cfg.mode, String(state.seed), recent);
+        if (exercise) recent.remember(exercise);
         if (exercise?.kind === 'cloze-multi' || (exercise && !isMemoryMode(cfg.mode))) state.items.push({ ...exercise, practice: exercise.practice ?? 'revisao' });
       }
     } else {
@@ -896,7 +912,9 @@ export async function resumeSession(): Promise<SessionState | null> {
   const elapsed = saved.pausedAt !== undefined ? saved.pausedAt - saved.startedAt
     : saved.keepsClockOnReload ? now - saved.startedAt : saved.results.reduce((sum, result) => sum + result.ms, 0);
   const draft = items[saved.index] === saved.items[saved.index] ? saved.draft : undefined;
-  const active = { ...saved, items, draft, startedAt: now - Math.max(0, elapsed), pausedAt: undefined, keepsClockOnReload: true, provisionCoverage: true } satisfies SessionState;
+  const same = items[saved.index] === saved.items[saved.index];
+  const active = { ...saved, items, draft, questionMs: same ? saved.questionMs : undefined,
+    previewSecond: same ? saved.previewSecond : undefined, startedAt: now - Math.max(0, elapsed), pausedAt: undefined, keepsClockOnReload: true, provisionCoverage: true } satisfies SessionState;
   if (firstPending >= items.length && saved.index === firstPending) return finishSession(active, false, { expected: saved });
   const deadline = sessionDeadline(active);
   if (firstPending < items.length && deadline !== null && now >= deadline) return finishSession(active, true, { expected: saved });
@@ -911,6 +929,9 @@ export function readSavedSession(value: unknown): SessionState | null {
     || (saved.config.activity === 'planner' && !isPlannedSession(saved.config.planner))
     || !Array.isArray(saved.items) || !Array.isArray(saved.results)
     || !Number.isInteger(saved.index) || saved.index < 0 || saved.index > saved.items.length
+    || (saved.pausedAt != null && !Number.isFinite(saved.pausedAt))
+    || (saved.questionMs != null && (!Number.isFinite(saved.questionMs) || saved.questionMs < 0))
+    || (saved.previewSecond != null && (!Number.isInteger(saved.previewSecond) || saved.previewSecond < 1 || saved.previewSecond > 11))
     || (saved.draft != null && (!Array.isArray(saved.draft) || !saved.draft.every((id) => typeof id === 'string')))
     || saved.results.length > saved.items.length) return null;
   if (!saved.items.every((item) => item && typeof item.key === 'string' && typeof item.kind === 'string' && Array.isArray(item.stem))

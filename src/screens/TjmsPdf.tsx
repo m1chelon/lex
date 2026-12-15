@@ -1,3 +1,5 @@
+import { PdfCompanion } from './PdfCompanion';
+import type { Question } from '../data/tjmsContent';
 import { recordContent } from '../learn/calendar';
 import { readingPage, saveReadingPage, type Exam } from '../data/tjmsContent';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -72,7 +74,7 @@ function Page({ doc, n, width, theme, measure }: { measure:(page:number,ratio:nu
     <canvas ref={canvas} hidden={failed} aria-label={'Página '+n} /></>;
 }
 
-export default function TjmsPdf({exam,url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{exam:Exam;url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
+export default function TjmsPdf({questions,exam,url,id,title,subject,count,restart,actionLabel,onAction,onClose,more}:{questions:Question[];exam:Exam;url:string;id:string;title:string;subject:string;count:number;restart:ReactNode;actionLabel:string;onAction:()=>void;onClose:()=>void;more:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [actions,setActions]=useState<HTMLDivElement|null>(null);
   const [tool,setTool]=useState<Tool>('read');
@@ -99,6 +101,7 @@ export default function TjmsPdf({exam,url,id,title,subject,count,restart,actionL
   const [width,setWidth] = useState(0);
   const [ratio,setRatio] = useState(1.414);
   const [zoom,setZoom] = useState(1);
+  const [companion,setCompanion] = useState(false);
   const [focus,setFocus] = useState(false);
   const [ratios,setRatios] = useState<Record<number,number>>({});
   const measurePage = useCallback((n:number,value:number) => {
@@ -155,18 +158,19 @@ export default function TjmsPdf({exam,url,id,title,subject,count,restart,actionL
     host.current.scrollTo(0,node.offsetTop);
     remember(n);
   }
-  return <dialog ref={dialog} className="tj-reader" aria-label={'Leitor de '+title} onCancel={e=>{e.preventDefault();onClose();}}>
+  return <dialog ref={dialog} className="tj-reader" aria-label={'Leitor de '+title} onCancel={e=>{e.preventDefault();if(companion)setCompanion(false);else onClose();}}>
     <div className="tj-desk" data-focus={focus || undefined}>
       <button className="reader-focus icon-btn glass" aria-pressed={focus}
         aria-label={focus ? 'Mostrar controles' : 'Leitura sem distrações'}
-        onClick={() => { setTool('read'); setFocus(!focus); }}>
+        onClick={() => { setTool('read'); setCompanion(false); setFocus(!focus); }}>
         {focus ? <IRestorePage size={20}/> : <IFocusPage size={20}/>}
       </button>
       <header className="tj-desk-head"><button className="icon-btn glass" aria-label="Voltar à trilha" onClick={onClose}><IChevL/></button>
       <div className="tj-desk-title"><small><IBook size={13}/>{subject}</small><h2>{title}</h2></div>
       <button className="icon-btn glass" aria-label="Ajustes de leitura" onClick={()=>setPanel('appearance')}><ISliders size={20}/></button></header>
-      <nav className="reader-tools" aria-label="Ferramentas de leitura">{([['read','Leitura',IBook],['mark','Marca-texto',IHighlight],['erase','Apagar',ITrash]] as const).map(([mode,label,Icon])=><button key={mode} aria-pressed={mode===tool} onClick={()=>setTool(mode)}><Icon size={17}/>{label}</button>)}<small>{tool==='mark'?'Selecione o texto e salve o destaque.':tool==='erase'?'Toque no destaque para apagá-lo.':doc ? Math.round(current/doc.numPages*100)+'% da aula' : ''}</small><div ref={setActions}/></nav>
-      <main className="tj-paper-well">
+      <nav className="reader-tools" aria-label="Ferramentas de leitura">{([['read','Leitura',IBook],['mark','Marca-texto',IHighlight],['erase','Apagar',ITrash]] as const).map(([mode,label,Icon])=><button key={mode} aria-pressed={mode===tool} onClick={()=>setTool(mode)}><Icon size={17}/>{label}</button>)}
+        <button disabled={!doc} aria-pressed={companion} onClick={()=>setCompanion(!companion)}>Caderno</button><small>{tool==='mark'?'Selecione o texto e salve o destaque.':tool==='erase'?'Toque no destaque para apagá-lo.':doc ? Math.round(current/doc.numPages*100)+'% da aula' : ''}</small><div ref={setActions}/></nav>
+      <main className="tj-paper-well" data-companion={companion || undefined}>
     {error ? <p role="alert">Não foi possível exibir o PDF. Volte ao mapa e reinstale o pacote ZIP neste aparelho.</p> : !doc ? <p role="status">Abrindo o PDF…</p> : <>
     <div className="pdf-window" onKeyDown={event=>{
       if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -195,7 +199,10 @@ export default function TjmsPdf({exam,url,id,title,subject,count,restart,actionL
         </div>;
       })}
     </div>
-    </>}</main>
+    </>}
+    {doc && companion && <PdfCompanion doc={doc} id={id} page={current} questions={questions} close={()=>setCompanion(false)}
+      go={n=>{go(n);if(matchMedia('(max-width:719px)').matches)setCompanion(false);}}/>}
+    </main>
       <footer className="tj-desk-dock">
         <div className="tj-reading-track"><span style={{width:doc?(current/doc.numPages*100)+'%':'0'}}/></div>
         <div className="tj-dock-row"><div className="tj-folio"><button aria-label="Página anterior" disabled={current<=1} onClick={()=>go(current-1)}><IChevL size={17}/></button>

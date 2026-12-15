@@ -65,6 +65,10 @@ export function StudyRoom() {
       <div className="room-diplomas" aria-hidden="true">{awards.map(rank => <ModeArt key={rank.name} mode="simulado" />)}</div>
       <time>{new Date(now).toLocaleTimeString('pt-BR',{ hour:'2-digit',minute:'2-digit' })}</time>
       <div className="room-desk" />
+      {books>=5 && <div className="room-plant" aria-label="Planta da Capi" data-grown={books>=30}>
+        <i/><i/><i/>{books>=30 && <><i/><i/></>}<b/>
+      </div>}
+      {books>=60 && <div className="room-medal"><ModeArt mode="medal" /></div>}
       <button className="room-lamp" aria-label="Luminária" aria-pressed={room.light} onClick={() => save({ light:!room.light })}><ModeArt mode="lamp" /></button>
       <div className="room-stack" aria-hidden="true"><ModeArt mode="memorizar-guiada" /></div>
       <CapiDesk key={action} initial={action} size={220} />
@@ -82,6 +86,7 @@ export function StudyRoom() {
     <div className="stack card">
       <h2 className="title-s">Estante de conquistas</h2>
       <p className="small muted">{books} questões diferentes praticadas. Cada livro na estante representa até dez questões, com espaço para vinte volumes.</p>
+      <p className="small muted">{books<5?`Faltam ${5-books} questões diferentes para ganhar a planta.`:books<30?`A muda cresce em mais ${30-books} questões diferentes.`:books<60?`A planta cresceu! Faltam ${60-books} questões diferentes para a medalha.`:'Planta adulta e medalha de dedicação na sala.'}</p>
       <p>{awards.length ? 'Diplomas da Capi · ' + awards.map(a => a.name).join(' · ') : 'O primeiro diploma da Capi chega com a promoção a Assessor.'}</p>
     </div>
     <PomodoroSheet open={open} onClose={() => setOpen(false)} />

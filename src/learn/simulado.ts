@@ -8,7 +8,7 @@ import { CASE_BANK } from '../content/lawCases';
 import { RecentTopics, pickProvisionTarget, questionTargets } from './lawQuestions';
 import { provisionUnits } from './provisions';
 import type { Mutation } from './mutations';
-import { scopeArticles, scopeLaws, conceptExercise, conceptInScope, type SessionConfig } from './session';
+import { practiceHistory, scopeArticles, scopeLaws, conceptExercise, conceptInScope, type SessionConfig } from './session';
 import { areaLaws, EDITAL_TJMS, type AreaId } from '../core/areas';
 import { EDITAL } from '../core/sources';
 import { topicoLabel } from './plan';
@@ -148,7 +148,7 @@ async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, s
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
   const qs: Questao[] = [];
   const used = new Set(excluded);
-  const recent = new RecentTopics(cards);
+  const recent = await practiceHistory(cards);
   const add = (question: Questao) => {
     if (used.has(question.id) || (fiveChoices && question.options?.length !== 5)) return false;
     used.add(question.id);
@@ -439,6 +439,7 @@ export async function finishSimulado(id: string): Promise<Simulado> {
           correct: isSimuladoAnswerCorrect(question, given),
           ms: 30000, expectedMs: 60000, mode: 'simulado', type: 'simulado',
           given: question.estilo === 'cebraspe' ? given : question.options?.find((option) => option.id === given)?.text,
+          alternatives: question.options?.filter(o => !o.correct && o.text.length <= 80).map(o => o.text),
           expected: answer?.text, target: question.target ?? question.mutation?.from ?? (format === 'B' ? answer?.text : undefined),
         });
       }

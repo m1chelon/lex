@@ -51,6 +51,7 @@ export interface ReviewRow {
   given?: string;
   expected?: string;
   target?: string;
+  alternatives?: string[];
 }
 
 export interface MarkRow {
