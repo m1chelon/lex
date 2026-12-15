@@ -26,7 +26,7 @@ export function newCard(now = new Date()): Card { return createEmptyCard(now); }
 export function gradeFor(correct: boolean, ms: number, expectedMs: number, stage: number): Grade {
   if (!correct) return Rating.Again;
   if (ms > expectedMs * 1.8) return Rating.Hard;
-  if (ms < expectedMs * 0.6 && stage >= 3) return Rating.Easy;
+  if (ms > 0 && ms < expectedMs * 0.6 && stage >= 3) return Rating.Easy;
   return Rating.Good;
 }
 

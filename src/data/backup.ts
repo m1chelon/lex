@@ -4,7 +4,7 @@ import { historyKey, mergeScores } from '../learn/highlights';
 import { db, type CardRow, type KV, type MarkRow, type ReviewRow } from './db';
 import { setSettings, type Settings } from '../ui/settings';
 import { clearPlan, isPlan, savePlan } from '../learn/plan';
-import { readSavedSession, sessionInProgress } from '../learn/session';
+import { BLITZ_COUNT, readSavedSession, sessionInProgress } from '../learn/session';
 import { CAPI_WARDROBE_KEY, mergeWardrobes } from '../learn/capiShop';
 import { activeProfile, PROFILE_SETTINGS_KEY, profileStorageKey } from './profiles';
 import { backupKey } from './profileBackup';
@@ -97,6 +97,11 @@ export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'clou
     const importedKeys = data.kv.filter(({ key, value }, i) => {
       if (key === historyKey || key === CAPI_WARDROBE_KEY || key === 'pontos' || key.startsWith('sim:')) return false;
       const current = currentKeys[i];
+      if (key === 'blitzBest') {
+        const previous = current?.value;
+        return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= BLITZ_COUNT
+          && !(typeof previous === 'number' && Number.isInteger(previous) && previous <= BLITZ_COUNT && previous >= value);
+      }
       if (key === 'session') {
         const local = readSavedSession(current?.value);
         const restored = readSavedSession(value);
@@ -130,7 +135,14 @@ export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'clou
       // O histórico local tem precedência quando os dois aparelhos escolheram a mesma questão.
       if (local.startedAt === restored.startedAt && local.questoes.length === restored.questoes.length &&
         local.questoes.every((question, index) => question.id === restored.questoes[index].id)) {
-        importedKeys.push({ key, value: { ...local, respostas: { ...restored.respostas, ...local.respostas } } });
+        const timeByQuestion = { ...restored.timeByQuestion };
+        for (const question of local.questoes) {
+          const id = question.id;
+          if (Object.hasOwn(local.respostas, id)) delete timeByQuestion[id];
+          const ms = local.timeByQuestion?.[id];
+          if (ms != null && (Object.hasOwn(local.respostas, id) || !Object.hasOwn(restored.respostas, id))) timeByQuestion[id] = ms;
+        }
+        importedKeys.push({ key, value: { ...local, timeByQuestion, respostas: { ...restored.respostas, ...local.respostas } } });
       }
     });
     const restoredPontos = data.kv.find(({ key }) => key === 'pontos');

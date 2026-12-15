@@ -1,3 +1,4 @@
+import { fold } from './text';
 import type { Exercise, Option, Seg } from './generators';
 import type { SessionState } from './session';
 
@@ -33,7 +34,7 @@ function validExercise(item: Exercise) {
       && item.orderItems.map(o => o.id).join('|') === item.answer;
     case 'cloze-multi': return Array.isArray(item.blanks) && !!item.blanks.length
       && item.stem.filter(s => s.blank).length === item.blanks.length && item.blanks.every(b =>
-        Array.isArray(b?.options) && b.options.length > 1 && b.options.every(text) && unique(b.options) && b.options.includes(b.answer));
+        Array.isArray(b?.options) && b.options.length > 1 && b.options.every(text) && unique(b.options.map(fold)) && b.options.includes(b.answer));
     case 'cloze-mc': case 'which-article': case 'rubric': case 'concept': case 'doctrine':
     case 'case': case 'mc5': case 'ce': return validOptions(item.options);
     default: return false;

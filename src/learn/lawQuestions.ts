@@ -218,7 +218,9 @@ function ranked(law: LawDoc, art: Article, unit: Unit, seed: string, needed: num
     const citation = /(?:arts?\.|§|n[.°º]|lei)\s*$/iu.test(position);
     const echoed = unit.t.toLowerCase().indexOf(target.text.toLowerCase(), target.start + target.text.length) >= 0
       || position.toLowerCase().includes(target.text.toLowerCase());
-    let score = target.amount ? 27 : target.priority === 6 ? 20 : unit.k === 'pena' ? 18
+    // O sorteio soma menos de 8. Na primeira passagem, ele não deve trocar um limite
+    // numérico por uma expressão de prioridade 20. O histórico ainda pode mudar o foco.
+    let score = target.amount ? 28 : target.priority === 6 ? 20 : unit.k === 'pena' ? 18
       : plain ? (content.test(target.text) ? 4 : 1) : target.priority === 3 ? 10 : 7;
     if (!specific) {
       if (isGenericTarget(target.text) || citation || (plain && /^(?:\d|[IVXLCDM]+$)/u.test(target.text))) score -= 22;

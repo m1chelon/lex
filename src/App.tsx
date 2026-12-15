@@ -8,7 +8,7 @@ import './styles/experience.css';
 import { usePlatform } from './ui/platform';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, useIsPresent, type PanInfo } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { corpusVersion, initCorpus, onCorpus, prepareCorpus } from './data/corpus';
 import { hasPrimaryProgress } from './data/db';
@@ -72,6 +72,10 @@ function TabScreen({ tab }: { tab: Tab }) {
 }
 
 function RouteScreen({ r, active }: { r: Route; active: boolean }) {
+  // A animação pode reter a tela depois de sair da pilha. Desmonte imediatamente
+  // os relógios e os controles para que não respondam ou gravem em segundo plano.
+  const present = useIsPresent();
+  if (!present && (r.name === 'session' || r.name === 'simulado-run' || r.name === 'jogar')) return null;
   switch (r.name) {
     case 'law': return <LawScreen id={r.id} headingId={r.headingId} />;
     case 'ramo': return <RamoScreen ramo={r.ramo} />;

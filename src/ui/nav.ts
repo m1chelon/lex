@@ -34,11 +34,18 @@ let s: NavState = { tab: 'home', stack: [], dir: 1 };
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
+// Uma retomada rápida pode ocorrer enquanto o React ainda anima a saída do treino anterior.
+// Uma nova entrada precisa carregar o estado persistido, mesmo na mesma posição da pilha.
+let sessionEntry = 0;
+function enter(route: Route): Route {
+  return route.name === 'session' ? { ...route, reenter: String(++sessionEntry) } : route;
+}
+
 export const nav = {
   get: () => s,
   tab(t: Tab) { const order: Tab[] = ['home', 'calendar', 'direito', 'cursos', 'formacao', 'map', 'me']; s = { tab: t, stack: [], dir: order.indexOf(t) >= order.indexOf(s.tab) ? 1 : -1 }; emit(); },
-  push(r: Route) { s = { ...s, stack: [...s.stack, r], dir: 1 }; emit(); },
-  replace(r: Route) { s = { ...s, stack: [...s.stack.slice(0, -1), r], dir: 1 }; emit(); },
+  push(r: Route) { s = { ...s, stack: [...s.stack, enter(r)], dir: 1 }; emit(); },
+  replace(r: Route) { s = { ...s, stack: [...s.stack.slice(0, -1), enter(r)], dir: 1 }; emit(); },
   back() { if (!s.stack.length) return; s = { ...s, stack: s.stack.slice(0, -1), dir: -1 }; emit(); },
 };
 export function useNav() {
