@@ -1,4 +1,5 @@
 // Carreira da Capi: sobe-se de cargo com pontos de acerto, que valem mais nas perguntas difíceis.
+import type { SessionState } from './session';
 import { db } from '../data/db';
 
 export const RANKS = [
@@ -32,4 +33,18 @@ export async function getCareer(): Promise<Career> {
   // resposta certa mas lenta (nota "difícil" = 2) vale metade
   await db.reviews.each((r) => { if (r.correct) xp += xpFor(r.type, r.rating === 2); }).catch(() => {});
   return careerFor(xp);
+}
+
+/** A avaliação final inclui "Chutei" e respostas dadas antes de retomar o treino. */
+export async function sessionPoints(s: Pick<SessionState, 'items' | 'results'>) {
+  const hits = s.results.filter(r => r.correct);
+  const reviews = await db.reviews.bulkGet(hits.map(r => r.reviewId ?? -1));
+  const gained = hits.reduce((sum, hit, i) => {
+    const review = reviews[i];
+    if (review?.correct && review.cardId === hit.key) return sum + xpFor(review.type, review.rating === 2);
+    // Sessões de versões anteriores não registravam o identificador da revisão.
+    return sum + (hit.reviewId == null ? xpFor(s.items.find(it => it.key === hit.key)?.kind ?? '') : 0);
+  }, 0);
+  const after = await getCareer();
+  return { gained, after, before: careerFor(Math.max(0, after.xp - gained)) };
 }

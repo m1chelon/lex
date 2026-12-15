@@ -1,3 +1,4 @@
+import { Award, ClockRing, ModeArt, Sparks, XPTokens } from '../ui/GameArt';
 import { dayKey } from '../learn/mood';
 import { SOURCES } from '../core/sources';
 import { doctrineLabel, doctrineQuestion } from '../learn/doctrineCourses';
@@ -5,7 +6,7 @@ import { reviewMarkId, setReviewMark } from '../learn/reviewQueue';
 import { TucaLoading } from '../ui/TucaLoading';
 import { trapNote } from '../content/traps';
 import { isDue, regradeAsGuess } from '../learn/scheduler';
-import { getCareer, careerFor, xpFor } from '../learn/career';
+import { sessionPoints } from '../learn/career';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BLITZ_SECONDS, blitzDeadline, buildSession, canConsultStudySource, extendSession, finishSession, isStudyQuestion, loadSequence, loadSession, pendingSessionErrors, questionCheckpoint, requireCurrentSession, resumeSession, saveSession, SessionConflict, sessionDeadline, sessionInProgress, type SessionConfig, type SessionState } from '../learn/session';
@@ -23,7 +24,7 @@ import { nav } from '../ui/nav';
 import { CType, Progress, Segmented, Sheet, spring, toast, useAsync } from '../ui/primitives';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { haptic, isLowPerformance, reducedMotion, setSettings, useSettings } from '../ui/settings';
-import { IClose, ICheck, IX, IChevR, ISparkle, IFlame, IBolt, IText, ILock, ITimer, IClock } from '../ui/icons';
+import { IClose, ICheck, IX, IChevR, ISparkle, IFlame, IBolt, IText, ILock } from '../ui/icons';
 import { Mascot, MascotQuestion } from '../ui/Mascot';
 import type { CapiReaction } from '../ui/capi';
 import { LegalReference } from '../ui/LegalReference';
@@ -313,7 +314,7 @@ function ConceptRefs({ id }: { id: string }) {
   return <div className="card" style={{ padding: '6px 14px' }}><div className="caps" style={{ margin: '6px 0 2px' }}>Fundamentação</div>{c.refs.map((r, i) => <RefLine key={i} r={r} status={vi?.refs[i]?.status} />)}</div>;
 }
 
-function Summary({ s, onClose, onNext, startXp }: { s: SessionState; onClose: () => void; onNext: (cfg: SessionConfig, retryItems?: Exercise[]) => void; startXp?: number }) {
+function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void; onNext: (cfg: SessionConfig, retryItems?: Exercise[]) => void }) {
   const graded = s.results.filter((r) => r.correct !== null);
   const ok = graded.filter((r) => r.correct).length;
   const wrong = pendingSessionErrors(s);
@@ -341,10 +342,10 @@ function Summary({ s, onClose, onNext, startXp }: { s: SessionState; onClose: ()
       config: { ...config, startArticleId: next.articleId, sequenceSkip: next.practiced, backfillThrough: next.config?.backfillThrough } };
   }, [s.id]);
   const pct = graded.length ? ok / graded.length : 0;
-  const gained = s.results.reduce((a, r) => a + (r.correct ? xpFor(s.items.find((it) => it.key === r.key)?.kind ?? '') : 0), 0);
-  const before = startXp !== undefined ? careerFor(startXp) : undefined;
-  const after = startXp !== undefined ? careerFor(startXp + gained) : undefined;
+  const points = useAsync(() => sessionPoints(s), [s.id]);
+  const { gained = 0, before, after } = points ?? {};
   const promoted = !!before && !!after && after.rank > before.rank;
+  const advanced = !!before && !!after && before.sub !== after.sub && !promoted;
   let best = 0, run = 0;
   for (const r of s.results) { if (r.correct === null) continue; run = r.correct ? run + 1 : 0; best = Math.max(best, run); }
   const blitz = !!s.config.blitz;
@@ -352,22 +353,22 @@ function Summary({ s, onClose, onNext, startXp }: { s: SessionState; onClose: ()
   const avg = graded.length ? (graded.reduce((a, r) => a + Math.min(r.ms, BLITZ_SECONDS * 1000), 0) / graded.length / 1000).toFixed(1).replace('.', ',') : '0';
   return (
     <div className="stack" style={{ gap: 16, paddingTop: 20 }}>
-      <div style={{ textAlign: 'center' }}>
+      <div className="result-stage" style={{ textAlign: 'center' }}>
         <div className="row" style={{ justifyContent: 'center', alignItems: 'flex-end', gap: 4 }}>
           <motion.div initial={reducedMotion() ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} style={{ display: 'inline-grid', placeItems: 'center', position: 'relative' }}>
             <div className="orb-glow" style={{ inset: '-20%' }} />
             <Mascot mood={pct >= 0.6 ? 'cheer' : pct >= 0.4 ? 'happy' : 'think'} size={118} />
           </motion.div>
-          <Gavel />
+          {promoted || advanced || best >= 3 || (graded.length >= 3 && pct >= .8) || record?.isNew ? <Award key={String(promoted)} promotion={promoted} /> : <Gavel />}
         </div>
         <div className="caps" style={{ marginTop: 6 }}>{blitz ? 'Relâmpago' : s.timedOut ? 'Tempo esgotado' : 'Resultado do treino'}</div>
         {blitz && record && <div className={`blitz-score${record.isNew ? ' new' : ''}`}><IBolt size={18} /> {ok} de {graded.length}{record.isNew ? ' · novo recorde!' : ` · recorde: ${record.prev}`}</div>}
         <h1 className="display" style={{ marginTop: 4, fontSize: 32 }}>{resultTitle}</h1>
-        {gained > 0 && <div className="xp-gain">+<CountUp to={gained} /> pontos</div>}
-        {promoted && after && (
+        {gained > 0 && <div className="xp-gain"><XPTokens />+<CountUp to={gained} /> pontos</div>}
+        {(promoted || advanced) && after && (
           <motion.div className="promo" initial={reducedMotion() ? false : { scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.9 }}>
-            <span className="caps" style={{ color: '#fff' }}>Promoção!</span>
-            <strong>A Capi agora é {after.name}</strong>
+            <span className="caps" style={{ color: '#fff' }}>{promoted ? 'Promoção!' : 'Novo nível!'}</span>
+            <strong>{before?.name} {before?.sub} → {after.name} {after.sub}</strong>
           </motion.div>
         )}
         <p className="muted" style={{ marginTop: 6 }}>{blitz ? `${avg} s por resposta` : duration} · {s.results.length} {s.results.length === 1 ? 'atividade' : 'atividades'}{best >= 3 ? ` · melhor sequência: ${best}` : ''}</p>
@@ -424,7 +425,7 @@ export function Timer({ startedAt, deadline, onTimeout }: { startedAt: number; d
   useEffect(() => { if (remaining !== null && remaining <= 0 && !fired.current) { fired.current = true; onTimeout?.(); } }, [remaining, onTimeout]);
   const v = remaining !== null ? Math.max(0, remaining) : elapsed;
   const mm = String(Math.floor(v / 60)).padStart(2, '0'), ss = String(v % 60).padStart(2, '0');
-  return <span className={`timer glass${remaining !== null && remaining <= 60 ? ' low' : ''}`} role="timer" aria-label={remaining !== null ? `Tempo restante ${mm}:${ss}` : `Tempo decorrido ${mm}:${ss}`}>{remaining !== null ? <ITimer size={16} /> : <IClock size={16} />} {mm}:{ss}</span>;
+  return <span className={`timer glass${remaining !== null && remaining <= 60 ? ' low' : ''}`} role="timer" aria-label={remaining !== null ? `Tempo restante ${mm}:${ss}` : `Tempo decorrido ${mm}:${ss}`}><ClockRing elapsed={elapsed} remaining={remaining} duration={((deadline ?? startedAt) - startedAt) / 1000} /> {mm}:{ss}</span>;
 }
 
 /** Relâmpago: anel de 10 s por questão; ao zerar, conta como erro. */
@@ -602,7 +603,6 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
 
   const prevCard = useRef<CardRow | undefined>(undefined);
   const reviewId = useRef<number>();
-  const career = useAsync(getCareer, []);
   const [guess, setGuess] = useState<'sabia' | 'chutei' | null>(null);
   useEffect(() => setGuess(null), [ex?.key, s?.index]);
   const submit = useCallback(async (response: Answer) => {
@@ -619,7 +619,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const elapsed = Math.max(0, now - shownAt.current);
     const ms = s.config.blitz ? Math.min(elapsed, BLITZ_SECONDS * 1000) : elapsed;
     const base = { articleId: ex.articleId, unitId: ex.unitId, conceptId: ex.conceptId, dim: ex.dim, type: ex.kind };
-    const next = { ...s, draft: undefined, results: [...s.results, { key: ex.key, correct: a.correct, ms }] };
+    const next: SessionState = { ...s, draft: undefined, results: [...s.results, { key: ex.key, correct: a.correct, ms }] };
     let capiReaction: CapiReaction | undefined;
     try {
       reviewId.current = undefined;
@@ -641,6 +641,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
           const recorded = await recordAnswer({ exam:s.config.area, subject:s.config.focus.startsWith('topico:')?s.config.focus.slice(7):undefined, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind, given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
           prevCard.current = recorded.previous;
           reviewId.current = recorded.reviewId;
+          next.results[next.results.length - 1].reviewId = recorded.reviewId;
           if (taskId) await recordPlannerExercise(taskId, ex.key);
         }
         await db.kv.put({ key: 'session', value: next });
@@ -788,7 +789,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     </div>
   );
   if (!s) return <TucaLoading msg="Montando sua sessão" full />;
-  if (!ex) return <Summary s={s} startXp={career?.xp}
+  if (!ex) return <Summary s={s}
     onClose={async () => {
       try { await saveSession(null, s); }
       catch (error) {
@@ -826,7 +827,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   );
 
   return (
-    <div className="ex-wrap study-layout">
+    <div className="ex-wrap study-layout" data-outcome={answer?.correct == null ? undefined : answer.correct ? "ok" : "bad"}>
       <header className="question-head">
         <div className="row question-toolbar">
           <button className="icon-btn glass" aria-label="Pausar e voltar" onClick={close}><IClose /></button>
@@ -841,7 +842,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
               style={{ '--clock-fill': `${previewSecond * 100 / GUIDED_MEMORY_SECONDS}%` } as CSSProperties}>
               <span aria-hidden="true"><b key={previewSecond}>{previewSecond}</b></span>
             </span>
-            <span className="small"><ITimer size={16} /> Memorize o trecho</span>
+            <span className="small"><ModeArt mode="memorizar-guiada" /> Memorize o trecho</span>
           </div>
         )}
         {checkpoint && !readingPreview && <p className="question-checkpoint small" role="status">
@@ -954,10 +955,11 @@ export function TucaReact({ correct, reaction, combo, method, review, confidence
     : [method, correct && (review || reaction === 'recovered') ? 'Acertou na revisão' : null].filter(Boolean).join(' · ');
   return (
     <div className={`tuca-react verdict ${correct ? 'ok' : 'bad'}`} role="status">
+      {correct && <Sparks count={Math.min(20, 6 + combo * 2)} />}
       <Mascot mood={mood} size={58} reaction={reaction ?? (correct ? 'correct' : 'incorrect')} />
       <Stamp ok={correct} />
       <div className="grow">
-        <div className="row" style={{ gap: 6 }}>{correct ? <ICheck size={18} /> : <IX size={18} />}<strong>{correct ? 'Correto' : 'Não foi dessa vez'}</strong>{combo >= 3 && <span className="combo"><IFlame size={13} /> {combo}</span>}</div>
+        <div className="row" style={{ gap: 6 }}>{correct ? <ICheck size={18} /> : <IX size={18} />}<strong>{correct ? 'Correto' : 'Não foi dessa vez'}</strong>{combo >= 3 && <span className="combo" data-streak={combo >= 10 ? 10 : combo >= 5 ? 5 : 3}><IFlame size={13} /> {combo}</span>}</div>
         {say && <div className="say" style={{ color: 'var(--text)' }}>{say}</div>}
         {confidence && (
           <div className="row" style={{ gap: 6, marginTop: 6 }} role="group" aria-label="Você tinha certeza?">
@@ -1158,7 +1160,18 @@ function Gavel() {
 }
 
 function CountUp({ to }: { to: number }) {
-  const [v, setV] = useState(reducedMotion() ? to : 0);
-  useEffect(() => { if (reducedMotion()) return; let raf = 0; const t0 = performance.now(); const tick = (t: number) => { const k = Math.min(1, (t - t0) / 900); setV(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf); }, [to]);
+  const instant = reducedMotion() || isLowPerformance();
+  const [v, setV] = useState(instant ? to : 0);
+  useEffect(() => {
+    if (instant) { setV(to); return; }
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 900);
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    let raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [instant, to]);
   return <>{v.toLocaleString('pt-BR')}</>;
 }

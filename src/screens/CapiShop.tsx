@@ -9,7 +9,7 @@ import { ICheck, ILock, ISearch, ISparkle } from '../ui/icons';
 import { CapiItemThumb } from '../ui/CapiWardrobeArt';
 import { Mascot, type CapiPose } from '../ui/Mascot';
 import { PageHeader, Segmented, Sheet, toast } from '../ui/primitives';
-import { haptic } from '../ui/settings';
+import { haptic, setSettings, useSettings } from '../ui/settings';
 
 const BATCH = 18;
 const number = new Intl.NumberFormat('pt-BR');
@@ -66,6 +66,7 @@ function ItemPreview({ item, state, busy, onEquip }: {
 }
 
 export function CapiShop() {
+  const { studio } = useSettings();
   const [state, setState] = useState<CapiShopState>();
   const [view, setView] = useState<View>('catalogo');
   const [collection, setCollection] = useState<CapiCollection | 'all'>('xp');
@@ -128,7 +129,7 @@ export function CapiShop() {
     {failed && <button className="btn btn-quiet" onClick={() => { setFailed(false); retry(attempt + 1); }}>Tentar novamente</button>}
     {state && <div className="capi-shop-grid">
       <aside className="capi-fitting" aria-label="Seu Capi">
-        <div className="capi-stage capi-stage-profile"><Mascot size={240} still /></div>
+        <div className="capi-stage capi-stage-profile" data-studio={studio}><Mascot size={240} /></div>
         <div className="capi-fitting-copy">
           <h2 className="title-m">Seu Capi</h2>
           <Segmented label="Gênero do Capi" value={state.wardrobe.gender} options={genders} onChange={changeGender} />
@@ -136,6 +137,13 @@ export function CapiShop() {
             {clothes.map((item) => <li key={item.id}><button onClick={() => setSelected(item)}>{item.name}</button></li>)}
           </ul>
         </div>
+        <label className="studio-select">Cenário do Capi
+          <select value={studio} onChange={event => setSettings({ studio: event.target.value as typeof studio })}>
+            <option value="estudio">Estúdio</option>
+            <option value="biblioteca">Biblioteca</option>
+            <option value="forum">Fórum</option>
+          </select>
+        </label>
       </aside>
       <section className="stack capi-catalog" aria-label="Itens da loja">
         <Segmented<View> label="Área da loja" value={view} options={[{ id: 'catalogo', label: 'Catálogo' }, { id: 'armario', label: 'Guarda-roupa' }]}

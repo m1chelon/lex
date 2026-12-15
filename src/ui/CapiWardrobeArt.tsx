@@ -13,15 +13,16 @@ const PATTERNS: Record<string, string> = {
 };
 
 function Textile({ item, id }: { item: CapiItem; id: string }) {
-  const pattern = PATTERNS[item.detail];
+  const pattern = PATTERNS[item.detail] ?? 'plain';
   return <defs>
     <linearGradient id={id + '-shade'} x2=".8" y2="1">
-      <stop stopColor={`color-mix(in srgb, ${item.color}, #fff 14%)`} />
-      <stop offset=".6" stopColor={item.color} />
-      <stop offset="1" stopColor={`color-mix(in srgb, ${item.color}, #171328 23%)`} />
+      <stop stopColor={`color-mix(in srgb, ${item.color}, #fff 35%)`} />
+      <stop offset=".45" stopColor={item.color} />
+      <stop offset="1" stopColor={`color-mix(in srgb, ${item.color}, #161029 42%)`} />
     </linearGradient>
-    {pattern && <pattern id={id + '-fabric'} width="8" height="8" patternUnits="userSpaceOnUse">
+    <pattern id={id + '-fabric'} width="8" height="8" patternUnits="userSpaceOnUse">
       <rect width="8" height="8" fill={item.color} />
+      {pattern === 'plain' && <path d="M0 2h8M0 6h8M2 0v8M6 0v8" stroke="#fff" strokeWidth=".45" opacity=".12" />}
       <g fill={item.accent} stroke={item.accent} strokeWidth=".65" opacity={pattern === 'lines' ? .48 : .62}>
         {pattern === 'lines' && <path d="M2 0v8M6 0v8" />}
         {pattern === 'weave' && <path d="M-1 3 3-1m-4 9L8-1M5 9l4-4" opacity=".55" />}
@@ -31,7 +32,11 @@ function Textile({ item, id }: { item: CapiItem; id: string }) {
         {pattern === 'diamond' && <path d="m4 1 1.4 3L4 7 2.6 4Z" fill="none" />}
         {pattern === 'wave' && <path d="M-2 3q2-3 4.8 0t5 0 5 0" fill="none" />}
       </g>
-    </pattern>}
+    </pattern>
+    <pattern id={id + '-cloth'} width="1" height="1" patternContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill={'url(#' + id + '-shade)'} />
+      <rect width="64" height="64" fill={'url(#' + id + '-fabric)'} opacity=".6" transform="scale(.015625)" />
+    </pattern>
   </defs>;
 }
 
@@ -49,7 +54,7 @@ const LONG_CLOTHES: Partial<Record<CapiModel, string>> = {
 
 export function CapiClothing({ item, id, neckCovered = false }: { item: CapiItem; id: string; neckCovered?: boolean }) {
   const { model, color, accent, detail } = item;
-  const cloth = 'url(#' + id + (PATTERNS[detail] ? '-fabric)' : '-shade)');
+  const cloth = 'url(#' + id + '-cloth)';
   const outline = ink(color);
   const long = LONG_CLOTHES[model];
   const tailored = ['suit', 'double', 'tux', 'tailleur', 'vest'].includes(model);

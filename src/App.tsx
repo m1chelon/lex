@@ -1,4 +1,6 @@
 import './styles/liquid.css';
+import './styles/crystal.css';
+import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -132,6 +134,7 @@ function quickPlay() {
 }
 
 export function App() {
+  useGlassReflections();
   const [needsProfile] = useState(() => activeProfile.id === PRIMARY_PROFILE_ID && !primaryHasName());
   const preserve = useAsync(() => needsProfile
     ? primaryHasPreferences() ? Promise.resolve(true) : hasPrimaryProgress().catch(() => false)

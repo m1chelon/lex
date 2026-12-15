@@ -1,3 +1,4 @@
+import { ModeArt } from '../ui/GameArt';
 import { ContinueList } from '../ui/ContinueList';
 import { useRef, useState } from 'react';
 import { RAMOS, areaLaws, lawsByRamo, type AreaId } from '../core/areas';
@@ -12,18 +13,18 @@ import { nav } from '../ui/nav';
 import { Segmented, toast, useAsync } from '../ui/primitives';
 import { SubjectGlyph } from '../ui/ramo';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { IBolt, IGuided, IClock, IBrain, ICheck, IColumns, IClose, IHistory, IPlay, IPuzzle, ISliders, IStudy, ITarget, ITomato, ITrophy } from '../ui/icons';
+import { IClock, ICheck, IColumns, IClose, IHistory, IPlay, ISliders, ITomato } from '../ui/icons';
 import { SimuladoFields, SimuladoHistory, useSimuladoSetup } from './Simulado';
 
 const MODES = {
-  aprender: { Icon: IStudy, tint: TINT.teal, label: 'Artigos com pontos-chave destacados' },
-  memorizar: { Icon: IBrain, tint: TINT.violet, label: 'Uma a três lacunas por dispositivo' },
-  'memorizar-guiada': { Icon: IGuided, tint: TINT.teal, label: `Leia por ${GUIDED_MEMORY_SECONDS} s e complete` },
-  casos: { Icon: IPuzzle, tint: TINT.orange, label: 'Situações práticas' },
-  provar: { Icon: ITarget, tint: TINT.rose, label: 'Digitação ou casos' },
-  relampago: { Icon: IBolt, tint: TINT.gold, label: `Até ${BLITZ_COUNT} questões rápidas` },
-  simulado: { Icon: ITrophy, tint: TINT.green, label: 'Prova com nota' },
-} satisfies Record<PlanMode, { Icon: typeof IStudy; tint: string; label: string }>;
+  aprender: { tint: TINT.teal, label: 'Artigos com pontos-chave destacados' },
+  memorizar: { tint: TINT.violet, label: 'Uma a três lacunas por dispositivo' },
+  'memorizar-guiada': { tint: TINT.teal, label: `Leia por ${GUIDED_MEMORY_SECONDS} s e complete` },
+  casos: { tint: TINT.orange, label: 'Situações práticas' },
+  provar: { tint: TINT.rose, label: 'Digitação ou casos' },
+  relampago: { tint: TINT.gold, label: `Até ${BLITZ_COUNT} questões rápidas` },
+  simulado: { tint: TINT.green, label: 'Prova com nota' },
+} satisfies Record<PlanMode, { tint: string; label: string }>;
 
 const AREAS = [
   { id: 'geral', title: 'Direito em geral' },
@@ -185,11 +186,11 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
             <h2 className="heading-with-icon" id="jg-mode"><IPlay size={17} />Modo de jogo</h2>
             <div className="jg-modes" role="group" aria-labelledby="jg-mode">
               {(Object.keys(MODES) as PlanMode[]).map((id) => {
-                const { Icon, tint, label } = MODES[id];
+                const { tint, label } = MODES[id];
                 return (
-                  <button key={id} className="jg-mode" data-mode={id} aria-pressed={mode === id} onClick={() => { haptic('soft'); setMode(id);
+                  <button key={id} className="jg-mode" data-mode={id} style={{ '--tint': tint } as React.CSSProperties} aria-pressed={mode === id} onClick={() => { haptic('soft'); setMode(id);
                     if (id === 'simulado') jump('jg-simulado'); }}>
-                    <span className="jg-mode-icon" style={{ '--tint': tint } as React.CSSProperties}><Icon size={17} /></span>
+                    <ModeArt mode={id} />
                     <span><strong>{MODE_INFO[id].label}</strong><small>{label}</small></span>
                     {mode === id && <ICheck size={13} className="jg-mode-check" />}
                   </button>
