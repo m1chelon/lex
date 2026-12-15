@@ -1,3 +1,6 @@
+import ear from '../assets/game/ear.webp';
+import body from '../assets/game/body.webp';
+import paw from '../assets/game/paw.webp';
 import capi from '../assets/game/capi.webp';
 import type { Period } from './ambient';
 import { CAPI_ITEMS, DEFAULT_CAPI_LOOK, type CapiGender, type CapiLook, type CapiSlot } from '../content/capiCatalog';
@@ -82,14 +85,10 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
     <ellipse cx="61" cy="111" rx="38" ry="5" fill="#11152d" opacity=".35" />
     <g className={animated && cold ? 'capi-shiver' : undefined}>
       <g className={idle ? 'capi-idle' : undefined}>
-        <g stroke={FUR_OUTLINE} strokeWidth="1.55" strokeLinejoin="round">
-          <path d="M33 101q-5 5-4 8 1 3 7 3h15q6 0 6-5m27-6q6 5 5 8-1 3-7 3H68q-6 0-6-5"
-            fill="#9c7060" />
-          <path d="M39 65q-11 7-11 23c0 16 10 22 32 22s33-7 33-22q0-15-13-23Z" fill={tone.fur} />
-          <path d="M25 78q-11 10-10 17c1 6 9 8 16 1l8-11Zm64 .5q14 9 15 16c0 6-8 9-15 3l-8-12Z"
-            fill="#a97a67" />
-        </g>
-        <path d="M39 88q2 18 21 18t20-18Z" fill="#edc5a6" />
+        <image href={body} x="-3" y="-3" width="126" height="126" />
+        {[false,true].map(right => <g key={String(right)} transform={right ? 'translate(120 0) scale(-1 1)' : undefined}>
+          <image className={idle && !look.hands && !look.carry ? 'capi-paw' : undefined} href={paw} x="-3" y="-3" width="126" height="126" />
+        </g>)}
         {gear('legs')}
         <CapiClothing item={suit} id={id + '-outfit'} neckCovered={!!look.neck && CAPI_ITEMS[look.neck].model !== 'pin'} />
         {gear('shoes')}
@@ -99,6 +98,8 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
         {gear('watch')}
 
         <g className={idle ? 'capi-head' : undefined}>
+          <g className={idle ? 'capi-twitch' : undefined}><image href={ear} x="-3" y="-3" width="126" height="126" /></g>
+          <g transform="translate(32 4)"><g className={idle ? 'capi-twitch far' : undefined}><image href={ear} x="-3" y="-3" width="126" height="126" /></g></g>
           <image href={capi} x="-3" y="-3" width="126" height="126" />
           <path d="M30.7 41.6q-1.25 7.2 1.25 12.95" fill="none" stroke={FUR_OUTLINE} strokeWidth="1.4" strokeLinecap="round" />
           <path d={MOUTH[mood]} fill={mood === 'cheer' ? FUR_OUTLINE : 'none'} stroke={FUR_OUTLINE}

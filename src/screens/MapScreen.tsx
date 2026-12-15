@@ -7,6 +7,7 @@ import { getArea, areaLaws } from '../core/areas';
 import { getStats } from '../learn/stats';
 import { getCareer, careerLabel, RANKS } from '../learn/career';
 import { Mascot } from '../ui/Mascot';
+import { Journey } from "../ui/Journey";
 import { MoodSheet, MoodWeek } from '../ui/Wellbeing';
 import { IClock, IFlame, IBrain, IGrowth, IPunch, IChevR, ICalendar } from '../ui/icons';
 import { ForestGrid } from './Forest';
@@ -94,6 +95,7 @@ function LawMap() {
       ) : (
         <div className="card">
           <div className="small muted" style={{ marginBottom: 10 }}>{doc.title} · {ids.length} artigos</div>
+          <Journey key={law} ids={ids} mastery={mastery} results={results} pick={setSel} />
           <Segmented label="Cores do mapa" value={colors} options={[{ id: 'acertos', label: 'Acertos' }, { id: 'dominio', label: 'Domínio' }]} onChange={setColors} />
           <div style={{ margin: '10px 0' }}>{colors === 'acertos' ? <StatusLegend /> : <div className="legend xsmall muted" style={{ flexWrap: 'wrap', gap: 10 }}>{[0, 1, 2, 3, 4, 5].map((l) => <span key={l} className="legend"><i className={`cell l${l}`} style={{ width: 12, height: 12, aspectRatio: 'auto' }} />{LEVEL_LABEL[l]}</span>)}</div>}</div>
           <div className="mapgrid">
@@ -135,6 +137,7 @@ function EditalMap() {
   return (
     <div className="stack" style={{ gap: 14 }}>
       {progress && <StudyMetrics seen={progress.seen} total={ids.length} correct={progress.firstCorrect} attempts={progress.firstTotal} label="Cobertura do edital" />}
+      <Journey key={area} ids={ids} mastery={mastery} results={results} pick={setSel} />
       <div className="card elev row" style={{ gap: 16 }}>
         <Ring value={ids.length ? dominated / ids.length : 0} size={88} stroke={8}>
           <div style={{ fontWeight: 750, fontSize: 19 }}>{ids.length ? Math.round((dominated / ids.length) * 100) : 0}%</div>

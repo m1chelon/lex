@@ -1,3 +1,5 @@
+import { enableTilt, playSound } from '../ui/feedback';
+import { ModeArt } from '../ui/GameArt';
 import { useEffect, useRef, useState } from 'react';
 import { eraseProfileData, importBackup } from '../data/backup';
 import { exportBackup } from '../data/profileBackup';
@@ -63,6 +65,9 @@ export function Me() {
       </div>
       <AccountCard />
       <div className="list">
+        <button className="list-item" onClick={() => nav.push({ name: 'room' })}>
+          <ModeArt mode="lamp" /><div className="grow"><strong>Sala de estudos</strong><p className="small muted">Decoração, conquistas e Pomodoro</p></div><IChevR className="chev" />
+        </button>
         <button className="list-item" onClick={() => { haptic('soft'); nav.push({ name: 'capi-shop' }); }}>
           <ICart size={22} style={{ color: 'var(--gold)' }} /><div className="grow"><strong>Loja do Capi</strong><p className="small muted">Ternos, óculos e relógios</p></div><IChevR className="chev" />
         </button>
@@ -110,6 +115,8 @@ export function Me() {
         <div className="small muted">Movimento</div>
         <Segmented label="Movimento" value={s.motion} options={[{ id: 'auto', label: 'Sistema' }, { id: 'full', label: 'Completo' }, { id: 'reduced', label: 'Reduzido' }]} onChange={(v) => setSettings({ motion: v })} />
         <label className="row between small"><span>Modo de desempenho (sem desfoque)</span><input type="checkbox" checked={s.perf === 'low'} onChange={(e) => setSettings({ perf: e.target.checked ? 'low' : 'auto' })} /></label>
+        <label className="row between small">Efeitos sonoros<input type="checkbox" checked={s.sound} onChange={e => { setSettings({ sound: e.target.checked }); playSound('glass'); }} /></label>
+        <label className="row between small">Reflexos ao inclinar o aparelho<input type="checkbox" checked={s.tilt} onChange={e => void enableTilt(e.target.checked)} /></label>
         <label className="row between small"><span>Vibração (quando o aparelho permite)</span><input type="checkbox" checked={s.haptics} onChange={(e) => { setSettings({ haptics: e.target.checked }); haptic('ok'); }} /></label>
         <button className="row small" style={{ gap: 8 }} onClick={fullscreen}><IFull size={17} /> Alternar tela cheia</button>
         {!isStandalone() && <button className="row small muted" style={{ gap: 8 }} onClick={async () => { if (deferred) { await deferred.prompt(); deferred = null; } else setInstall(true); }}><IUpload size={17} /> Instalar na tela de início (recomendado)</button>}

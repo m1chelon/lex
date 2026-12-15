@@ -1,5 +1,8 @@
+import { StudyRoom } from './screens/StudyRoom';
+import { useAtmosphere } from './ui/feedback';
 import './styles/liquid.css';
 import './styles/crystal.css';
+import './styles/atelier.css';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
@@ -11,7 +14,7 @@ import { CapiWardrobe } from './ui/CapiWardrobe';
 import { loadCalibration } from './learn/scheduler';
 import { nav, useNav, type Route, type Tab } from './ui/nav';
 import { Toaster, spring, useAsync } from './ui/primitives';
-import { haptic, reducedMotion, useSettings } from './ui/settings';
+import { haptic, isLowPerformance, reducedMotion, useSettings } from './ui/settings';
 import { Mascot } from './ui/Mascot';
 import { Constellation } from './ui/Constellation';
 import { startAmbient } from './ui/ambient';
@@ -85,6 +88,7 @@ function RouteScreen({ r, active }: { r: Route; active: boolean }) {
     case 'planned-lesson': return <TjmsContent exam={r.exam} launch={r}/>;
     case 'calendar': return <StudyCalendar initialExam={r.exam} initialView={r.view}/>;
     case 'planner': return <PlannerRoute active={active} />;
+    case 'room': return <StudyRoom />;
     case 'capi-shop': return <CapiShop />;
     case 'perfis': return <ProfilesScreen />;
     case 'curso': return <CursoScreen id={r.id} active={active} />;
@@ -103,13 +107,21 @@ function PlannerRoute({ active }: { active: boolean }) {
 function TabBar({ tab }: { tab: Tab }) {
   const tabBtn = ({ id, label, Icon }: (typeof TABS)[number]) => (
     <button key={id} className="tab" data-tour={`tab-${id}`} aria-current={(tab==='map'?'calendar':tab) === id ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab(id); }}>
-      {(tab==='map'?'calendar':tab) === id && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() ? { duration: 0 } : spring} />}
+      {(tab==='map'?'calendar':tab) === id && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() || isLowPerformance() ? { duration: 0 } : spring} />}
       <Icon size={24} />
       <span className="tab-label">{label}</span>
     </button>
   );
   return (
     <nav className="tabbar-wrap" aria-label="Navegação principal">
+      <svg width="0" height="0" aria-hidden="true" style={{ position:'absolute' }}>
+        <defs>
+          <filter id="lex-refraction" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".012 .025" numOctaves="1" seed="12" result="wave" />
+            <feDisplacementMap in="SourceGraphic" in2="wave" xChannelSelector="R" yChannelSelector="G" scale="16" />
+          </filter>
+        </defs>
+      </svg>
       <div className="tabbar glass fab-bar">
         <div className="nav-brand"><span className="nav-mark"><IScale size={21} /></span><span>LEX</span></div>
         {TABS.slice(0, 3).map(tabBtn)}
@@ -119,7 +131,7 @@ function TabBar({ tab }: { tab: Tab }) {
         </button>
         {TABS.slice(3).map(tabBtn)}
         <button className="tab nav-profile" aria-current={tab === 'me' ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab('me'); }}>
-          {tab === 'me' && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() ? { duration: 0 } : spring} />}
+          {tab === 'me' && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() || isLowPerformance() ? { duration: 0 } : spring} />}
           <IUser size={21} /><span className="tab-label">Perfil</span>
         </button>
       </div>
@@ -135,6 +147,7 @@ function quickPlay() {
 
 export function App() {
   useGlassReflections();
+  useAtmosphere();
   const [needsProfile] = useState(() => activeProfile.id === PRIMARY_PROFILE_ID && !primaryHasName());
   const preserve = useAsync(() => needsProfile
     ? primaryHasPreferences() ? Promise.resolve(true) : hasPrimaryProgress().catch(() => false)
@@ -153,9 +166,21 @@ function StudyApp() {
   const settings = useSettings();
   const backGesture = useDragControls();
   const raf = useRef(0);
+  const lastY = useRef(0);
+  useEffect(() => {
+    lastY.current = 0;
+    delete document.documentElement.dataset.reading;
+  }, [stack, tab, settings.motion]);
   const onScroll = (e: React.UIEvent) => {
     const el = e.target as HTMLElement;
     if (!el.classList?.contains('screen') || raf.current || reducedMotion()) return;
+    if (el.dataset.route === 'article' || el.dataset.route === 'law') {
+      const y = el.scrollTop;
+      if (Math.abs(y - lastY.current) > 8 || y < 30) {
+        document.documentElement.dataset.reading = y > 90 && y > lastY.current && y + el.clientHeight < el.scrollHeight - 20 ? 'true' : 'false';
+        lastY.current = y;
+      }
+    }
     raf.current = requestAnimationFrame(() => { raf.current = 0; document.documentElement.style.setProperty('--sy', String(Math.min(1200, el.scrollTop || 0))); });
   };
   useCorpusVersion();
@@ -199,7 +224,7 @@ function StudyApp() {
     if (studying) document.documentElement.dataset.study = '1';
     return () => { delete document.documentElement.dataset.study; };
   }, [studying]);
-  const rm = reducedMotion();
+  const rm = reducedMotion() || isLowPerformance();
   const modal = (r?: Route) => !!r && (r.name === 'session' || r.name === 'lesson' || r.name === 'simulado-run' || r.name === 'jogar');
   const ease = [0.32, 0.72, 0, 1] as const;
   const pushSpring = { type: 'spring' as const, stiffness: 390, damping: 39, mass: 0.9 };

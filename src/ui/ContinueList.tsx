@@ -1,3 +1,4 @@
+import { ModeArt } from './GameArt';
 // "Continuar de onde parou": cada lei/escopo estudado na ordem guarda o próprio ponto.
 // Ex.: parou no art. 7 do CP, foi para a CF até o art. 5 — os dois aparecem aqui para retomar.
 import { ensureLaws, getArticle, getLaw } from '../data/corpus';
@@ -56,7 +57,7 @@ export function ContinueList({ limit = 4, title = 'Continuar de onde parou' }: {
             return (
               <button key={`curso:${c.courseId}`} className="list-item continue-item"
                 onClick={() => { haptic('ok'); nav.push({ name: 'session', config: { area: 'geral', focus: 'auto', mode: 'memorizar', minutes: 7, title: c.title, activity: 'doctrine', doctrine: { courseId: c.courseId, filter: 'study' } } }); }}>
-                <span className="continue-badge">{COURSE_BADGE[c.courseId] ?? 'Curso'}</span>
+                <ModeArt mode="aprender" /><span className="continue-badge">{COURSE_BADGE[c.courseId] ?? 'Curso'}</span>
                 <span className="grow" style={{ minWidth: 0 }}>
                   <strong>{c.title}</strong>
                   <small className="muted" style={{ display: 'block' }}>{c.nextModule ? `Próximo: ${c.nextModule}` : 'Curso concluído'} · {c.answered}/{c.total} · {ago(c.at)}</small>
@@ -75,7 +76,7 @@ export function ContinueList({ limit = 4, title = 'Continuar de onde parou' }: {
           return (
             <button key={JSON.stringify([cfg.area, cfg.focus, cfg.mode, cfg.mix])} className="list-item continue-item"
               onClick={() => { haptic('ok'); nav.push({ name: 'session', config: { ...cfg, startArticleId: articleId, sequenceSkip: practiced } }); }}>
-              <span className="continue-badge">{law?.short ?? hit.law.id.toUpperCase()}</span>
+              <ModeArt mode={cfg.mode === "aprender" ? "aprender" : "memorizar-guiada"} /><span className="continue-badge">{law?.short ?? hit.law.id.toUpperCase()}</span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <strong>{hit.art.lab}</strong>
                 <small className="muted" style={{ display: 'block' }}>{mode}{scope} · {ago(entry.updatedAt)}</small>

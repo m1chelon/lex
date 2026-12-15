@@ -1,3 +1,10 @@
+import calendar from '../assets/game/calendar.webp';
+import scale from '../assets/game/scale.webp';
+import clock from '../assets/game/clock.webp';
+import folder from '../assets/game/folder.webp';
+import hammer from '../assets/game/hammer.webp';
+import mug from '../assets/game/mug.webp';
+import lamp from '../assets/game/lamp.webp';
 import { useEffect, type CSSProperties } from 'react';
 import type { PlanMode } from '../learn/plan';
 import { isLowPerformance, reducedMotion } from './settings';
@@ -10,9 +17,9 @@ import relampago from '../assets/game/relampago.webp';
 import simulado from '../assets/game/simulado.webp';
 import medal from '../assets/game/medal.webp';
 
-const art = { aprender, casos, 'memorizar-guiada': guiada, memorizar, provar, relampago, simulado, medal };
+const art = { calendar, scale, clock, folder, hammer, mug, lamp, aprender, casos, 'memorizar-guiada': guiada, memorizar, provar, relampago, simulado, medal };
 
-export function ModeArt({ mode }: { mode: PlanMode | 'medal' }) {
+export function ModeArt({ mode }: { mode: PlanMode | keyof typeof art }) {
   return <img className="mode-art" src={art[mode]} alt="" draggable={false} width={56} height={56} />;
 }
 

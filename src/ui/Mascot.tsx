@@ -57,8 +57,8 @@ export function Mascot({ mood = 'happy', size = 96, decorative = false, still = 
         ease: 'easeInOut',
       }}>
       <CapybaraArt id={id} mood={mood} period={amb.period} look={look} gender={gender} scene={surroundings}
-        portrait={avatar} animated={!staticPose && (scene || size >= 80 || !!reaction || !!posePreview)}
-        idle={!staticPose && (scene || size >= 80) && !reaction} reaction={reaction} />
+        portrait={avatar} animated={!staticPose && (scene || mood === 'think' || size >= 80 || !!reaction || !!posePreview)}
+        idle={!staticPose && (scene || mood === 'think' || size >= 80) && !reaction} reaction={reaction} />
     </motion.svg>
   );
 }

@@ -1,3 +1,6 @@
+import { ScoreCard } from '../ui/ScoreCard';
+import { historyKey, modeKey, type Score } from '../learn/highlights';
+import { fitWord, playSound } from '../ui/feedback';
 import { Award, ClockRing, ModeArt, Sparks, XPTokens } from '../ui/GameArt';
 import { dayKey } from '../learn/mood';
 import { SOURCES } from '../core/sources';
@@ -315,6 +318,10 @@ function ConceptRefs({ id }: { id: string }) {
 }
 
 function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void; onNext: (cfg: SessionConfig, retryItems?: Exercise[]) => void }) {
+  const previous = useAsync(async () => {
+    const last = (await kvGet<Score[]>(historyKey, [])).find(r => r.id !== s.id && r.mode === modeKey(s.config) && r.total > 0 && r.at <= s.startedAt);
+    return last ? Math.round(100 * last.hits / last.total) : undefined;
+  }, [s.id]);
   const graded = s.results.filter((r) => r.correct !== null);
   const ok = graded.filter((r) => r.correct).length;
   const wrong = pendingSessionErrors(s);
@@ -346,6 +353,9 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
   const { gained = 0, before, after } = points ?? {};
   const promoted = !!before && !!after && after.rank > before.rank;
   const advanced = !!before && !!after && before.sub !== after.sub && !promoted;
+  useEffect(() => {
+    if (promoted || advanced) { playSound('award'); haptic('award'); }
+  }, [promoted, advanced]);
   let best = 0, run = 0;
   for (const r of s.results) { if (r.correct === null) continue; run = r.correct ? run + 1 : 0; best = Math.max(best, run); }
   const blitz = !!s.config.blitz;
@@ -379,6 +389,8 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
         <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{ok}</div><div className="xsmall muted">{ok === 1 ? 'correta' : 'corretas'}</div></div>
         <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{missed}</div><div className="xsmall muted">a revisar</div></div>
       </div>
+      <ScoreCard answers={graded.map(r=>!!r.correct)} previous={previous} label={blitz ? 'Relâmpago' : 'Resultado do treino'}
+        complete={!s.timedOut && !!s.results.length && s.results.length >= s.items.length} />
       {summaryMap.order.length > 1 && (
         <section className="card stack" style={{ gap: 10 }} aria-label="Mapa da legislação desta sessão">
           <div className="caps">Mapa da legislação</div>
@@ -615,6 +627,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     }
     const a = s.config.blitz && now >= blitzDeadline(shownAt.current) ? BLITZ_TIMEOUT : response;
     acting.current = true;
+    if (a.correct != null) playSound(a.correct ? 'correct' : 'stamp', trailing(s.results) + 1);
     haptic(a.correct ? 'ok' : a.correct === false ? 'bad' : 'tap');
     const elapsed = Math.max(0, now - shownAt.current);
     const ms = s.config.blitz ? Math.min(elapsed, BLITZ_SECONDS * 1000) : elapsed;
@@ -1033,7 +1046,7 @@ function MultiView({ ex, answered, onAnswer, feedback }: { ex: Exercise; answere
       {!answered && blanks[cur] && (
         <div className="stack" style={{ gap: 8 }}>
           <div className="xsmall muted">Lacuna {cur + 1} de {blanks.length}</div>
-          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={() => choose(o)}>{o}</button>)}</div>
+          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{o}</button>)}</div>
         </div>
       )}
       {!answered && cur > 0 && <button className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setFilled(filled.slice(0, -1))}>Desfazer</button>}

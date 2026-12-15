@@ -20,6 +20,7 @@ export type Route =
   | { name:'planned-lesson'; exam:'tjms'|'tjsp'; lesson:string; action:'Leitura'|'Questões'|'Revisão' }
   | { name:'calendar'; exam?:'tjms'|'tjsp'; view?:'month'|'plan'|'stats' }
   | { name: 'planner' }
+  | { name: 'room' }
   | { name: 'capi-shop' }
   | { name: 'perfis' }
   | { name: 'curso'; id: 'tjsp' | 'tjms' }

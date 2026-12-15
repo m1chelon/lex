@@ -1,0 +1,35 @@
+import { expect, it } from 'vitest';
+import type { SessionState } from '../src/learn/session';
+import { highlight, historyKey, modeKey, saveScore } from '../src/learn/highlights';
+import { isStudyHistory } from '../src/data/progressReset';
+
+const training: SessionState = {
+  id:'s1', config:{minutes:5,mode:'memorizar',area:'tjsp',focus:'cf'}, index:3,
+  startedAt:100, finishedAt:200, items:[],
+  results:[true,false,null].map((correct,i)=>({key:String(i),correct,ms:10})),
+};
+
+it('encontra a primeira melhor sequência e a posição das questões',()=>{
+  expect(highlight([false,true,true,false,true,true])).toEqual({start:2,end:3,best:2});
+  expect(highlight([false,false,true,true,true])).toEqual({start:3,end:5,best:3});
+  expect(highlight([]).best).toBe(0);
+});
+
+it('exclui leituras e não duplica a mesma sessão no comparativo',()=>{
+  const history=saveScore([],training);
+  expect(history[0]).toMatchObject({id:'s1',hits:1,total:2,at:200});
+  expect(saveScore(history,training)).toEqual(history);
+  expect(saveScore(history,{...training,id:'s2',results:[]})).toEqual(history);
+  expect(isStudyHistory(historyKey)).toBe(true);
+});
+
+it('separa editais, escopos e modalidades e limita o histórico',()=>{
+  const key=modeKey(training.config);
+  for (const config of [{area:'tjms' as const},{focus:'cp'},{blitz:true},{mode:'memorizar-guiada' as const}]) {
+    expect(modeKey({...training.config,...config})).not.toBe(key);
+  }
+  let history=saveScore([],training);
+  for (let i=0;i<120;i++) history=saveScore(history,{...training,id:'new'+i});
+  expect(history.length).toBe(100);
+  expect(history[0].id).toBe('new119');
+});

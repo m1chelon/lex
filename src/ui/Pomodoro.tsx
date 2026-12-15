@@ -15,7 +15,7 @@ let state: Pomo | null = null;
 try { state = readPomodoro(JSON.parse(localStorage.getItem(KEY) || 'null'), Date.now()); } catch { /* sem armazenamento */ }
 const subs = new Set<() => void>();
 function set(n: Pomo | null) { state = n; try { if (n) localStorage.setItem(KEY, JSON.stringify(n)); else localStorage.removeItem(KEY); } catch { /* ok */ } subs.forEach((f) => f()); }
-const usePomo = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state, () => state);
+export const usePomo = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state, () => state);
 
 export function startPomodoro(plan: Plan) { haptic('ok'); set({ plan, phase: 'focus', endsAt: Date.now() + mins(plan, 'focus') * 60000, cycles: 0 }); }
 export function stopPomodoro() { set(null); }

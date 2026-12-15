@@ -1,9 +1,10 @@
+import { CapiDesk } from './StudyRoom';
 import { ModeArt } from '../ui/GameArt';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
+import { Ring, Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { ISliders, IPunch, ICheck, IChevR, IClock, IFlame, IPlay, IHistory, IInfo, ILayers, IBell, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICalendar, IListOrdered, ICart } from '../ui/icons';
+import { IPunch, ICheck, IChevR, IClock, IFlame, IPlay, IInfo, ILayers, IBell, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICart } from '../ui/icons';
 import { TILE } from '../ui/IconTile';
 import { CourseCover, type CoverKind } from '../ui/CourseCover';
 import { SubjectGlyph } from '../ui/ramo';
@@ -255,6 +256,7 @@ export function Home() {
         <section className="home-next" aria-labelledby="home-study-title" data-tour="today">
           <div className="home-next-art" aria-hidden="true"><CourseCover kind={unfinished?.config.area ?? planConfig?.area ?? settings.area} eager /></div>
           <div className="home-next-main">
+            <CapiDesk />
             <div className="home-next-copy">
               <div className="home-next-title">
                 <span className="home-study-icon"><ModeArt mode="aprender" /></span>
@@ -266,18 +268,22 @@ export function Home() {
             <button className="btn btn-primary home-next-action" disabled={!ready} onClick={nextStudy.action}>
               <IPlay size={19} /> {nextStudy.label}
             </button>
+            <button className="daily-orbit" onClick={() => nav.tab('calendar')} aria-label={`Meta diária · ${today} de ${settings.dailyMinutes} minutos. Abrir calendário`}>
+              <Ring size={46} stroke={4} value={Math.min(1, today / settings.dailyMinutes)}><strong>{Math.min(100,Math.round(today/settings.dailyMinutes*100))}%</strong></Ring>
+              <span><b>Meta diária</b><small>{today} de {settings.dailyMinutes} min</small></span>
+            </button>
             {goal && goalDone
               ? <p className="home-goal-status"><ICheck size={16} /> <span>Meta de hoje concluída · {plannerSubject(goal)}</span></p>
               : goal && unfinished
                 ? <p className="home-goal-status">Meta de hoje · {plannerSubject(goal)} · {goalProgress?.completed ?? 0} de {plannerQuantity(goal)}</p>
-                : !goal && !!stats && <p className="home-goal-status">{today} de {settings.dailyMinutes} min estudados hoje</p>}
+                : null}
           </div>
           <div className="home-next-links" role="group" aria-label="Organizar o estudo">
-            <button onClick={() => nav.tab('calendar')}><ICalendar size={17}/> Calendário</button>
-            <button onClick={() => nav.push({ name: 'planner' })}><IListOrdered size={17} /> Planejar</button>
-            <button onClick={() => nav.push({ name: 'jogar', adjust: true })}><ISliders size={17} /> Ajustar treino</button>
+            <button onClick={() => nav.tab('calendar')}><ModeArt mode="calendar" /> Calendário</button>
+            <button onClick={() => nav.push({ name: 'planner' })}><ModeArt mode="folder" /> Planejar</button>
+            <button onClick={() => nav.push({ name: 'jogar', adjust: true })}><ModeArt mode="provar" /> Ajustar treino</button>
             <button aria-label={reviews?.length ? `Revisões (${reviews.length})` : 'Revisões'} onClick={() => showShelf('review')}>
-              <IHistory size={17} /> Revisões {!!reviews?.length && <span className="home-next-review-count">{reviews.length > 99 ? '99+' : reviews.length}</span>}
+              <ModeArt mode="clock" /> Revisões {!!reviews?.length && <span className="home-next-review-count">{reviews.length > 99 ? '99+' : reviews.length}</span>}
             </button>
           </div>
         </section>
@@ -287,11 +293,12 @@ export function Home() {
         </div>
 
         <ContinueList />
+        <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Seu espaço com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
 
         <section className="home-guide" aria-labelledby="home-guide-title">
           <h2 id="home-guide-title" className="title-s">O que você quer fazer?</h2>
           <div className="home-guide-grid">
-            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="memorizar-guiada" /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="scale" /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
             <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Estudar um edital</strong><small>TJSP, TJMS</small></button>
             <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><ModeArt mode="aprender" /><strong>Teoria e questões</strong><small>Doutrina, Português, Informática</small></button>
             <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Ver meu progresso</strong><small>Mapa de acertos</small></button>
