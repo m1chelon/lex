@@ -26,9 +26,10 @@ export interface Settings {
   weather: WeatherLocation;
   /** Bem-estar (check-in de humor e respiração): pode ser desligado. */
   wellbeing: boolean;
+  studio: 'estudio' | 'biblioteca' | 'forum';
   studyFocus: boolean;
 }
-const DEFAULTS: Settings = { level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studyFocus: false };
+const DEFAULTS: Settings = { level: 'simples', dailyMinutes: 15, lawFont: 'sans', textSize: 'm', transparency: 'auto', motion: 'auto', perf: 'auto', haptics: true, underlineAll: false, area: 'geral', provarMix: 'ambos', theme: 'aura', name: '', when: 'noite', weather: { on: true }, wellbeing: true, studio: 'estudio', studyFocus: false };
 function normalizedSettings(value: Partial<Settings>): Settings {
   return {
     level: ['simples', 'tecnico', 'concurso'].includes(value.level ?? '') ? value.level! : DEFAULTS.level,
@@ -53,6 +54,7 @@ function normalizedSettings(value: Partial<Settings>): Settings {
       uf: ufOf(value.weather?.uf) ?? (typeof value.weather?.city === 'string' ? ufOf(value.weather.city.split(' – ')[1]) : undefined),
     },
     wellbeing: typeof value.wellbeing === 'boolean' ? value.wellbeing : DEFAULTS.wellbeing,
+    studio: value.studio === 'biblioteca' || value.studio === 'forum' ? value.studio : 'estudio',
     studyFocus: value.studyFocus === true,
   };
 }

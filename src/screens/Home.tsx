@@ -1,8 +1,9 @@
+import { ModeArt } from '../ui/GameArt';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { ISliders, IPunch, ICheck, IChevR, IClock, IFlame, IPlay, ITarget, IHistory, IInfo, ILayers, IBell, IStudy, IBrain, IPuzzle, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICalendar, IListOrdered, ICart, IScale, IProgressChart } from '../ui/icons';
+import { ISliders, IPunch, ICheck, IChevR, IClock, IFlame, IPlay, IHistory, IInfo, ILayers, IBell, ITrophy, ICompare, IMap, IBolt, ITomato, ISearch, IClipboard, IBook, ICalendar, IListOrdered, ICart } from '../ui/icons';
 import { TILE } from '../ui/IconTile';
 import { CourseCover, type CoverKind } from '../ui/CourseCover';
 import { SubjectGlyph } from '../ui/ramo';
@@ -256,7 +257,7 @@ export function Home() {
           <div className="home-next-main">
             <div className="home-next-copy">
               <div className="home-next-title">
-                <span className="home-study-icon"><IStudy size={21} /></span>
+                <span className="home-study-icon"><ModeArt mode="aprender" /></span>
                 <h2 id="home-study-title">{nextStudy.title}</h2>
               </div>
               <p>{nextStudy.detail}</p>
@@ -290,10 +291,10 @@ export function Home() {
         <section className="home-guide" aria-labelledby="home-guide-title">
           <h2 id="home-guide-title" className="title-s">O que você quer fazer?</h2>
           <div className="home-guide-grid">
-            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><IScale size={20} /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><IClipboard size={20} /><strong>Estudar um edital</strong><small>TJSP, TJMS</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><IBook size={20} /><strong>Teoria e questões</strong><small>Doutrina, Português, Informática</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('map'); }}><IProgressChart size={20} /><strong>Ver meu progresso</strong><small>Mapa de acertos</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="memorizar-guiada" /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Estudar um edital</strong><small>TJSP, TJMS</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><ModeArt mode="aprender" /><strong>Teoria e questões</strong><small>Doutrina, Português, Informática</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Ver meu progresso</strong><small>Mapa de acertos</small></button>
           </div>
         </section>
 

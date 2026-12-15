@@ -46,7 +46,7 @@ export interface SessionConfig {
 }
 export interface SessionState {
   id: string; config: SessionConfig; items: Exercise[]; index: number;
-  results: { key: string; correct: boolean | null; ms: number }[];
+  results: { key: string; correct: boolean | null; ms: number; reviewId?: number }[];
   startedAt: number; pausedAt?: number; finishedAt?: number; timedOut?: boolean;
   keepsClockOnReload?: true;
   cursor?: number; seed?: number; // modo infinito / linear: posição no escopo

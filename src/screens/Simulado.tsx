@@ -1,3 +1,4 @@
+import { Award, ClockRing } from '../ui/GameArt';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { liveQuery } from 'dexie';
 import { TucaLoading } from '../ui/TucaLoading';
@@ -5,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, Progress, Segmented, Sheet, CType, toast, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, setSettings, useSettings } from '../ui/settings';
-import { IChevR, ITimer, IClock, ICheck, IClose, IX, IPlay } from '../ui/icons';
+import { IChevR, IClock, ICheck, IClose, IX, IPlay } from '../ui/icons';
 import { FocusList, focusLabel } from './Home';
 import { Flag } from '../ui/Flags';
 import { COURSE_NAME, getPlan, scopeToFocus } from '../learn/plan';
@@ -145,7 +146,7 @@ function Countdown({ s, onEnd }: { s: Simulado; onEnd: () => void }) {
   const time = (hh ? hh + ':' : '') + mm + ':' + ss;
   return <span className={`timer glass${rem !== null && rem < 300 ? ' low' : ''}`} role="timer"
     aria-label={(rem !== null ? 'Tempo restante ' : 'Tempo decorrido ') + time}>
-    {rem !== null ? <ITimer size={16} /> : <IClock size={16} />} {time}
+    <ClockRing elapsed={el} remaining={rem} duration={((deadline ?? s.startedAt) - s.startedAt) / 1000} /> {time}
   </span>;
 }
 
@@ -275,7 +276,8 @@ function SimuladoResult({ s }: { s: Simulado }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       <PageHeader title="Resultado do simulado" sub={`${s.title || ESTILOS.find((x) => x.id === s.estilo)?.label} · ${c.total} questões`} />
-      <div className="row" style={{ gap: 12 }}>
+      <div className="row result-stage" style={{ gap: 12, flexWrap: 'wrap' }}>
+        {pct >= .8 && <Award />}
         <Mascot mood={pct >= 0.7 ? 'cheer' : pct >= 0.5 ? 'happy' : 'think'} size={80} />
         <div className="bubble grow">{pct >= 0.7 ? 'Você acertou a maior parte deste treino.' : pct >= 0.5 ? 'Bom caminho. Revise os erros abaixo — eles já entraram na sua repetição espaçada.' : 'Os erros de hoje são os acertos da prova. Bora revisar com calma.'}</div>
       </div>

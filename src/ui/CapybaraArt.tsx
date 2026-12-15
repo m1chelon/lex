@@ -1,3 +1,4 @@
+import capi from '../assets/game/capi.webp';
 import type { Period } from './ambient';
 import { CAPI_ITEMS, DEFAULT_CAPI_LOOK, type CapiGender, type CapiLook, type CapiSlot } from '../content/capiCatalog';
 import { CapiClothing, CapiGear } from './CapiWardrobeArt';
@@ -29,7 +30,9 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
   const suit = CAPI_ITEMS[look.suit ?? DEFAULT_CAPI_LOOK.suit!];
   const gear = (slot: CapiSlot) => {
     const item = look[slot] && CAPI_ITEMS[look[slot]!];
-    return item ? <CapiGear item={item} id={id + '-' + slot} /> : null;
+    return item ? <g className={animated ? 'capi-gear-' + slot : undefined}>
+      <CapiGear item={item} id={id + '-' + slot} />
+    </g> : null;
   };
   const feminine = gender === 'feminino';
   const tone = LIGHT[period];
@@ -43,6 +46,9 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
 
   return <>
     <defs>
+      <radialGradient id={id + '-iris'} cx=".42" cy=".32" r=".72">
+        <stop stopColor="#422a24" /><stop offset=".6" stopColor="#201a2c" /><stop offset=".88" stopColor="#91502a" /><stop offset="1" stopColor="#24132a" />
+      </radialGradient>
       <radialGradient id={id + '-halo'}>
         <stop stopColor={tone.halo} stopOpacity=".28" />
         <stop offset="1" stopColor={tone.halo} stopOpacity="0" />
@@ -93,26 +99,7 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
         {gear('watch')}
 
         <g className={idle ? 'capi-head' : undefined}>
-          <g className={idle ? 'capi-ears' : undefined} stroke={FUR_OUTLINE} strokeWidth="1.45" strokeLinejoin="round">
-            <path d="M50.6 17.4C47.2 11.9 50.5 6.5 54.4 5.7c3.6-.7 6.2 3.4 7.8 9.4Z" fill="#b57b5d" />
-          </g>
-          <path d="M78 16.8c2.1-4.7 6.3-8.9 10.4-8.5 4.9.5 7.8 5.2 7.1 9.2-.5 3.4-3 5.5-6.9 7.6
-            3.6 4.9 4.1 12.7 4.8 19.8 1 8.7 2.5 15.9-3.8 21.1-8.1 6.8-28.5 7.6-47.4 5.7
-            C27.9 70.2 19 66.4 17.9 56.3c-.8-7.1-.6-16.2.5-23.1 1-6.5 5.6-11.3 12.7-14.2
-            C43.5 13.7 66.2 10.9 78 16.8Z" fill="#ac7253" stroke={FUR_OUTLINE} strokeWidth="1.65" strokeLinejoin="round" />
-          <path d="M79.3 18.7c8.4 1.5 9.1 10.6 10.2 19.6 1.3 10.3 2.1 18-4.2 22.6
-            -8.7 6.5-26.8 7.5-42 6.7-13.8-.8-22.5-3.6-23.5-14.4-.7-8.1.2-15.3 1.5-21.1
-            1.5-5.9 5.6-9.5 12.4-12.1 13.9-5.2 35.9-6.7 45.6-1.3Z" fill={tone.fur} />
-          <path d="M20.4 34.2c2.3-6.9 7.4-10.4 15-13.4 12.8-5 33.3-6.7 43.9-2" fill="none"
-            stroke="#f3c8a2" strokeWidth="1.45" strokeOpacity=".82" strokeLinecap="round" />
-          <path d="M78 16.8c2.1-4.7 6.3-8.9 10.4-8.5 4.9.5 7.8 5.2 7.1 9.2-.5 3.4-3 5.5-6.9 7.6l-3-3.35Z"
-            fill="#bc896f" />
-          <path d="M78.1 17.5q5.2-10 10.6-8.1m-4.95 12.5q.9-4.4 4.25-7.4m.7 10.6q3.55-1.8 5.3-4.4"
-            fill="none" stroke={FUR_OUTLINE} strokeWidth="1.45" strokeLinecap="round" />
-
-          <path d="M20.1 35.4c1-6.1 4.8-7.8 11-7.7 10.2.2 16.5 4.5 16.5 14.9v9.7c-.1 7.8-4.8 12.1-13.3 11.7
-            -9.2-.4-14.2-4.5-14.8-11.2-.5-5.8-.2-11.9.6-17.4Z" fill="#a97e6d" />
-          <path d="M23 34.2c-2.3 1-1.6 4.3 1.2 4.9 1.2.3 1.9 1 2.1 1.6.3.6 1.45.5 1.6-.4.35-2.7-2.1-7.4-4.9-6.1Zm14.4.6c2.35.2 2.55 3.1.3 4.15-1.1.55-2.6.4-3.05 1.45-.4 1.1-1.6.9-1.6-.35 0-2.4 2.2-5.47 4.35-5.25Z" fill={FUR_OUTLINE} />
+          <image href={capi} x="-3" y="-3" width="126" height="126" />
           <path d="M30.7 41.6q-1.25 7.2 1.25 12.95" fill="none" stroke={FUR_OUTLINE} strokeWidth="1.4" strokeLinecap="round" />
           <path d={MOUTH[mood]} fill={mood === 'cheer' ? FUR_OUTLINE : 'none'} stroke={FUR_OUTLINE}
             strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
@@ -124,7 +111,7 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
             : <g className={idle ? 'tuca-blink' : undefined}>
               <circle cx="70" cy="34" r="7.8" fill="#fffdf9" stroke={FUR_OUTLINE} strokeWidth="1.55" />
               <g className={idle ? 'capi-gaze' : undefined}>
-                <circle cx={pupilX} cy={pupilY} r="5.15" fill="#11172e" />
+                <circle cx={pupilX} cy={pupilY} r="5.4" fill={ref('iris')} />
                 <circle cx={pupilX - 2.55} cy={pupilY - 2.8} r="2.03" fill="#fff" />
                 <circle cx={pupilX + 2.4} cy={pupilY + 2.2} r="1.05" fill="#fff" />
               </g>
