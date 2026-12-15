@@ -2,7 +2,7 @@ import type { Article, LawDoc, Unit } from '../core/types';
 import { canTrainArticle, type Target } from './generators';
 import { legalContrastsOf } from './synonyms';
 import { fold, normAnswer } from './text';
-import { fitsTarget, isGenericTarget } from './blankQuality';
+import { agreesWithArticle, fitsTarget, isGenericTarget } from './blankQuality';
 
 const removed = /^[\s()–—.,;:[\]]*(?:(?:revogad|vetad|suprimid)[oa]s?|sem efeito|vide)[\s()–—.,;:[\]]*$/iu;
 
@@ -98,7 +98,7 @@ const phrase = /(?:dignidade da pessoa humana|valores sociais do trabalho|livre 
 function formOf(text: string, before: string): Form {
   const key = fold(text);
   if (key.endsWith('mente')) return 'adv';
-  if (/ndo(?:-(?:o|a|os|as|se|lhe|lhes))?$/u.test(key)) return 'ger';
+  if (/(?:a|e|i)ndo(?:-(?:o|a|os|as|se|lhe|lhes))?$/u.test(key)) return 'ger';
   if (/^(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|mil)$/u.test(key)) return 'amount';
   if (/^(?:metade|terco|tercos)$/u.test(key)) return 'fraction';
   if (/rão$/iu.test(text)) return 'futurePl';
@@ -111,7 +111,7 @@ function formOf(text: string, before: string): Form {
   if (/(?:ad|id|iv|ori|ari)[oa]s?$/u.test(key)) {
     return key.endsWith('as') ? 'fAdjs' : key.endsWith('os') ? 'mAdjs' : key.endsWith('a') ? 'fAdj' : 'mAdj';
   }
-  if (/(?:[ai]r|er)$/u.test(key) && !/\b(?:em|com|de|por)\s+$/u.test(before)) return 'verb';
+  if (/(?:[ai]r|er)$/u.test(key) && !/(?:poder|mulher|carater|qualquer|regular|particular|titular|familiar|militar)$/u.test(key) && !/\b(?:em|com|de|por)\s+$/u.test(before)) return 'verb';
   return key.endsWith('as') ? 'fs' : key.endsWith('s') ? 'ms' : key.endsWith('a') ? 'f' : 'm';
 }
 
@@ -123,10 +123,10 @@ function fragments(unit: Unit) {
   const parts = [...unit.t.matchAll(phrase), ...unit.t.matchAll(words)].flatMap((match): Fragment[] => {
     const text = match[0];
     const key = fold(text);
-    const contrast = contrasts[key] ?? legalContrastsOf(text);
+    const contrast = contrasts[key] ?? legalContrastsOf(text, unit.t);
     const isNumber = /^\d/u.test(text);
-    if (!shortAnswer(text) || (stop.has(key) && !contrast.length) || (!isNumber && key.length < 3 && !contrast.length)) return [];
-    if (isGenericTarget(text) && (!contrast.length || key === 'nao')) return [];
+    if (!shortAnswer(text) || (!isNumber && key.length < 3 && !contrast.length)) return [];
+    if (isGenericTarget(text) || stop.has(key) || /^[IVXLCDM]+$/u.test(text)) return [];
     const before = unit.t.slice(Math.max(0, match.index - 20), match.index);
     const citation = isNumber && /(?:arts?\.|§|n[.°º]|lei)\s*$/iu.test(before);
     const form = formOf(text, before);
@@ -188,11 +188,18 @@ function closeNumbers(text: string) {
 }
 
 /** Completa o banco por dispositivo com termos da mesma função e contexto próximo. */
+const cached = new WeakMap<LawDoc, WeakMap<Unit, QuestionTarget[]>>();
 export function contextualTargets(law: LawDoc, art: Article, unit: Unit): QuestionTarget[] {
+  let byUnit = cached.get(law);
+  if (!byUnit) cached.set(law, byUnit = new WeakMap());
+  const saved = byUnit.get(unit);
+  if (saved) return saved;
   const strict = buildContextual(law, art, unit, true);
   // Dispositivos curtíssimos ("cruéis;", "termo;") podem não ter alternativa da mesma forma: aceita as demais.
-  return strict.some(({ choices }) => choices.length >= 2) ? strict.filter(({ choices }) => choices.length >= 2)
+  const result = strict.some(({ choices }) => choices.length >= 2) ? strict.filter(({ choices }) => choices.length >= 2)
     : buildContextual(law, art, unit, false).filter(({ choices }) => choices.length >= 1);
+  byUnit.set(unit, result);
+  return result;
 }
 
 /** Termos com a mesma terminação (particípio com particípio, -ção com -ção) soam mais plausíveis. */
@@ -215,23 +222,26 @@ function buildContextual(law: LawDoc, art: Article, unit: Unit, strictForm: bool
     // Gerúndios mantêm o pronome do alvo ("fabricando-os" → "adulterando-os").
     const clitic = part.form === 'ger' ? /-\p{L}+$/u.exec(part.text)?.[0] ?? '' : '';
     const lexicon = part.form === 'ger' ? vocabulary.ger.map((verb) => verb + clitic) : vocabulary[part.form];
-    const pool = [...part.contrast, ...numbers, ...peerTerms, ...lexicon];
+    const pool = numbers.length >= 4 ? numbers : [...part.contrast, ...numbers, ...peerTerms, ...lexicon];
     const choices: string[] = [];
+    const before = unit.t.slice(0, part.start);
     // Primeiro as alternativas da mesma forma; se faltarem para 5 opções, completa com as demais.
     let strong = 0;
     for (const relaxed of strictForm ? [false, true] : [true]) {
       for (const candidate of pool) {
-        if (choices.length === 5) break;
+        if (choices.length === 7) break;
         const key = normAnswer(candidate);
         if (!key || seen.has(key) || !shortAnswer(candidate)) continue;
+        if (!relaxed && !agreesWithArticle(before, part.text, candidate)) continue;
+        if (!relaxed && !part.contrast.includes(candidate) && !numbers.length && formOf(candidate, '') !== part.form) continue;
         if (!relaxed && !fitsTarget(part.text, candidate, true, !part.contrast.includes(candidate))) continue;
         if (relaxed && strictForm && choices.length >= 4) break;
         seen.add(key);
-        choices.push(/^\p{Lu}/u.test(part.text) ? candidate.charAt(0).toUpperCase() + candidate.slice(1) : candidate);
+        choices.push(/^\p{Lu}/u.test(part.text) ? candidate.charAt(0).toUpperCase() + candidate.slice(1) : candidate.charAt(0).toLowerCase() + candidate.slice(1));
       }
       if (!relaxed) strong = choices.length;
       if (choices.length >= 4) break;
     }
-    return { strong: strictForm ? strong : undefined, target: { text: part.text, start: part.start, dim: unit.k === 'pena' ? 'penas' as const : 'literal' as const, priority: 1 }, choices };
+    return { strong, target: { text: part.text, start: part.start, dim: unit.k === 'pena' ? 'penas' as const : 'literal' as const, priority: 1 }, choices };
   });
 }

@@ -401,12 +401,15 @@ const FIGURATIVE: [string, string, string[]][] = [
 
 const COHESION: [string, string][] = [['o perito', 'a testemunha'], ['o juiz', 'o promotor'], ['a defensora', 'a advogada'], ['o recurso', 'a apelação']];
 
+// “Se” exige outro tempo verbal nessa moldura. “Mas” não admite a vírgula logo após.
+const connectors = (rel: Relation) => RELATIONS[rel].filter(word => word !== 'se' && word !== 'mas');
+
 const semantica: Rule[] = [
   { id: 'conector-escolha', topic: 'semantica', title: 'Conectores e relações de sentido', make: (r) => {
     const frame = pick(r, CONNECTOR_FRAMES);
-    const right = pick(r, RELATIONS[frame.rel]);
+    const right = pick(r, connectors(frame.rel));
     const first = frame.text.startsWith('___');
-    const distractors = frame.wrong.flatMap((rel) => shuffle([...RELATIONS[rel]], r).slice(0, frame.wrong.length === 1 ? 3 : 2)).slice(0, 4);
+    const distractors = frame.wrong.flatMap((rel) => shuffle(connectors(rel), r).slice(0, frame.wrong.length === 1 ? 3 : 2)).slice(0, 4);
     const shape = (word: string) => first ? cap(word) : word;
     const explain: Record<Relation, string> = {
       concessão: 'A concessão apresenta um fato contrário que não impede o principal.', oposição: 'As adversativas contrapõem ideias.',
@@ -418,7 +421,7 @@ const semantica: Rule[] = [
   } },
   { id: 'conector-valor', topic: 'semantica', title: 'Valor semântico do conector', make: (r) => {
     const frame = pick(r, CONNECTOR_FRAMES);
-    const right = pick(r, RELATIONS[frame.rel]);
+    const right = pick(r, connectors(frame.rel));
     const filled = frame.text.replace('___', frame.text.startsWith('___') ? cap(right) : right);
     const distractors = shuffle((Object.keys(RELATIONS) as Relation[]).filter((rel) => rel !== frame.rel), r).slice(0, 3);
     return { prompt: `Em "${filled}", o conector "${right}" expressa ideia de`, answer: frame.rel, distractors,
@@ -506,9 +509,16 @@ export async function buildGrammarSession(topic: GramTopic | undefined, seed: st
   const now = new Date();
   const items: Exercise[] = [];
   const used = new Set<string>();
+  const seenPrompts = new Set<string>();
   const push = (key: string) => {
     const exercise = grammarExercise(key);
-    if (exercise && !used.has(key) && allowed.has(key.split(':')[1])) { used.add(key); items.push(exercise); }
+    if (!exercise || used.has(key) || !allowed.has(key.split(':')[1])) return;
+    // Uma semente diferente pode produzir exatamente a mesma frase.
+    const identity = JSON.stringify([exercise.prompt, exercise.options?.find(o => o.correct)?.text]);
+    if (seenPrompts.has(identity)) return;
+    used.add(key);
+    seenPrompts.add(identity);
+    items.push(exercise);
   };
   // Revisões vencidas e erros mais recentes (até metade da rodada).
   const latest = new Map<string, boolean>();
@@ -517,7 +527,8 @@ export async function buildGrammarSession(topic: GramTopic | undefined, seed: st
   for (const key of shuffle([...new Set(retry)], random)) { if (items.length >= Math.floor(size / 2)) break; push(key); }
   // Regras ordenadas por necessidade: nunca vistas e com mais erros primeiro.
   const score = (id: string) => { const s = byRule.get(id); if (!s) return 3 + random(); return s.wrong * 2 - s.right + (s.last === false ? 3 : 0) + random(); };
-  const ranked = [...rules].sort((a, b) => score(b.id) - score(a.id));
+  const ranked = rules.map(rule => ({ rule, weight: score(rule.id) }))
+    .sort((a, b) => b.weight - a.weight).map(entry => entry.rule);
   const queues = new Map<GramTopic, Rule[]>();
   for (const rule of ranked) queues.set(rule.topic, [...queues.get(rule.topic) ?? [], rule]);
   let round = 0;

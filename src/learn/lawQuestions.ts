@@ -1,10 +1,11 @@
 import type { Article, LawDoc, Unit } from '../core/types';
-import { buildRead, canTrainArticle, clozeStem, contextualAlternatives, findTargets, literalPrompt, unitContext, unitPath, whereOf, type Exercise, type Target } from './generators';
-import { contextualTargets, hasProvisionText, provisionUnits, relatedProvisions, shortAnswer, type QuestionTarget } from './provisions';
+import { buildRead, canTrainArticle, clozeStem, contextualAlternatives, findTargets, literalPrompt, unitContext, whereOf, type Exercise, type Target } from './generators';
+import { contextualTargets, hasProvisionText, provisionUnits, shortAnswer, type QuestionTarget } from './provisions';
 import { legalContrastsOf } from './synonyms';
 import { amountAlternatives, findLegalAmounts } from './thresholds';
 import { fold, normAnswer, rng, shuffle } from './text';
-import { isGenericTarget, phraseTargets } from './blankQuality';
+import { agreesWithArticle, isGenericTarget } from './blankQuality';
+import { phraseTargets, topicKey } from './contrasts';
 
 const REVIEWED = `
 cf.1.cpt|união indissolúvel|união dissolúvel|associação confederativa|aliança federativa
@@ -28,6 +29,7 @@ res850.9.i2|Presidência do Tribunal de Justiça|Corregedoria Geral da Justiça|
 res850.9.i3|gabinetes|cartórios|juizados especiais|secretarias
 res850.9.i3|imediatamente superior|imediatamente inferior|mais próximo|exatamente igual
 ritjsp.10.p1|convocar|realizar|homologar|anular
+cf.37.i16.b|qualquer natureza|natureza técnica|natureza científica|natureza administrativa|natureza permanente
 cf.5.i54|devido processo legal|contraditório|juízo natural|duplo grau de jurisdição
 cf.5.i54|liberdade|cidadania|nacionalidade|intimidade
 cpc.300.cpt|probabilidade do direito|certeza do direito|verossimilhança dos fatos|prova incontroversa
@@ -72,25 +74,27 @@ export function questionTargets(law: LawDoc, unit: Unit): QuestionTarget[] {
   const authored = (reviewed.get(unit.id) ?? []).flatMap(([answer, ...choices]) => exactTarget(unit, answer, choices, 6) ?? []);
   const extracted = findTargets(unit).filter((target) => target.kind !== 'pena');
   const additional = [...unit.t.matchAll(/[\p{L}][\p{L}-]+/gu)].flatMap((match): Target[] => {
-    const choices = [...legalContrastsOf(match[0])];
-    if (choices.length < 2 || choices.some((choice) => /\d/.test(choice)) || /^(?:pode|podem|poderao?|dois|duas|tres|seis|quinze|noventa|metade)$/u.test(fold(match[0]))) return [];
+    const choices = [...legalContrastsOf(match[0], unit.t)];
+    if (choices.length < 2 || choices.some((choice) => /\d/.test(choice)) || /^(?:pode|podem|poderao?|dois|duas|tres|quatro|cinco|seis|quinze|noventa|metade)$/u.test(fold(match[0]))) return [];
     return [{ text: match[0], start: match.index, dim: 'literal', choices, priority: 1 }];
   });
   const inlineSanction = /(?:^|[.;–:]\s*)(?:Pena\s*[-–:]|reclusão,\s*de |detenção,\s*de )|\b(?:incorre|incorrerá)\s+na\s+pena\s+de\b/iu.exec(unit.t);
-  const phrases = phraseTargets(unit);
-  const candidates = [...authored, ...extracted, ...phrases, ...additional]
+  const phrases = phraseTargets(unit.t);
+  const candidates = [...authored, ...phrases, ...extracted, ...additional]
     .filter((target) => !inlineSanction || target.start < inlineSanction.index)
     // Palavras genéricas não viram lacuna, salvo quando revisadas manualmente.
     .filter((target) => target.priority === 6 || target.amount || !isGenericTarget(target.text))
     // Uma palavra já coberta por expressão de 2 palavras (ex.: "privada" em "propriedade privada") cede lugar a ela.
-    .filter((target) => target.priority === 6 || phrases.includes(target as never) || !phrases.some((phrase) => overlap(phrase, target) && (target.priority ?? 0) < 3));
+    .filter((target) => target.priority === 6 || phrases.includes(target) || !phrases.some((phrase) => overlap(phrase, target) && (target.priority ?? 0) < 3));
   const positions = new Set<string>();
   const targets = candidates.flatMap((target) => {
     const point = `${target.start}:${target.text}`;
     if (!shortAnswer(target.text) || positions.has(point) || (target.priority !== 6 && authored.some((entry) => overlap(entry, target)))) return [];
     const sentenceStart = target.start === 0 || /[.:;]\s*$/u.test(unit.t.slice(0, target.start));
     // Alternativas dos bancos revisados mantêm-se; só se exige a mesma maiúscula/minúscula da resposta.
+    const prefix = unit.t.slice(0, target.start);
     const choices = contextualAlternatives(law, target, unit.t).filter((choice) => shortAnswer(choice)
+      && (target.priority === 6 || target.amount || agreesWithArticle(prefix, target.text, choice))
       && (sentenceStart || !/^\p{L}/u.test(choice) || /^\p{Lu}/u.test(choice) === /^\p{Lu}/u.test(target.text)));
     if (!choices.length) return [];
     positions.add(point);
@@ -99,8 +103,6 @@ export function questionTargets(law: LawDoc, unit: Unit): QuestionTarget[] {
   byUnit.set(unit, targets);
   return targets;
 }
-
-const importance = ({ target }: QuestionTarget) => target.amount ? 7 : target.priority ?? 0;
 
 function sanctionTargets(unit: Unit): QuestionTarget[] {
   const amounts: QuestionTarget[] = findLegalAmounts(unit.t).map((amount) => ({
@@ -117,11 +119,104 @@ function sanctionTargets(unit: Unit): QuestionTarget[] {
 
 const mainTargets = (law: LawDoc, unit: Unit) => unit.k === 'pena' ? sanctionTargets(unit) : questionTargets(law, unit);
 
-export function pickProvisionTarget(law: LawDoc, art: Article, unit: Unit, choicesNeeded = 1): QuestionTarget | undefined {
+
+// A janela pertence à rodada. Não compartilhar entre perfis nem gravar no banco.
+export class RecentTopics {
+  private window: string[][] = [];
+  private previous = new Map<string, string[]>();
+  constructor(history: Iterable<{ unitId?: string; lastBlanks?: string[] }> = []) {
+    for (const { unitId, lastBlanks } of history) {
+      if (unitId && Array.isArray(lastBlanks)) this.previous.set(unitId, lastBlanks.filter(t => typeof t === 'string').map(topicKey));
+    }
+  }
+  remember(ex: Pick<Exercise, 'unitId' | 'answer' | 'blanks'>) {
+    if (!ex.unitId || !ex.answer || (!ex.blanks && !shortAnswer(ex.answer))) return;
+    const keys = ex.blanks?.map(b => topicKey(b.answer)) ?? [topicKey(ex.answer)];
+    this.window.push(keys);
+    this.previous.set(ex.unitId, keys);
+    if (this.window.length > 8) this.window.shift();
+  }
+  has(key: string, unitId: string) {
+    return this.previous.get(unitId)?.includes(key) || this.window.some(row => row.includes(key));
+  }
+}
+
+const frequency = new WeakMap<Article, Map<string, number>>();
+function articleFrequency(art: Article) {
+  let counts = frequency.get(art);
+  if (counts) return counts;
+  counts = new Map<string, number>();
+  for (const u of provisionUnits(art)) {
+    for (const word of new Set((u.t.match(/[\p{L}-]+/gu) ?? []).map(topicKey))) {
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  frequency.set(art, counts);
+  return counts;
+}
+
+const common = /^(?:federal|estadual|municipal|distrital|public[oa]|privad[oa]|servidor|cargo|emprego|direito|social|poder|judicial|administrativ[oa]|administracao|diret[oa]|indiret[oa]|servico|prazo|previst[oa]|estabelecid[oa]|podera|poderao|devera|deverao|podem|pode|deve|devem|concurso publico|cargo efetivo)$/u;
+const content = /(?:ções|ção|são|sões|dades?|ências?|âncias?|mentos?|uras?|tudes?|agem|agens|ez|ias?|mente)$/iu;
+
+function ranked(law: LawDoc, art: Article, unit: Unit, seed: string, needed: number, recent?: RecentTopics, dim?: Target['dim']) {
+  const r = rng('foco:' + unit.id + ':' + seed);
+  const main = mainTargets(law, unit);
+  const counts = articleFrequency(art);
+  const options = [...main];
+  // Os recortes automáticos nunca devem separar o numeral de sua unidade ou do valor por extenso.
+  if (unit.k !== 'pena' || !main.some(entry => entry.choices.length >= needed)) {
+    for (const entry of contextualTargets(law, art, unit)) {
+      if (!main.some(({ target, choices }) => overlap(target, entry.target) && (target.amount || choices.length >= needed))) options.push(entry);
+    }
+  }
+  const scored = options.flatMap((entry, i) => {
+    const { target, strong, choices } = entry;
+    if (choices.length < needed || (dim && target.dim !== dim)) return [];
+    const key = topicKey(target.text);
+    const plain = i >= main.length;
+    const specific = target.amount || target.priority === 6 || (unit.k === 'pena' && !plain);
+    const weak = plain && (!strong || strong < needed);
+    const repeated = (counts.get(key) ?? 0) - 1;
+    const position = unit.t.slice(0, target.start);
+    const citation = /(?:arts?\.|§|n[.°º]|lei)\s*$/iu.test(position);
+    const echoed = unit.t.toLowerCase().indexOf(target.text.toLowerCase(), target.start + target.text.length) >= 0
+      || position.toLowerCase().includes(target.text.toLowerCase());
+    let score = target.amount ? 27 : target.priority === 6 ? 20 : unit.k === 'pena' ? 18
+      : plain ? (content.test(target.text) ? 4 : 1) : target.priority === 3 ? 10 : 7;
+    if (!specific) {
+      if (isGenericTarget(target.text) || citation || (plain && /^(?:\d|[IVXLCDM]+$)/u.test(target.text))) score -= 22;
+      if (common.test(key)) score -= 8;
+      if (/^(?:deixar|relativ[oa]|diretamente|referid[oa]|decorrente|determinad[oa]|possivel|ulterior|nosso|consequente|qualquer)$/u.test(key)) score -= 7;
+      if (key === 'recurso' && !/(?:apelação|agravo|interpos|recorr|tribunal|cabível)/iu.test(unit.t)) score -= 5;
+      if (/Distrito\s+$/u.test(position) && key === 'federal') score -= 18;
+      if (/^(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cento|mil)$/u.test(fold(target.text))) score -= 18;
+      if (['uniao', 'estado', 'municipio', 'distrito', 'constituicao'].includes(key)) score -= 6;
+      if (weak) score -= 10;
+      if (echoed) score -= 8;
+      if (repeated >= 2) score -= Math.min(6, repeated);
+      if (recent?.has(key, unit.id)) score -= 11;
+      if (choices.length < 2 && target.dim !== 'excecoes') score -= 2;
+    }
+    return [{ entry, score, rank: score + r() * 8 }];
+  });
+  return scored.sort((a, b) => b.rank - a.rank);
+}
+
+function distractors(entry: QuestionTarget, needed: number, r: () => number, excluded = new Set<string>()) {
+  const pool = entry.choices.filter(c => !excluded.has(normAnswer(c)));
+  // Conservar a precedência das alternativas compatíveis e dos valores mais próximos.
+  const strong = entry.choices.slice(0, entry.strong ?? entry.choices.length).filter(c => !excluded.has(normAnswer(c)));
+  const best = strong.length >= needed ? strong : pool;
+  const candidates = best.slice(0, entry.target.amount ? 6 : 7);
+  // Manter os dois limites próximos evita que o valor correto seja sempre um extremo.
+  if (entry.target.amount) return [...shuffle(candidates.slice(0, 2), r), ...shuffle(candidates.slice(2), r)];
+  return shuffle(candidates, r);
+}
+
+export function pickProvisionTarget(law: LawDoc, art: Article, unit: Unit, choicesNeeded = 1, seed = '', recent?: RecentTopics, dim?: Target['dim']): QuestionTarget | undefined {
   if (!canTrainArticle(art) || !hasProvisionText(unit)) return;
-  const main = [...mainTargets(law, unit)].sort((a, b) => importance(b) - importance(a));
-  const suitable = main.find(({ choices }) => choices.length >= choicesNeeded);
-  return suitable ?? contextualTargets(law, art, unit).find(({ choices }) => choices.length >= choicesNeeded);
+  const top = ranked(law, art, unit, seed, choicesNeeded, recent, dim)[0]?.entry;
+  if (top) return { ...top, choices: distractors(top, choicesNeeded, rng(unit.id + ':' + seed)) };
 }
 
 function briefStem(art: Article, unit: Unit, target: Target) {
@@ -141,80 +236,65 @@ function briefStem(art: Article, unit: Unit, target: Target) {
   ];
 }
 
-export function buildMemory(law: LawDoc, art: Article, unit: Unit, stage: number, seed: string, quick = false): Exercise | null {
+export function buildMemory(law: LawDoc, art: Article, unit: Unit, stage: number, seed: string, quick = false, recent?: RecentTopics, retryTarget?: string): Exercise | null {
   if (!canTrainArticle(art) || !hasProvisionText(unit)) return null;
   const r = rng(`lacunas:${unit.id}:${seed}`);
   const main = mainTargets(law, unit);
-  const candidates = shuffle(main, r).sort((a, b) => importance(b) - importance(a));
   const chosen: QuestionTarget[] = [];
-  // As lacunas não podem apagar o dispositivo: no máximo cerca de 40% das palavras ficam ocultas.
   const wordCount = (text: string) => text.match(/[\p{L}\d]+/gu)?.length ?? 0;
-  // Na pena, espécie e limites são justamente o que se cobra: o limite não se aplica.
-  const budget = unit.k === 'pena' ? Infinity : Math.max(1, Math.floor(wordCount(unit.t) * 0.4));
-  const select = (possible: QuestionTarget[], limit: number) => {
-    for (const entry of possible) {
-      if (chosen.length >= limit) break;
-      const hiddenWords = chosen.reduce((n, { target }) => n + wordCount(target.text), 0) + wordCount(entry.target.text);
-      if (chosen.length && hiddenWords > budget) continue;
-      if (!chosen.some(({ target }) => overlap(target, entry.target) || normAnswer(target.text) === normAnswer(entry.target.text))) chosen.push(entry);
-    }
-  };
-  // Trechos longos (18+ palavras) e penas (espécie e limites) pedem três lacunas; curtos, até duas.
-  const goal = quick ? 1 : unit.k === 'pena' || wordCount(unit.t) >= 18 ? 3 : 2;
-  select(candidates, goal);
-  // Cada questão trata de um só dispositivo: quando o trecho é curto, basta uma lacuna. Antes, a falta de
-  // segunda lacuna puxava outro dispositivo para a mesma tela, o que misturava caput e inciso e repetia trechos.
-  if (chosen.length < goal) select(contextualTargets(law, art, unit), goal);
-  const minimum = 1;
+  const length = wordCount(unit.t);
+  const budget = unit.k === 'pena' ? Infinity : Math.max(1, Math.floor(length * 0.4));
+  const goal = quick ? 1 : unit.k === 'pena' || length >= 18 ? 3 : 2;
+  let hidden = 0;
+  const candidates = ranked(law, art, unit, seed, 1, recent);
+  if (retryTarget) {
+    const index = candidates.findIndex(({ entry }) => entry.target.text === retryTarget);
+    if (index > 0) candidates.unshift(...candidates.splice(index, 1));
+  }
+  for (const { entry, score } of candidates) {
+    if (chosen.length >= goal) break;
+    const { target } = entry;
+    const size = wordCount(target.text);
+    // É melhor manter o contexto visível do que completar a cota com palavras de apoio.
+    if (chosen.length && (score < 5 || hidden + size > budget)) continue;
+    if (chosen.length === 2 && score < 15 && r() < 0.45) break;
+    if (chosen.some(other => overlap(other.target, target) || topicKey(other.target.text) === topicKey(target.text))) continue;
+    const group = [...chosen, entry];
+    const answers = new Set(group.map(e => normAnswer(e.target.text)));
+    if (group.some(e => !e.choices.some(c => !answers.has(normAnswer(c))))) continue;
+    chosen.push(entry);
+    hidden += size;
+  }
   if (!chosen.length) return null;
   const dim = unit.k === 'pena' ? 'penas' : main.length && main.every(({ target }) => target.dim === 'prazos') ? 'prazos' : 'literal';
   const key = `L:${unit.id}:${dim}`;
   const base = { key, lawId: law.id, articleId: art.id, unitId: unit.id, dim: dim as Target['dim'], family: 'literal' as const,
-    stage, where: whereOf(law, art, unit), priority: chosen[0].target.priority };
+    stage, where: whereOf(law, art, unit), priority: chosen[0].target.priority ?? 1 };
   if (quick) {
-    const [{ target, choices }] = chosen;
+    const [{ target }] = chosen;
+    const choices = distractors(chosen[0], 1, r);
     const options = shuffle([{ id: 'ok', text: target.text, correct: true },
       ...choices.slice(0, 3).map((text, i) => ({ id: `d${i}`, text, correct: false }))], r);
     return { ...base, stem: briefStem(art, unit, target), kind: 'cloze-mc', prompt: literalPrompt(target), answer: target.text, options, expectedMs: 10_000 };
   }
-  const companion = chosen.length < minimum ? companionFor(law, art, unit, chosen[0].target) : undefined;
-  if (chosen.length < minimum && !companion) return null;
   chosen.sort((a, b) => a.target.start - b.target.start);
   const stem = clozeStem(art, unit, chosen.map(({ target }) => target));
-  if (companion) {
-    const extraStem = clozeStem(companion.art, companion.unit, [companion.extra.target]);
-    extraStem[0].t = unitPath(companion.art, companion.unit) + ' ';
-    stem.push({ t: '\n\n' }, ...extraStem);
-    chosen.push(companion.extra);
-  }
-  // Alternativas de outra classe ("funcionário" para um particípio) facilitam: só entram se faltarem plausíveis.
-  // A alternativa de uma lacuna não pode ser a resposta de outra (ex.: "degradante" como opção de "desumano").
   const answers = new Set(chosen.map(({ target }) => normAnswer(target.text)));
-  const blanks = chosen.map(({ target, choices, strong }) => ({
-    answer: target.text,
-    options: shuffle([target.text, ...choices.filter((c) => !answers.has(normAnswer(c))).slice(0, strong !== undefined && strong >= 2 ? Math.min(4, strong) : 4)], r),
+  const blanks = chosen.map(entry => ({
+    answer: entry.target.text,
+    options: shuffle([entry.target.text, ...distractors(entry, 1, r, answers).slice(0, 4)], r),
   }));
-  return { ...base, stem, context: companion ? undefined : unitContext(art, unit), kind: 'cloze-multi', blanks, companionUnitId: companion?.unit.id,
-    prompt: unit.k === 'pena' && !companion ? 'Complete os elementos da sanção.' : prompts[Math.floor(r() * prompts.length)], answer: blanks.map(({ answer }) => answer).join(' | '),
+  return { ...base, stem, context: unitContext(art, unit), kind: 'cloze-multi', blanks,
+    prompt: unit.k === 'pena' ? 'Complete os elementos da sanção.' : prompts[Math.floor(r() * prompts.length)], answer: blanks.map(({ answer }) => answer).join(' | '),
     expectedMs: blanks.length * 12_000 };
-}
-
-function companionFor(law: LawDoc, art: Article, unit: Unit, answered: Target) {
-  const excluded = normAnswer(answered.text);
-  for (const part of relatedProvisions(law, art, unit)) {
-    if ((unit.k === 'pena') !== (part.unit.k === 'pena')) continue;
-    const different = ({ target }: QuestionTarget) => normAnswer(target.text) !== excluded;
-    const extra = mainTargets(law, part.unit).find(different) ?? contextualTargets(law, part.art, part.unit).find(different);
-    if (extra) return { ...part, extra };
-  }
 }
 
 export function buildPenaltyQuestion(law: LawDoc, art: Article, unit: Unit, seed: string): Exercise | null {
   return unit.k === 'pena' ? buildMemory(law, art, unit, 1, seed) : null;
 }
 
-export function buildProvisionTyped(law: LawDoc, art: Article, unit: Unit, stage: number): Exercise | null {
-  const pick = pickProvisionTarget(law, art, unit);
+export function buildProvisionTyped(law: LawDoc, art: Article, unit: Unit, stage: number, seed = '', recent?: RecentTopics, dim?: Target['dim']): Exercise | null {
+  const pick = pickProvisionTarget(law, art, unit, 1, seed, recent, dim);
   if (!pick) return null;
   const { target } = pick;
   return { key: `L:${unit.id}:${target.dim}`, kind: 'cloze-type', family: 'literal', dim: target.dim,
@@ -223,8 +303,8 @@ export function buildProvisionTyped(law: LawDoc, art: Article, unit: Unit, stage
     answer: target.text, expectedMs: 25_000, priority: target.priority };
 }
 
-export function buildGuidedRead(law: LawDoc, art: Article) {
-  const focus = provisionUnits(art).flatMap((unit) => {
+export function buildGuidedRead(law: LawDoc, art: Article, checks?: Exercise[]) {
+  const focus = checks?.flatMap(ex => ex.unitId && ex.answer ? [{ unitId: ex.unitId, text: ex.answer }] : []) ?? provisionUnits(art).flatMap((unit) => {
     const pick = pickProvisionTarget(law, art, unit);
     return pick ? [{ unitId: unit.id, text: pick.target.text }] : [];
   });

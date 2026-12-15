@@ -244,3 +244,9 @@ it('registra o progresso da doutrina e refaz erros sem misturar questões de lei
   expect(secondBook.every((question) => question.doctrine?.source === COURSE_BOOKS.constitucional)).toBe(true);
   expect(await buildDoctrineSession({ ...book, filter: 'errors' }, 'c')).toEqual([]);
 });
+
+it('distribui os complementos entre os desafios de cada módulo', async () => {
+  const session = await buildDoctrineSession({ courseId: 'penal', book: 'organizacoes', moduleId: 'o01', filter: 'study' }, 'distribuição');
+  const prompts = session.flatMap(ex => ex.doctrineParts!.map(p => p.prompt));
+  expect(Math.max(...prompts.map(p => prompts.filter(other => other === p).length))).toBeLessThanOrEqual(3);
+});

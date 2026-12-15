@@ -40,3 +40,12 @@ describe('gerador gramatical', () => {
     expect(new Set(mixed.map((ex) => GRAM_RULES.find((r) => r.id === ex.key.split(':')[1])!.topic)).size).toBe(5);
   });
 });
+
+it('evita a repetição da mesma combinação de frase e resposta na rodada', async () => {
+  for (const topic of GRAM_TOPICS) {
+    const session = await buildGrammarSession(topic.id, 'rodada longa', 20);
+    const keys = session.map(item => [item.prompt, item.options!.find(o => o.correct)!.text].join('|'));
+    expect(session).toHaveLength(20);
+    expect(new Set(keys).size).toBe(session.length);
+  }
+});

@@ -48,6 +48,10 @@ export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'geral'; subject
     const next = engine.next(row.fsrs, now, grade);
     const stage = Math.max(0, Math.min(4, row.stage + (opts.stageDelta ?? (opts.correct ? 1 : -1))));
     const updated: CardRow = { ...row, fsrs: next.card, stage, correct: row.correct + (opts.correct ? 1 : 0), wrong: row.wrong + (opts.correct ? 0 : 1) };
+    if (opts.type.startsWith('cloze') || opts.type === 'case' || opts.type === 'simulado') {
+      const answers = opts.type === 'simulado' ? opts.target : opts.expected;
+      updated.lastBlanks = opts.correct ? answers?.split(' | ').filter(text => text.length <= 40).slice(0, 3) : undefined;
+    }
     await db.cards.put(updated);
     const reviewId = await db.reviews.add({ exam:opts.exam, subject:opts.subject, repeated:row.correct+row.wrong>0, cardId: row.id, articleId: row.articleId, unitId: row.unitId, dim: row.dim, type: opts.type, correct: opts.correct, rating: grade, at: now.getTime(), ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected, target: opts.target });
     // calibração: compara retenção prevista e acerto real nas revisões

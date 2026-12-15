@@ -3,8 +3,9 @@
 // e as alternativas são rubricas/penas REAIS de outros dispositivos do mesmo diploma.
 import type { Article, LawDoc, Unit } from '../core/types';
 import { canTrainArticle, clozeStem, contextualAlternatives, findTargets, unitContext, whereOf, type Exercise, type Option } from './generators';
-import { pickProvisionTarget } from './lawQuestions';
-import { fold, normAnswer, rng, shuffle } from './text';
+import { pickProvisionTarget, type RecentTopics } from './lawQuestions';
+import { relatedProvisions } from './provisions';
+import { normAnswer, rng, shuffle } from './text';
 
 const NOMES = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabriela', 'Heitor', 'Inês', 'João', 'Larissa', 'Marcos', 'Natália', 'Otávio', 'Paula', 'Rafael', 'Sílvia', 'Tiago'];
 const CONTEXTOS = [
@@ -14,23 +15,63 @@ const CONTEXTOS = [
   'Segundo a denúncia oferecida pelo Ministério Público, {nome} teria praticado esta conduta:',
 ];
 
-export function buildCaseForProvision(law: LawDoc, art: Article, unit: Unit, seed: string): Exercise | null {
-  const pick = pickProvisionTarget(law, art, unit, 4);
+// Quando só há opções de preenchimento fracas, usar redações reais de dispositivos
+// próximos. A referência vem na pergunta e a correção localiza cada alternativa.
+export function provisionOptions(law: LawDoc, art: Article, unit: Unit, seed: string): Option[] | undefined {
+  if (unit.t.length > 300 || unit.k === 'txt') return;
+  const random = rng('trechos:' + unit.id + ':' + seed);
+  const original = normAnswer(unit.t);
+  const seen = new Set([original]);
+  const peers = shuffle(relatedProvisions(law, art, unit), random)
+    .filter(part => part.unit.t.length <= 300 && part.unit.k !== 'txt' && part.unit.id !== unit.parent)
+    .sort((a, b) => Number(b.unit.k === unit.k) - Number(a.unit.k === unit.k)
+      || Number(b.art === art) - Number(a.art === art));
+  const wrong: Option[] = [];
+  for (const part of peers) {
+    const key = normAnswer(part.unit.t);
+    if (!key || seen.has(key) || original.includes(key) || key.includes(original)) continue;
+    seen.add(key);
+    wrong.push({ id: 'd' + wrong.length, text: part.unit.t, correct: false,
+      why: 'Este trecho pertence a ' + whereOf(law, part.art, part.unit) + '.' });
+    if (wrong.length === 4) break;
+  }
+  if (wrong.length < 4) return;
+  return shuffle([{ id: 'ok', text: unit.t, correct: true, why: 'É a redação de ' + whereOf(law, art, unit) + '.' }, ...wrong], random);
+}
+
+export function buildCaseForProvision(law: LawDoc, art: Article, unit: Unit, seed: string, recent?: RecentTopics): Exercise | null {
+  const pick = pickProvisionTarget(law, art, unit, 4, seed, recent);
+  const r = rng('caso:' + unit.id + ':' + seed);
+  const name = NOMES[Math.floor(r() * NOMES.length)];
+  const where = whereOf(law, art, unit);
+  const options = !pick || (pick.strong ?? 4) < 4 ? provisionOptions(law, art, unit, seed) : undefined;
+  if (options) {
+    return {
+      key: 'CPR:' + unit.id, kind: 'case', family: 'interpretacao', dim: unit.k === 'pena' ? 'penas' : 'aplicacao',
+      lawId: law.id, articleId: art.id, unitId: unit.id, stage: 1, where,
+      prompt: 'Qual trecho corresponde à referência indicada?',
+      context: [{ t: name + ' precisa corrigir uma citação. A referência é ' + where + '.' }],
+      stem: unitContext(art, unit), answer: unit.t, options, expectedMs: 40_000,
+    };
+  }
   if (!pick) return null;
   const { target, choices } = pick;
-  const r = rng(`caso:${unit.id}:${seed}`);
-  const name = NOMES[Math.floor(r() * NOMES.length)];
+  const situations = [
+    name + ' revisa uma minuta e precisa conferir a expressão usada em ' + where + '.',
+    'Ao comparar duas transcrições, ' + name + ' encontrou uma divergência no trecho destacado.',
+    'Uma citação ficou incompleta no parecer de ' + name + '. Confira a redação de ' + where + '.',
+  ];
   const situation = unit.k === 'pena'
-    ? `${name} foi condenado pela conduta prevista neste dispositivo. A defesa e a acusação discordam sobre a sanção aplicável.`
-    : target.amount?.kind === 'prazo' ? `${name} precisa cumprir a providência descrita abaixo. As partes divergem sobre o prazo previsto em lei.`
-    : target.amount ? `${name} está em uma das situações descritas abaixo. Há divergência quanto ao parâmetro numérico que a lei manda observar.`
-      : `${name} está em uma das situações descritas no dispositivo. Há divergência sobre qual previsão legal se aplica ao caso.`;
+    ? 'Ao examinar a condenação de ' + name + ', a defesa precisa conferir a sanção prevista no dispositivo.'
+    : target.amount?.kind === 'prazo' ? name + ' precisa conferir o período previsto na norma antes de concluir o cálculo.'
+    : target.amount ? name + ' encontrou valores divergentes e precisa conferir o parâmetro previsto na norma.'
+      : situations[Math.floor(r() * situations.length)];
   const stem = [...unitContext(art, unit), ...clozeStem(art, unit, [target])].map((part) =>
     part.blank ? { t: '________' } : part);
   return {
     key: `CPR:${unit.id}`, kind: 'case', family: 'interpretacao', dim: unit.k === 'pena' ? 'penas' : 'aplicacao',
     lawId: law.id, articleId: art.id, unitId: unit.id, stage: 1, where: whereOf(law, art, unit),
-    prompt: 'Qual alternativa resolve a divergência de acordo com o dispositivo?',
+    prompt: 'Qual expressão completa o trecho exatamente como consta no dispositivo?',
     context: [{ t: situation }], stem, answer: target.text, expectedMs: 36_000, priority: target.priority,
     options: shuffle([
       { id: 'ok', text: target.text, correct: true, why: 'É a previsão expressa para a situação descrita.' },
@@ -56,7 +97,7 @@ export function buildCaseIdentify(law: LawDoc, art: Article, seed = ''): Exercis
   const r = rng(`CI:${art.id}:${seed}`);
   const idx = law.articles.indexOf(art);
   const terms = legalTerms(art);
-  const related = law.articles.slice(Math.max(0, idx - 40), idx + 41).filter((a) => eligible(a) && fold(a.rub!) !== fold(art.rub!));
+  const related = law.articles.slice(Math.max(0, idx - 40), idx + 41).filter((a) => eligible(a) && normAnswer(a.rub!) !== normAnswer(art.rub!));
   const prioritized = shuffle(related, r).map((candidate) => ({
     title: candidate.rub!,
     score: (art.h && art.h === candidate.h ? 4 : 0) + [...legalTerms(candidate)].filter((term) => terms.has(term)).length,

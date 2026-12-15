@@ -269,7 +269,8 @@ describe('retomada da sequência de artigos', () => {
       expect(restored?.items.slice(0, first.length)).toEqual(first);
       expect(restored?.items[first.length]).toMatchObject({ unitId: 'cpp.240.p1.a', kind: 'cloze-multi' });
       // "prender criminosos": uma lacuna só (até 40% das palavras), sem puxar outro dispositivo para a tela.
-      expect(restored?.items[first.length].blanks?.map(({ answer }) => answer)).toEqual(['criminosos']);
+      expect(restored?.items[first.length].blanks).toHaveLength(1);
+      expect(['prender', 'criminosos']).toContain(restored?.items[first.length].blanks?.[0].answer);
       expect(restored?.items.slice(first.length + 1)).toEqual(next);
     } finally { await saveSession(previous); }
   });
@@ -532,7 +533,9 @@ it('gera casos práticos, leitura com pontos-chave, Relâmpago e Memorizar Guiad
   const cases = await buildSession(planToConfig({ scope, mode: 'casos', minutes: 5 }, { articleIds: ['cp.293'] }), false);
   expect(cases.items[0]).toMatchObject({ conceptId: 'lex-caso-cp.293', kind: 'concept' });
   const reading = await buildSession({ ...guided, mode: 'aprender' }, false);
-  expect(reading.items[0]).toMatchObject({ kind: 'read', readingFocus: expect.arrayContaining([{ unitId: 'cp.293.cpt', text: 'Falsificar' }]) });
+  const firstCheck = reading.items.find(item => item.unitId === 'cp.293.cpt')!;
+  expect(['Falsificar', 'fabricando-os', 'alterando-os']).toContain(firstCheck.answer);
+  expect(reading.items[0]).toMatchObject({ kind: 'read', readingFocus: expect.arrayContaining([{ unitId: 'cp.293.cpt', text: firstCheck.answer }]) });
   const blitz = await buildSession(planToConfig({ scope, mode: 'relampago', minutes: 5 }), false);
   expect(blitz.items).toHaveLength(20);
   expect(blitz.items.every(({ kind, expectedMs }) => kind === 'cloze-mc' && expectedMs === 10_000)).toBe(true);
