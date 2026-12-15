@@ -3,7 +3,7 @@ import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { db, type ReviewRow } from '../data/db';
 import type { DoctrinePart, Exercise } from './generators';
 import { isDue } from './scheduler';
-import { fold, rng, shuffle } from './text';
+import { rng, shuffle } from './text';
 
 export const DOCTRINE_BATCH_SIZE = 8;
 export type DoctrineFilter = 'study' | 'errors' | 'due';
@@ -42,17 +42,17 @@ function questionPart({ question, key }: (typeof currentCards)[number], seed: st
   return { prompt: question.prompt, options };
 }
 
-const topicWords = (text: string) => new Set(fold(text).match(/\b[a-z]{5,}\b/g) ?? []);
+// Distribuir as perguntas complementares pelo módulo. Assim, uma mesma pergunta não
+// acaba como complemento de quase todas as outras só por repetir palavras do enunciado.
+// A distância entre os pares é estável para refazer o mesmo desafio após um erro.
 function companionQuestions(card: (typeof currentCards)[number]) {
   const module = byModule.get(card.course.id + ':' + card.module.id) ?? [];
-  const words = topicWords(card.question.prompt);
-  // Repetir o desafio mantém o mesmo conteúdo para revisar o erro cometido.
-  const random = rng(card.key + ':parts');
-  const peers = module.length >= 3 ? module : currentCards.filter((peer) => peer.course.id === card.course.id && peer.book === card.book);
-  return peers.filter((peer) => peer.key !== card.key).map((peer) => ({
-    peer, rank: (peer.module === card.module ? 5 : 0)
-      + [...topicWords(peer.question.prompt)].filter((word) => words.has(word)).length + random(),
-  })).sort((a, b) => b.rank - a.rank).slice(0, 2).map(({ peer }) => peer);
+  const peers = module.length >= 3 ? module : currentCards.filter(peer => peer.course.id === card.course.id && peer.book === card.book);
+  const start = peers.indexOf(card);
+  if (peers.length < 3) return peers.filter(peer => peer !== card);
+  const first = Math.floor(peers.length / 3);
+  const second = Math.floor(2 * peers.length / 3) + Number(peers.length > 3 && peers.length % 3 === 0);
+  return [first, second].map(offset => peers[(start + offset) % peers.length]);
 }
 
 export function doctrinePlannerGroups(courseId: string, unit: 'questions' | 'modules') {

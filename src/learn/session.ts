@@ -4,7 +4,7 @@ import { db, kvGet, type CardRow, type Dim, type ReviewRow } from '../data/db';
 import { coverage, ensureLaws, getArticle, getLaw, getUnit, lawIdOf } from '../data/corpus';
 import { buildLiteral, buildOrder, buildRubric, buildWhich, canTrainArticle, findTargets, type Exercise } from './generators';
 import { buildCaseForProvision, buildCaseIdentify, buildCasePena } from './cases';
-import { buildGuidedRead, buildMemory, buildPenaltyQuestion, buildProvisionTyped } from './lawQuestions';
+import { RecentTopics, buildGuidedRead, buildMemory, buildProvisionTyped } from './lawQuestions';
 import { hasProvisionText, provisionUnits, shortAnswer } from './provisions';
 import { CONCEPTS } from '../content/concepts';
 import { CASE_BANK, findLawConcept } from '../content/lawCases';
@@ -126,7 +126,7 @@ export function questionCheckpoint(question: number, total: number | undefined, 
 const COST: Record<string, number> = { read: 30, 'cloze-mc': 20, 'cloze-multi': 32, tf: 18, 'cloze-type': 32, order: 38, 'which-article': 18, rubric: 18, concept: 45, case: 45, term: 30, lesson: 0, mc5: 40, ce: 25 };
 
 export function conceptExercise(c: Concept, seed: string): Exercise {
-  const r = rng(seed);
+  const r = rng(seed + ':' + c.id);
   const opts = shuffle(c.opcoes.map((o, i) => ({ id: `o${i}`, text: o.texto, correct: o.correta, why: o.porque })), r);
   return { key: `C:${c.id}`, kind: 'concept', dim: c.dims[0], family: 'interpretacao', conceptId: c.id, prompt: c.pergunta, stem: [], options: opts, expectedMs: 40000, stage: 1 };
 }
@@ -182,7 +182,7 @@ export async function scopeArticles(cfg: SessionConfig, seed: number): Promise<s
   return order === 'linear' ? ids : shuffle(ids, rng(seed));
 }
 
-function unitItems(artId: string, mode: Mode, byKey: Map<string, CardRow>, seed: string, linear: boolean, repeat = false): Exercise[] {
+function unitItems(artId: string, mode: Mode, byKey: Map<string, CardRow>, seed: string, linear: boolean, repeat = false, recent = new RecentTopics()): Exercise[] {
   const hit = getArticle(artId);
   if (!hit) return [];
   const { law, art } = hit;
@@ -193,26 +193,35 @@ function unitItems(artId: string, mode: Mode, byKey: Map<string, CardRow>, seed:
   };
   if (isMemoryMode(mode)) {
     return units.flatMap((unit) => {
-      const exercise = buildMemory(law, art, unit, 1, seed);
-      return exercise && eligible(exercise.key)
-        ? [{ ...exercise, stage: Math.max(1, byKey.get(exercise.key)?.stage ?? 1) }] : [];
+      const exercise = buildMemory(law, art, unit, 1, seed, false, recent);
+      if (!exercise || !eligible(exercise.key)) return [];
+      recent.remember(exercise);
+      return [{ ...exercise, stage: Math.max(1, byKey.get(exercise.key)?.stage ?? 1) }];
     });
   }
   return units.flatMap((unit) => {
     const exercises = [...new Set(findTargets(unit).map((target) => target.dim))].flatMap((dim) => {
       const card = byKey.get(`L:${unit.id}:${dim}`);
-      return buildLiteral(law, art, unit, dim, Math.max(3, card?.stage ?? 0), 'provar', seed + (card?.fsrs.reps ?? 0)) ?? [];
+      const stage = Math.max(3, card?.stage ?? 0);
+      const typed = dim === 'penas' ? null : buildProvisionTyped(law, art, unit, stage, seed, recent, dim);
+      return typed ?? buildLiteral(law, art, unit, dim, stage, 'provar', seed + (card?.fsrs.reps ?? 0)) ?? [];
     });
-    return (exercises.length ? exercises : [buildProvisionTyped(law, art, unit, 3)]).flatMap((ex) => ex && eligible(ex.key) ? [ex] : []);
+    const selected = (exercises.length ? exercises : [buildProvisionTyped(law, art, unit, 3, seed, recent)]).flatMap((ex) => ex && eligible(ex.key) ? [ex] : []);
+    selected.forEach(ex => recent.remember(ex));
+    return selected;
   });
 }
 
-function caseItems(artId: string, seed: string): Exercise[] {
+function caseItems(artId: string, seed: string, recent: RecentTopics): Exercise[] {
   const hit = getArticle(artId);
   if (!hit) return [];
   const { law, art } = hit;
   return provisionUnits(art).sort((a, b) => Number(a.k === 'pena') - Number(b.k === 'pena'))
-    .flatMap((unit) => buildCaseForProvision(law, art, unit, seed) ?? []);
+    .flatMap((unit) => {
+      const exercise = buildCaseForProvision(law, art, unit, seed, recent);
+      if (exercise) recent.remember(exercise);
+      return exercise ?? [];
+    });
 }
 
 /** Gera o próximo lote a partir do cursor (usado no início, no modo infinito e no linear). */
@@ -226,6 +235,8 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
   const byKey = new Map(all.map((c) => [c.id, c]));
   const seed = `${state.seed}:${state.cursor}`;
   const items: Exercise[] = [];
+  const recent = new RecentTopics(all);
+  state.items.slice(-8).forEach(item => recent.remember(item));
   const practiced = new Set(cfg.sequenceSkip);
   const backfillEnd = cfg.backfillThrough ? articles.indexOf(cfg.backfillThrough) : -1;
   const covered = backfillEnd >= 0 ? await practicedUnits(cfg.mode, articles.slice(0, backfillEnd + 1)) : new Set<string>();
@@ -286,9 +297,15 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
     if (cfg.mode === 'aprender') {
       const hit = getArticle(artId);
       if (!hit || !provisionUnits(hit.art).length) continue;
-      if (!readArts.has(artId)) push(buildGuidedRead(hit.law, hit.art));
-      for (const u of provisionUnits(hit.art)) {
-        const check = buildMemory(hit.law, hit.art, u, 1, seed, true);
+      const units = provisionUnits(hit.art);
+      const checks = units.map(u => {
+        const question = buildMemory(hit.law, hit.art, u, 1, seed, true, recent);
+        if (question) recent.remember(question);
+        return question;
+      });
+      if (!readArts.has(artId)) push(buildGuidedRead(hit.law, hit.art, checks.flatMap(q => q ?? [])));
+      for (const [i, u] of units.entries()) {
+        const check = checks[i];
         if (check) push({ ...check, expectedMs: 16_000 });
         for (const h of findTerms(u.t, hit.law.id)) {
           const term = getTerm(h.id);
@@ -297,10 +314,10 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
       }
       continue;
     }
-    if (mix === 'literal' || mix === 'ambos') for (const e of unitItems(artId, cfg.mode, byKey, seed, linear, repeat)) push(e);
+    if (mix === 'literal' || mix === 'ambos') for (const e of unitItems(artId, cfg.mode, byKey, seed, linear, repeat, recent)) push(e);
     if (mix === 'casos' || mix === 'ambos') {
       for (const concept of conceptsByArticle.get(artId) ?? []) push({ ...conceptExercise(concept, seed), articleId: artId });
-      for (const exercise of caseItems(artId, seed)) push(exercise);
+      for (const exercise of caseItems(artId, seed, recent)) push(exercise);
     }
   }
   return { items: cfg.mode === 'provar' && !linear ? shuffle(items, rng(seed)) : items, cursor };
@@ -318,15 +335,16 @@ export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): 
   if (!a) return null;
   if (isMemoryMode(mode) && (kind === 'L' || kind === 'S' || kind === 'R')) {
     const unit = a.art.units.find((item) => item.id === (card.unitId ?? (kind === 'L' ? card.id.split(':')[1] : undefined)));
-    const ex = unit && (unit.k === 'pena' ? buildPenaltyQuestion(a.law, a.art, unit, seed) : buildMemory(a.law, a.art, unit, Math.max(1, card.stage), seed));
+    const ex = unit && buildMemory(a.law, a.art, unit, Math.max(1, card.stage), seed, false, new RecentTopics([card]));
     return ex ? { ...ex, key: card.id } : null;
   }
   if (kind === 'L') {
     const unit = a.art.units.find((item) => item.id === card.unitId);
     if (!unit || !hasProvisionText(unit)) return null;
     const stage = Math.max(1, card.stage);
-    const exercise = buildLiteral(a.law, a.art, unit, card.dim, stage, mode === 'provar' ? 'provar' : 'memorizar', seed)
-      ?? (mode === 'provar' ? buildProvisionTyped(a.law, a.art, unit, stage) : buildMemory(a.law, a.art, unit, stage, seed, true));
+    const typed = mode === 'provar' && card.dim !== 'penas' ? buildProvisionTyped(a.law, a.art, unit, stage, seed, new RecentTopics([card]), card.dim) : null;
+    const exercise = typed ?? buildLiteral(a.law, a.art, unit, card.dim, stage, mode === 'provar' ? 'provar' : 'memorizar', seed)
+      ?? (mode === 'provar' ? buildProvisionTyped(a.law, a.art, unit, stage, seed) : buildMemory(a.law, a.art, unit, stage, seed, true));
     return exercise ? { ...exercise, key: card.id } : null;
   }
   if (kind === 'O') return parent ? buildOrder(a.law, a.art, card.stage, parent) : null;
@@ -352,13 +370,18 @@ export async function exerciseForCard(card: CardRow, mode: Mode, seed: string): 
   if (kind === 'CP') return buildCasePena(a.law, a.art, seed);
   if (kind === 'CPR') {
     const unit = a.art.units.find((item) => item.id === card.unitId);
-    return unit ? buildCaseForProvision(a.law, a.art, unit, seed) : null;
+    return unit ? buildCaseForProvision(a.law, a.art, unit, seed, new RecentTopics([card])) : null;
   }
   return null;
 }
 
 async function revengeExercise(card: CardRow, last: ReviewRow, seed: string, memory = false): Promise<Exercise | null> {
   if (memory) {
+    const hit = card.unitId && getUnit(card.unitId);
+    if (hit && last.target && (card.id.startsWith('L:') || card.id.startsWith('S:'))) {
+      const retry = buildMemory(hit.law, hit.art, hit.unit, Math.max(1, card.stage), seed, false, undefined, last.target);
+      if (retry) return { ...retry, key: card.id, practice: 'revanche' };
+    }
     const exercise = await exerciseForCard(card, 'memorizar', seed);
     return exercise && { ...exercise, practice: 'revanche' };
   }
@@ -430,6 +453,7 @@ async function buildBlitz(config: SessionConfig, state: SessionState) {
   const ids = await scopeArticles({ ...config, order: 'misturado' }, state.seed ?? 1);
   const cards = await db.cards.toArray();
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
+  const recent = new RecentTopics(cards);
   const pool = ids.flatMap((id) => {
     const hit = getArticle(id);
     // Penas entram no sorteio: espécie e limites da sanção são cobrados com frequência pela VUNESP.
@@ -440,7 +464,8 @@ async function buildBlitz(config: SessionConfig, state: SessionState) {
     if (state.items.length >= BLITZ_COUNT) break;
     // No máximo um quarto da rodada com penas, para o Relâmpago continuar centrado no texto do preceito.
     if (unit.k === 'pena' && state.items.filter(({ dim }) => dim === 'penas').length >= BLITZ_COUNT / 4) continue;
-    const exercise = buildMemory(law, art, unit, 1, String(state.seed), true);
+    const exercise = buildMemory(law, art, unit, 1, String(state.seed), true, recent);
+    if (exercise) recent.remember(exercise);
     if (exercise) state.items.push({ ...exercise, expectedMs: BLITZ_SECONDS * 1000 });
   }
 }
@@ -788,8 +813,9 @@ export async function resumeSession(): Promise<SessionState | null> {
         if (!hit) return [];
         return hit.art.units.flatMap((unit) => buildMemory(hit.law, hit.art, unit, 1, saved.id) ?? []).slice(0, 1);
       }
-      if (exercise.kind === 'cloze-multi' && !saved.config.blitz && exercise.blanks && [2, 3].includes(exercise.blanks.length)
-        && exercise.blanks.every(({ answer }) => shortAnswer(answer))
+      if (exercise.kind === 'cloze-multi' && !saved.config.blitz && exercise.blanks && [1, 2, 3].includes(exercise.blanks.length)
+        && exercise.blanks.every(({ answer, options }) => shortAnswer(answer) && options?.includes(answer) && options.length > 1
+          && new Set(options.map(normAnswer)).size === options.length)
         && exercise.stem.filter(({ blank }) => blank).length === exercise.blanks.length) return [exercise];
       if (exercise.kind === 'cloze-mc' && saved.config.blitz && exercise.expectedMs === 10_000 && !exercise.context?.length) return [exercise];
       const unitId = exercise.unitId ?? (/^L:([^:]+):/.exec(exercise.key)?.[1]);
@@ -817,7 +843,7 @@ export async function resumeSession(): Promise<SessionState | null> {
         return current ? [{ ...current, practice: exercise.practice }] : [];
       }
     }
-    if (!isCurrentDoctrineQuestion(exercise.key)) return [exercise];
+    if (saved.config.activity === 'retry' || !isCurrentDoctrineQuestion(exercise.key)) return [exercise];
     const current = doctrineExercise(exercise.key, String(saved.seed));
     if (!current) return [exercise];
     const sameOptions = current.options?.length === exercise.options?.length && current.options?.every((option, index) => {

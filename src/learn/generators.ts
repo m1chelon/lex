@@ -227,7 +227,7 @@ export function contextualAlternatives(law: LawDoc, target: Target, source = '')
   const seen = new Set([normAnswer(target.text)]);
   return choices.filter((choice) => {
     const key = normAnswer(choice);
-    if (seen.has(key)) return false;
+    if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   }).map((choice) => matchCase(target.text, choice));
@@ -321,7 +321,7 @@ export function buildLiteral(law: LawDoc, art: Article, u: Unit, dim: Dim, stage
     const other = eligible.find((entry) => entry.target.amount && entry.target.amount.value !== target.amount!.value && entry.choices.length >= 2);
     if (other) {
       const pair = [{ target, choices }, other].sort((a, b) => a.target.start - b.target.start);
-      const blanks = pair.map((entry) => ({ answer: entry.target.text, options: shuffle([entry.target.text, ...entry.choices.slice(0, 3)], r) }));
+      const blanks = pair.map((entry) => ({ answer: entry.target.text, options: shuffle([entry.target.text, ...entry.choices.filter(c => !pair.some(other => normAnswer(other.target.text) === normAnswer(c))).slice(0, 3)], r) }));
       return { ...base, kind: 'cloze-multi', prompt: 'Complete os dois limites previstos no dispositivo',
         stem: clozeStem(art, u, pair.map((entry) => entry.target)), blanks, answer: blanks.map((entry) => entry.answer).join(' | '), expectedMs: 32000 };
     }

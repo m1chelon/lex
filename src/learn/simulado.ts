@@ -3,9 +3,9 @@ import type { Article, LawDoc, Unit } from '../core/types';
 import { coverage, ensureLaws, getArticle } from '../data/corpus';
 import { db, DIMS, kvGet, type Dim } from '../data/db';
 import { unitContext, unitPath, type Exercise } from './generators';
-import { buildCaseForProvision, buildCaseIdentify } from './cases';
+import { buildCaseForProvision, buildCaseIdentify, provisionOptions } from './cases';
 import { CASE_BANK } from '../content/lawCases';
-import { pickProvisionTarget, questionTargets } from './lawQuestions';
+import { RecentTopics, pickProvisionTarget, questionTargets } from './lawQuestions';
 import { provisionUnits } from './provisions';
 import type { Mutation } from './mutations';
 import { scopeArticles, scopeLaws, conceptExercise, conceptInScope, type SessionConfig } from './session';
@@ -13,7 +13,7 @@ import { areaLaws, EDITAL_TJMS, type AreaId } from '../core/areas';
 import { EDITAL } from '../core/sources';
 import { topicoLabel } from './plan';
 import { loadCalibration, recordAnswer } from './scheduler';
-import { fold, hashStr, rng, shuffle } from './text';
+import { fold, normAnswer, hashStr, rng, shuffle } from './text';
 import { buildAssertivas, cebraspeTraps, naNorma, statementOf } from './bancas';
 import { doctrineExamQuestions } from './doctrineCourses';
 
@@ -72,32 +72,33 @@ function alternativesForRule(law: LawDoc, unit: Unit, seed: string, meaningOnly 
   return shuffle(questionTargets(law, unit), r)
     .filter(({ target }) => !meaningOnly || target.amount || target.kind === 'excecao' || substantiveContrasts.has(fold(target.text)))
     .sort((a, b) => (b.target.priority ?? 0) - (a.target.priority ?? 0))
-    .flatMap(({ target, choices }) => choices.slice(0, 4).map((to) => ({
+    .flatMap(({ target, choices }) => shuffle(choices.slice(0, 6), r).slice(0, 4).map((to) => ({
       text: unit.t.slice(0, target.start) + to + unit.t.slice(target.start + target.text.length),
       from: target.text, to, dim: target.dim, kind: 'sentido',
       note: `A redação oficial usa “${target.text}” neste ponto.`,
     })));
 }
 
-function qLeiSeca(law: LawDoc, art: Article, u: Unit, seed: string): Questao | null {
+function qLeiSeca(law: LawDoc, art: Article, u: Unit, seed: string, recent: RecentTopics): Questao | null {
   const r = rng(seed);
   const where = `${law.short}, ${unitPath(art, u)}`;
   const base = { estilo: 'leiseca' as const, lawId: law.id, articleId: art.id, unitId: u.id, where, officialText: u.t,
     contextoLegal: unitContext(art, u).map(({ t }) => t).join('').trim() || undefined };
-  const candidates = [...questionTargets(law, u)].sort((a, b) => (b.target.priority ?? 0) - (a.target.priority ?? 0));
-  const primary = candidates.find(({ target, choices }) => target.amount && choices.length >= 4)
-    ?? candidates.find(({ choices }) => choices.length >= 4);
+  const primary = pickProvisionTarget(law, art, u, 4, seed, recent);
   if (u.t.length <= 360 && (!primary || (!primary.target.amount && r() < 0.65))) {
-    const changes = [...new Map(alternativesForRule(law, u, seed).map((change) => [change.text, change])).values()];
+    const changes = [...new Map(alternativesForRule(law, u, seed).filter(change => normAnswer(change.text) !== normAnswer(u.t)).map((change) => [normAnswer(change.text), change])).values()];
     if (changes.length >= 4) {
-      const wrong = changes.slice(0, 4).map((change, i) => ({ id: `m${i}`, text: change.text, correct: false, why: change.note }));
+      const wrong = shuffle(changes, r).slice(0, 4).map((change, i) => ({ id: `m${i}`, text: change.text, correct: false, why: change.note }));
       const options = shuffle([{ id: 'ok', text: u.t, correct: true, why: 'Corresponde à regra legal.' }, ...wrong], r);
       return { ...base, id: `S:${u.id}:A`, enunciado: `Assinale a alternativa que reproduz a redação do dispositivo indicado ${naNorma(law.short)}.`, options };
     }
   }
-  const pick = primary ?? pickProvisionTarget(law, art, u, 4);
-  if (!pick) return null;
-  const { target, choices } = pick;
+  if (!primary || (primary.strong ?? 4) < 4) {
+    const excerpts = provisionOptions(law, art, u, seed);
+    if (excerpts) return { ...base, id: 'S:' + u.id + ':A', enunciado: 'Qual trecho corresponde a ' + where + '?', options: excerpts };
+  }
+  if (!primary) return null;
+  const { target, choices } = primary;
   const texto = u.t.slice(0, target.start) + '________' + u.t.slice(target.start + target.text.length);
   const options = shuffle([
     { id: 'ok', text: target.text, correct: true, why: 'É a redação do dispositivo.' },
@@ -106,7 +107,7 @@ function qLeiSeca(law: LawDoc, art: Article, u: Unit, seed: string): Questao | n
   return { ...base, id: `S:${u.id}:B:${target.dim}`, enunciado: 'Qual alternativa completa a regra legal?', texto, options, target: target.text, dim: target.dim };
 }
 
-function qCebraspe(law: LawDoc, art: Article, u: Unit, seed: string): Questao | null {
+function qCebraspe(law: LawDoc, art: Article, u: Unit, seed: string, recent: RecentTopics): Questao | null {
   const r = rng(seed);
   // Alterna as armadilhas típicas da banca (modal, proibição, ressalva) com as trocas de prazo e termo.
   const traps = shuffle(cebraspeTraps(u), r);
@@ -115,7 +116,7 @@ function qCebraspe(law: LawDoc, art: Article, u: Unit, seed: string): Questao | 
   const change = changes[0];
   // Uma troca puramente lexical pode preservar o sentido da proposição.
   if (!change || /:\s*$/.test(u.t)) {
-    const pick = pickProvisionTarget(law, art, u);
+    const pick = pickProvisionTarget(law, art, u, 1, seed, recent);
     if (!pick) return null;
     const altered = r() < 0.5;
     const {target, choices} = pick;
@@ -147,9 +148,11 @@ async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, s
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
   const qs: Questao[] = [];
   const used = new Set(excluded);
+  const recent = new RecentTopics(cards);
   const add = (question: Questao) => {
     if (used.has(question.id) || (fiveChoices && question.options?.length !== 5)) return false;
     used.add(question.id);
+    recent.remember({ unitId: question.unitId, answer: question.target });
     qs.push(question);
     return true;
   };
@@ -207,14 +210,14 @@ async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, s
             // Cerca de um terço das questões no formato de assertivas (I, II e III), comum na FGV e na VUNESP.
             const assertivas = rng(`${s}:formato`)() < 0.34 ? buildAssertivas(law, art, unit, s) : null;
             const identify = unit.k === 'caput' && law.id === 'cp' ? buildCaseIdentify(law, art, s) : null;
-            const ex = assertivas ? null : identify ?? buildCaseForProvision(law, art, unit, s);
+            const ex = assertivas ? null : identify ?? buildCaseForProvision(law, art, unit, s, recent);
             if (assertivas) add({ ...ref, id: assertivas.id, estilo, dim: 'aplicacao', enunciado: assertivas.enunciado,
               texto: assertivas.texto, officialText: assertivas.officialText, options: assertivas.options });
-            else if (ex) add({ ...ref, id: `S:${ex.key}`, estilo, dim: ex.dim, target: ex.answer, enunciado: ex.prompt,
+            else if (ex) add({ ...ref, id: `S:${ex.key}`, estilo, dim: ex.dim, target: ex.answer === unit.t ? undefined : ex.answer, enunciado: ex.prompt,
               contexto: ex.context?.map((c) => c.t).join(' '), texto: ex.stem.map((c) => c.t).join(''), options: ex.options });
           }
         } else {
-          const q = estilo === 'cebraspe' ? qCebraspe(law, art, unit, s) : qLeiSeca(law, art, unit, s);
+          const q = estilo === 'cebraspe' ? qCebraspe(law, art, unit, s, recent) : qLeiSeca(law, art, unit, s, recent);
           if (q) add(q);
         }
         next.push(group);

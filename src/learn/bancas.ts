@@ -118,7 +118,7 @@ export function buildAssertivas(law: LawDoc, art: Article, unit: Unit, seed: str
   const peers = [...shuffle(own, r).map((u) => ({ art, unit: u })), ...shuffle(near, r)].slice(0, 10)
     .map((part, i) => withChanges(part, i + 1))
     .sort((a, b) => Number(!!b.changes.length) - Number(!!a.changes.length));
-  const statements = [withChanges({ art, unit }, 0), ...peers.slice(0, 2)];
+  const statements = shuffle([withChanges({ art, unit }, 0), ...peers.slice(0, 2)], r);
   if (statements.length < 3) return null;
   // Pelo menos uma afirmativa correta e uma incorreta, para que a questão exija julgar cada item.
   let truth = statements.map((s) => !s.changes.length || r() < 0.5);
@@ -128,7 +128,7 @@ export function buildAssertivas(law: LawDoc, art: Article, unit: Unit, seed: str
     const changedIndex = changeable[Math.floor(r() * changeable.length)];
     truth[changedIndex] = false;
   }
-  if (truth.every((t) => !t)) truth[0] = true;
+  if (truth.every((t) => !t)) truth[Math.floor(r() * truth.length)] = true;
   const used: Mutation[] = [];
   const lines = statements.map((s, i) => {
     if (truth[i]) return statementOf(s.art, s.unit);

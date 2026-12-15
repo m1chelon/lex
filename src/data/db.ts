@@ -19,6 +19,7 @@ export interface StoredLaw { id: string; doc: LawDoc; sha: string; method: 'auto
 
 export interface CardRow {
   id: string; // chave estável do exercício
+  lastBlanks?: string[]; // alvos já acertados na última passagem
   articleId?: string;
   unitId?: string;
   conceptId?: string;

@@ -10,6 +10,7 @@ import { coverage, ensureLaws, getArticle, initCorpus } from '../src/data/corpus
 import { provisionUnits } from '../src/learn/provisions';
 import { buildSession, type Mode, type SessionConfig } from '../src/learn/session';
 import { gerarSimulado, type Estilo } from '../src/learn/simulado';
+import { normAnswer } from '../src/learn/text';
 import { recordAnswer } from '../src/learn/scheduler';
 
 const AREA = (process.env.AUDIT_AREA ?? 'tjsp') as AreaId;
@@ -39,6 +40,14 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
   const gaps: Row[] = [];
   const totals: Record<string, { units: number; covered: number }> = {};
   let units = 0;
+  const errors: string[] = [];
+  let checked = 0;
+  function validate(id: string, options: { text: string; correct: boolean }[], expected?: number) {
+    checked++;
+    const texts = options.map(o => normAnswer(o.text));
+    if (texts.includes('') || texts.length < 2 || (expected && texts.length !== expected)
+      || new Set(texts).size !== texts.length || options.filter(o => o.correct).length !== 1) errors.push(id);
+  }
   // O IndexedDB deste teste é simulado. Cada artigo começa com um perfil limpo,
   // conservando as respostas entre as rodadas de Relâmpago do mesmo artigo.
   for (const [index, id] of articles.entries()) {
@@ -71,6 +80,11 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
       }
       for (const item of items) {
         if (m.kinds && !m.kinds.includes(item.kind)) continue;
+        if (item.options) validate(item.key, item.options);
+        for (const blank of item.blanks ?? []) {
+          validate(item.key, blank.options.map(text => ({ text, correct: text === blank.answer })));
+          if (blank.options.some(text => text !== blank.answer && item.blanks?.some(b => normAnswer(b.answer) === normAnswer(text)))) errors.push(item.key);
+        }
         if (item.unitId) got.add(item.unitId);
         item.readingFocus?.forEach((f) => got.add(f.unitId));
       }
@@ -79,6 +93,10 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
     }
     for (const style of styles) {
       const exam = await gerarSimulado(base, style, expected.length, null);
+      for (const q of exam.questoes) {
+        if (q.options) validate(q.id, q.options, q.conceptId ? undefined : 5);
+        else if (!q.ce || q.ce === 'E' && q.texto === q.officialText) errors.push(q.id);
+      }
       record(`simulado-${style}`, new Set(exam.questoes.flatMap((q) => q.unitId ? [q.unitId] : [])));
     }
   }
@@ -86,9 +104,12 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
   const report = [
     `Área: ${AREA} · artigos: ${articles.length} · dispositivos treináveis: ${units}`, '', ...summary, '',
     'Lacunas (artigo · modo · dispositivos sem questão):',
+    `Grupos de alternativas verificados: ${checked}, inconsistências: ${errors.length}`, ...errors,
     ...gaps.map((g) => `${g.article} · ${g.mode} · ${g.missing.join(', ')}`),
   ].join('\n');
   await writeFile(new URL(`./coverage-${AREA}.txt`, import.meta.url), report + '\n');
   console.log(summary.join('\n'));
+  expect(errors.slice(0, 20)).toEqual([]);
+  expect(gaps.slice(0, 20)).toEqual([]);
   expect(units).toBeGreaterThan(0);
 }, 3_600_000);

@@ -437,11 +437,15 @@ function adjForms(w: string): string[] {
   if (w.endsWith('e')) return [w, w, w + 's', w + 's'];
   if (w.endsWith('vel')) return [w, w, w.slice(0, -2) + 'eis', w.slice(0, -2) + 'eis'];
   if (w.endsWith('al')) return [w, w, w.slice(0, -2) + 'ais', w.slice(0, -2) + 'ais'];
-  if (w.endsWith('ar')) return [w, w, w + 'es', w + 'es'];
+  if (w.endsWith('il')) return [w, w, w.slice(0, -2) + 'is', w.slice(0, -2) + 'is'];
+  if (w.endsWith('um')) return [w, w, w.slice(0, -1) + 'ns', w.slice(0, -1) + 'ns'];
+  if (w.endsWith('a')) return [w, w, w + 's', w + 's'];
+  if (/[rz]$/u.test(w)) return [w, w, w + 'es', w + 'es'];
   return [w, w, w, w];
 }
 
 const contrasts = new Map<string, string[]>();
+const defined = new Set<string>();
 for (const line of RAW.trim().split('\n')) {
   const adjective = line.startsWith('*');
   const words = (adjective ? line.slice(1) : line).split('|');
@@ -449,8 +453,26 @@ for (const line of RAW.trim().split('\n')) {
   const groups = adjective ? [0, 1, 2, 3].map((index) => [...new Set(forms.map((form) => form[index]))]) : [words];
   for (const group of groups) for (const word of group) {
     const key = fold(word);
-    if (!contrasts.has(key)) contrasts.set(key, group.filter((other) => fold(other) !== key));
+    // A linha dedicada ao termo prevalece sobre aparições como alternativa de outra linha.
+    if (defined.has(key)) continue;
+    if (word === group[0]) defined.add(key);
+    if (word === group[0] || !contrasts.has(key)) contrasts.set(key, group.filter((other) => fold(other) !== key));
   }
 }
 
-export const legalContrastsOf = (word: string): readonly string[] => contrasts.get(fold(word)) ?? [];
+export function legalContrastsOf(word: string, context = ''): readonly string[] {
+  const key = fold(word);
+  if (context) {
+    // Um mesmo termo pode ter sentidos diferentes entre ramos ou até dentro da mesma lei.
+    if (key === 'recursos' && !/(?:recorr|interpos|cab[ií]ve|apelaç|agravo|tribunal|processua)/iu.test(context))
+      return ['fundos', 'créditos', 'valores', 'repasses'];
+    if (key === 'insuscetivel' && /readapta/iu.test(context))
+      return ['suscetível', 'passível', 'capaz', 'dependente'];
+    if (key === 'fisicos' && /(?:agentes|químicos|biológicos)/iu.test(context))
+      return ['mecânicos', 'ambientais', 'ergonômicos', 'térmicos'];
+    if (key === 'livre' && /livre\s+(?:nomeação|manifestação|associação|circulação)/iu.test(context))
+      return ['obrigatória', 'restrita', 'condicionada', 'provisória'];
+    if (key === 'deixar' && /deixar de/iu.test(context)) return [];
+  }
+  return contrasts.get(key) ?? [];
+}
