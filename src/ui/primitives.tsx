@@ -1,14 +1,15 @@
 import { liveQuery } from 'dexie';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { haptic, reducedMotion } from './settings';
+import { SelectionPill } from './SelectionPill';
+import { haptic, isLowPerformance, reducedMotion } from './settings';
 import { IChevL, IClose } from './icons';
 import { nav } from './nav';
 
 export const spring = { type: 'spring' as const, stiffness: 420, damping: 38, mass: 0.9 };
 export const softSpring = { type: 'spring' as const, stiffness: 260, damping: 30 };
-const t = () => (reducedMotion() ? { duration: 0 } : spring);
+const t = () => (reducedMotion() || isLowPerformance() ? { duration: 0 } : spring);
 
 /* ---------- Folha contextual (sheet) com arrastar para fechar ---------- */
 type SheetProps = { onClose: () => void; children: ReactNode; label: string; tall?: boolean };
@@ -16,7 +17,7 @@ type SheetProps = { onClose: () => void; children: ReactNode; label: string; tal
 function SheetPanel({ onClose, children, label, tall }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const controls = useDragControls();
-  const rm = reducedMotion();
+  const rm = reducedMotion() || isLowPerformance();
   useLayoutEffect(() => {
     const layer = dialog.current;
     layer?.showModal();
@@ -27,7 +28,9 @@ function SheetPanel({ onClose, children, label, tall }: SheetProps) {
       <motion.div className="scrim" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: rm ? 0 : .18 }} onClick={onClose} />
       <motion.div
         className={`sheet glass glass-strong${tall ? ' sheet-tall' : ''}`}
-        initial={rm ? false : { y: '100%' }} animate={{ y: 0 }} exit={{ y: rm ? 0 : '100%', transition: { duration: rm ? 0 : .19, ease: [0.32, 0.72, 0, 1] } }} transition={t()}
+        initial={rm ? false : { y: '100%' }} animate={{ y: 0 }}
+        exit={{ y: rm ? 0 : '100%', transition: { duration: rm ? 0 : .2, ease: [.4, 0, .7, .3] } }}
+        transition={{ duration: rm ? 0 : .29, ease: [.2, .78, .22, 1] }}
         drag={rm ? false : 'y'} dragControls={controls} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .55 }}
         onDragEnd={(_e: unknown, info: PanInfo) => { if (info.offset.y > 110 || (info.offset.y > 20 && info.velocity.y > 600)) onClose(); }}
       >
@@ -71,7 +74,7 @@ export function Ring({ value, size = 64, stroke = 6, children, color = 'var(--go
       <svg width={size} height={size}>
         <circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />
         <motion.circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round"
-          strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - v) }} transition={reducedMotion() ? { duration: 0 } : { type: 'spring', stiffness: 90, damping: 22 }} />
+          strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - v) }} transition={reducedMotion() || isLowPerformance() ? { duration: 0 } : { type: 'spring', stiffness: 90, damping: 22 }} />
       </svg>
       <div className="ring-label">{children}</div>
     </div>
@@ -80,12 +83,11 @@ export function Ring({ value, size = 64, stroke = 6, children, color = 'var(--go
 
 /* ---------- Controle segmentado com “gota” de vidro deslizante ---------- */
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  const id = useId();
   return (
     <div className="segmented glass" role="group" aria-label={label}>
+      <SelectionPill className="seg-thumb" value={value} />
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => { haptic('soft'); onChange(o.id); }}>
-          {value === o.id && <motion.span layoutId={`seg-${id}`} className="seg-thumb" style={{ left: 0, right: 0 }} transition={t()} />}
           <span style={{ position: 'relative' }}>{o.label}</span>
         </button>
       ))}
@@ -99,7 +101,7 @@ export const CType = ({ k, extra }: { k: CTypeKind; extra?: string }) => <span c
 
 export function Progress({ value, label = 'Progresso' }: { value: number; label?: string }) {
   const percent = Math.max(0, Math.min(100, value * 100 || 0));
-  return <div className="progress-track" role="progressbar" aria-label={label} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}><div className="progress-fill" style={{ width: `${percent}%` }} /></div>;
+  return <div className="progress-track" role="progressbar" aria-label={label} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100}><div className="progress-fill" style={{ transform: `scaleX(${percent / 100})` }} /></div>;
 }
 
 /* ---------- Cabeçalho de página empilhada ---------- */

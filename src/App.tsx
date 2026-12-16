@@ -8,15 +8,16 @@ import './styles/experience.css';
 import { usePlatform } from './ui/platform';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { AnimatePresence, motion, useDragControls, useIsPresent, type PanInfo } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AnimatePresence, motion, useDragControls, useIsPresent, type HTMLMotionProps, type PanInfo } from 'motion/react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { corpusVersion, initCorpus, onCorpus, prepareCorpus } from './data/corpus';
 import { hasPrimaryProgress } from './data/db';
 import { activeProfile, PRIMARY_PROFILE_ID, primaryHasName, primaryHasPreferences } from './data/profiles';
 import { CapiWardrobe } from './ui/CapiWardrobe';
 import { loadCalibration } from './learn/scheduler';
 import { nav, useNav, type Route, type Tab } from './ui/nav';
-import { Toaster, spring, useAsync } from './ui/primitives';
+import { SelectionPill } from './ui/SelectionPill';
+import { Toaster, useAsync } from './ui/primitives';
 import { haptic, isLowPerformance, reducedMotion, useSettings } from './ui/settings';
 import { Mascot } from './ui/Mascot';
 import { Constellation } from './ui/Constellation';
@@ -59,7 +60,7 @@ const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Elemen
   { id: 'formacao', label: 'Cursos', Icon: IBook },
 ];
 
-function TabScreen({ tab }: { tab: Tab }) {
+const TabScreen = memo(function TabScreen({ tab }: { tab: Tab }) {
   switch (tab) {
     case 'calendar': return <StudyCalendar root/>;
     case 'home': return <Home />;
@@ -69,7 +70,7 @@ function TabScreen({ tab }: { tab: Tab }) {
     case 'map': return <StudyCalendar root initialView="progress"/>;
     case 'me': return <Me />;
   }
-}
+});
 
 function RouteScreen({ r, active }: { r: Route; active: boolean }) {
   // A animação pode reter a tela depois de sair da pilha. Desmonte imediatamente
@@ -111,10 +112,47 @@ function PlannerRoute({ active }: { active: boolean }) {
   return <PlannerScreen pending={pending} />;
 }
 
+// AnimatePresence mantém a tela antiga montada durante a saída. Só a tela
+// atual deve receber foco, gestos ou atalhos, inclusive em trocas rápidas.
+function Screen({ active, leaving, style, ...props }: HTMLMotionProps<'main'> & { active: boolean; leaving?: boolean }) {
+  const present = useIsPresent();
+  const ref = useRef<HTMLElement>(null);
+  const hidden = !active || !present || !!leaving;
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.inert = hidden;
+  }, [hidden]);
+  return <motion.main {...props} ref={ref} aria-hidden={hidden || undefined}
+    style={{ ...style, display: active ? undefined : 'none', pointerEvents: hidden ? 'none' : undefined }} />;
+}
+
+// Evita acumular catálogos, observadores e efeitos de vidro ao tocar em
+// várias abas antes do fim da transição. As chaves preservam a aba que volta.
+function TabPanels({ tab, covered, quiet, dir, variants }: {
+  tab: Tab; covered: boolean; quiet: boolean; dir: number; variants: HTMLMotionProps<'main'>['variants'];
+}) {
+  const [pages, setPages] = useState<Tab[]>([tab]);
+  const current = pages[pages.length - 1];
+  if (tab !== current || ((quiet || covered) && pages.length > 1)) {
+    setPages(quiet || covered ? [tab] : [current, tab]);
+    return null;
+  }
+  return pages.map(id => (
+    <Screen key={id} active={!covered} leaving={id !== tab} id={`lex-tab-${id}`}
+      tabIndex={-1} className="screen" data-section={id} custom={dir}
+      variants={variants} initial={quiet ? false : 'initial'}
+      animate={covered ? 'covered' : id === tab ? 'animate' : 'exit'} exit="exit"
+      onAnimationComplete={phase => {
+        if (phase === 'exit' && id !== tab) setPages(prev => prev.length > 1 && prev[0] === id ? prev.slice(1) : prev);
+      }}>
+      <div className="wrap"><ErrorBoundary onBack={() => nav.tab('home')}><TabScreen tab={id} /></ErrorBoundary></div>
+    </Screen>
+  ));
+}
+
 function TabBar({ tab }: { tab: Tab }) {
+  const selected = tab === 'map' ? 'calendar' : tab;
   const tabBtn = ({ id, label, Icon }: (typeof TABS)[number]) => (
-    <button key={id} className="tab" data-tour={`tab-${id}`} aria-current={(tab==='map'?'calendar':tab) === id ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab(id); }}>
-      {(tab==='map'?'calendar':tab) === id && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() || isLowPerformance() ? { duration: 0 } : spring} />}
+    <button key={id} className="tab" data-tour={`tab-${id}`} aria-current={selected === id ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab(id); }}>
       <Icon size={24} />
       <span className="tab-label">{label}</span>
     </button>
@@ -130,6 +168,7 @@ function TabBar({ tab }: { tab: Tab }) {
         </defs>
       </svg>
       <div className="tabbar glass fab-bar">
+        <SelectionPill className="tab-pill" value={selected} />
         <div className="nav-brand"><span className="nav-mark"><IScale size={21} /></span><span>LEX</span></div>
         {TABS.slice(0, 3).map(tabBtn)}
         <button className="tab fab" data-tour="play" onClick={quickPlay}>
@@ -138,7 +177,6 @@ function TabBar({ tab }: { tab: Tab }) {
         </button>
         {TABS.slice(3).map(tabBtn)}
         <button className="tab nav-profile" aria-current={tab === 'me' ? 'page' : undefined} onClick={() => { haptic('soft'); nav.tab('me'); }}>
-          {tab === 'me' && <motion.span layoutId="tab-pill" className="tab-pill" transition={reducedMotion() || isLowPerformance() ? { duration: 0 } : spring} />}
           <IUser size={21} /><span className="tab-label">Perfil</span>
         </button>
       </div>
@@ -232,19 +270,23 @@ function StudyApp() {
     if (studying) document.documentElement.dataset.study = '1';
     return () => { delete document.documentElement.dataset.study; };
   }, [studying]);
-  const rm = reducedMotion() || isLowPerformance();
+  const rm = reducedMotion() || isLowPerformance() || (studying && settings.studyFocus);
   const modal = (r?: Route) => !!r && (r.name === 'session' || r.name === 'lesson' || r.name === 'simulado-run' || r.name === 'jogar');
-  const ease = [0.32, 0.72, 0, 1] as const;
-  const pushSpring = { type: 'spring' as const, stiffness: 390, damping: 39, mass: 0.9 };
+  const ease = [.22, .74, .2, 1] as const;
+  const enter = rm ? { duration: 0 } : { duration: .26, ease, opacity: { duration: .18, ease: 'easeOut' as const } };
+  const leave = { duration: rm ? 0 : .14, ease: 'easeOut' as const };
+  const rail = matchMedia('(min-width: 900px), (min-width: 640px) and (max-height: 500px)').matches;
+  const shift = (px: number) => rail ? 'translateY(' + px + 'px)' : 'translateX(' + px + 'px)';
   const tabV = {
-    initial: (d: number) => ({ opacity: 0, x: rm ? 0 : d * 14 }),
-    animate: { opacity: 1, x: 0, transition: { duration: rm ? 0 : .23, ease } },
-    exit: (d: number) => ({ pointerEvents: 'none' as const, opacity: 0, x: rm ? 0 : d * -10, transition: { duration: rm ? 0 : .13, ease } }),
+    initial: (d: number) => ({ opacity: 0, transform: shift(d * 12) }),
+    animate: { opacity: 1, transform: 'none', transition: enter },
+    covered: { opacity: 0, transform: 'none', transition: { duration: 0 } },
+    exit: (d: number) => ({ opacity: 0, transform: rm ? 'none' : shift(d * -6), transition: leave }),
   };
   const pushV = {
-    initial: (d: number) => ({ opacity: 0, x: rm || modal(top) ? 0 : d * 24, y: !rm && modal(top) ? 16 : 0 }),
-    animate: { x: 0, y: 0, opacity: 1, transition: rm ? { duration: 0 } : pushSpring },
-    exit: (d: number) => ({ pointerEvents: 'none' as const, x: rm ? 0 : d * -14, opacity: 0, transition: { duration: rm ? 0 : .14, ease } }),
+    initial: (d: number) => ({ opacity: 0, x: modal(top) ? 0 : d * 16, y: modal(top) ? 14 : 0 }),
+    animate: { x: 0, y: 0, opacity: 1, transition: enter },
+    exit: (d: number) => ({ x: rm || modal(top) ? 0 : d * -9, y: !rm && modal(top) ? 9 : 0, opacity: 0, transition: leave }),
   };
 
   if (!ready) return <Splash msg="Preparando seu estudo…" />;
@@ -258,24 +300,21 @@ function StudyApp() {
       }}>Pular para o conteúdo</a>
       <AnimatePresence initial={false} custom={dir}>
         {(!top || keepCatalog) && (
-          <motion.main key={`tab-${tab}`} id={`lex-tab-${tab}`} tabIndex={-1} className="screen" data-section={tab} aria-hidden={!!top || undefined} style={{ display: top ? 'none' : undefined }} custom={dir} variants={tabV} initial="initial" animate="animate" exit="exit">
-            <div className="wrap"><ErrorBoundary key={tab} onBack={() => nav.tab('home')}><TabScreen tab={tab} /></ErrorBoundary></div>
-          </motion.main>
+          <TabPanels key="tabs" tab={tab} covered={!!top} quiet={rm} dir={dir} variants={tabV} />
         )}
         {routeIndexes.map((index) => {
           const route = stack[index];
           const active = route === top;
           const isModal = modal(route);
           return (
-            <motion.main
+            <Screen active={active}
               key={`r-${index + 1}-${route.name}-${'id' in route ? route.id : ''}-${route.name === 'session' ? route.reenter ?? '' : ''}${route.name === 'jogar' ? JSON.stringify([route.scope, route.mode, route.adjust]) : ''}`}
               id={`lex-route-${index}-${route.name}`}
               tabIndex={-1}
               data-route={route.name}
-              aria-hidden={!active || undefined}
               className={`screen pushed${isModal ? ' modal' : ''}`}
-              style={{ paddingBottom: isModal ? 0 : undefined, display: active ? undefined : 'none' }}
-              custom={dir} variants={pushV} initial="initial" animate="animate" exit="exit"
+              style={{ paddingBottom: isModal ? 0 : undefined }}
+              custom={dir} variants={pushV} initial={rm ? false : 'initial'} animate="animate" exit="exit"
               drag={active && !isModal && !rm ? 'x' : false} dragControls={active && !isModal && !rm ? backGesture : undefined} dragListener={false}
               dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0, right: 0.5 }}
               onPointerDown={(event) => {
@@ -287,7 +326,7 @@ function StudyApp() {
               onDragEnd={(_e: unknown, i: PanInfo) => { if (active && (i.offset.x > 120 || i.velocity.x > 700)) { haptic('soft'); nav.back(); } }}
             >
               <div className="wrap" style={isModal ? { height: '100%' } : undefined}><ErrorBoundary onBack={() => nav.back()}><RouteScreen r={route} active={active} /></ErrorBoundary></div>
-            </motion.main>
+            </Screen>
           );
         })}
       </AnimatePresence>

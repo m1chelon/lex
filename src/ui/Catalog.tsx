@@ -54,17 +54,24 @@ function openBook(card: HTMLButtonElement) {
   requestAnimationFrame(() => {
     const header = document.querySelector<HTMLElement>('.screen:not([aria-hidden]) .contest-cover-header');
     const target = header?.getBoundingClientRect();
-    const width = target?.width || Math.min(innerWidth - 32, rect.width * 1.3);
-    const left = target?.left ?? (innerWidth-width)/2;
-    const top = target?.top ?? Math.max(16, rect.top-48);
-    const end = { left:left+'px', top:top+'px', width:width+'px', height:(target?.height || rect.height)+'px' };
+    if (!target || !rect.width || !rect.height) { book.remove(); return; }
+    // Apenas a camada decorativa se move. A capa não deve recalcular o layout
+    // a cada quadro, nem continuar sobre outra tela se o usuário já voltou.
+    const dx = target.left - rect.left, dy = target.top - rect.top;
+    const end = `translate3d(${dx}px,${dy}px,0) scale(${target.width / rect.width},${target.height / rect.height})`;
     const animation = book.animate([
-      { transform:'perspective(900px) rotateY(0deg)', opacity:1 },
-      { transform:'perspective(900px) translateZ(21px) rotateY(-5deg)', offset:.21 },
-      { ...end, transform:'none', opacity:.96, borderRadius:'22px', offset:.72 },
-      { ...end, transform:'none', borderRadius:'22px', opacity:0 },
-    ], { duration:580, easing:'cubic-bezier(.3,.6,.4,1)' });
-    animation.onfinish = animation.oncancel = () => book.remove();
+      { transform: 'none', opacity: .95 },
+      { transform: end, opacity: 0 },
+    ], { duration: 340, easing: 'cubic-bezier(.22,.7,.22,1)' });
+    const cancel = () => animation.cancel();
+    const clear = () => {
+      window.removeEventListener('pointerdown', cancel, true);
+      window.removeEventListener('keydown', cancel, true);
+      book.remove();
+    };
+    window.addEventListener('pointerdown', cancel, true);
+    window.addEventListener('keydown', cancel, true);
+    animation.onfinish = animation.oncancel = clear;
   });
 }
 

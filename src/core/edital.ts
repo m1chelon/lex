@@ -1,6 +1,6 @@
 // Anexo VIII do Edital TJSP nº 02/2026 (Escrevente Técnico Judiciário) — Bloco II e Bloco III.
 // Transcrição estruturada do conteúdo programático de legislação, para cálculo de cobertura.
-import type { Article, HeadingKind, LawDoc } from './types';
+import type { Article, Heading, HeadingKind, LawDoc } from './types';
 import { artSort } from './parser';
 import { ordinalKey } from './roman';
 
@@ -53,25 +53,49 @@ const numEq = (x: string, y: string) => {
   return !Number.isNaN(kx) && kx === ky;
 };
 
-/** Caminho de headings (do mais geral ao mais específico) de um artigo. */
+// Cada versão importada tem sua própria lista de títulos. Reutilize o índice
+// entre artigos sem manter uma lei antiga viva depois da atualização.
+const headingIndexes = new WeakMap<Heading[], Map<string, Heading>>();
+
+/** Caminho de títulos do mais geral ao mais específico. */
 export function headingPath(doc: LawDoc, art: Article) {
-  const byId = new Map(doc.headings.map((h) => [h.id, h]));
+  let byId = headingIndexes.get(doc.headings);
+  if (!byId) {
+    byId = new Map(doc.headings.map((h) => [h.id, h]));
+    headingIndexes.set(doc.headings, byId);
+  }
   const out = [];
   let h = art.h ? byId.get(art.h) : undefined;
   while (h) { out.unshift(h); h = h.parent ? byId.get(h.parent) : undefined; }
   return out;
 }
 
-function matches(doc: LawDoc, art: Article, sel: Selector): boolean {
-  if ('all' in sel) return true; // íntegra inclui disposições transitórias
-  if (/^[a-z]+\d*-/.test(art.n)) return false; // segmentos (ADCT etc.) só entram pela íntegra
-  if ('art' in sel) return numEq(art.n, sel.art);
-  if ('range' in sel) {
-    const s = artSort(art.n);
-    return s >= artSort(sel.range[0]) && s <= artSort(sel.range[1]);
+function matchingArticles(doc: LawDoc, sel: Selector) {
+  if ('all' in sel) return doc.articles;
+  // ADCT e demais segmentos só entram quando se pede a íntegra.
+  const eligible = (a: Article) => !/^[a-z]+\d*-/.test(a.n);
+  if ('art' in sel) {
+    const n = ordinalKey(sel.art);
+    return doc.articles.filter(a => eligible(a) && ordinalKey(a.n) === n);
   }
-  const path = headingPath(doc, art);
-  return sel.path.every((want) => path.some((h) => h.kind === want.kind && numEq(h.num, want.num)));
+  if ('range' in sel) {
+    const [start, end] = sel.range.map(artSort);
+    return doc.articles.filter(a => {
+      if (!eligible(a)) return false;
+      const n = artSort(a.n);
+      return n >= start && n <= end;
+    });
+  }
+  // Artigos do mesmo capítulo compartilham a posição no sumário.
+  const sections = new Map<string | undefined, boolean>();
+  return doc.articles.filter(art => {
+    if (!eligible(art)) return false;
+    if (!sections.has(art.h)) {
+      const path = headingPath(doc, art);
+      sections.set(art.h, sel.path.every(want => path.some(h => h.kind === want.kind && numEq(h.num, want.num))));
+    }
+    return sections.get(art.h);
+  });
 }
 
 export interface CoverageItem {
@@ -87,7 +111,7 @@ export function resolveRequirement(doc: LawDoc | undefined, req: Requirement): C
   const missing: string[] = [];
   const lettered: string[] = [];
   for (const sel of req.sel) {
-    const hit = doc.articles.filter((x) => matches(doc, x, sel));
+    const hit = matchingArticles(doc, sel);
     if (!hit.length) missing.push(describe(sel));
     if ('range' in sel) {
       // verificar números inteiros ausentes na faixa

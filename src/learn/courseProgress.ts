@@ -26,12 +26,30 @@ function cardArticleIds({ articleId, conceptId }: CardRow) {
   return findLawConcept(conceptId ?? '')?.refs.map(({ law, art }) => `${law}.${art}`) ?? [];
 }
 
-export async function loadBranchCoverage() {
+async function seenArticleIds() {
   const [cards, read] = await Promise.all([db.cards.toArray(), db.kv.get('readArticles')]);
   const savedArticles = read?.value;
   const seen = new Set<string>(Array.isArray(savedArticles) ? savedArticles.filter((id) => typeof id === 'string') : []);
   for (const card of cards) cardArticleIds(card).forEach((id) => seen.add(id));
 
+  return seen;
+}
+
+// As capas mostram somente a quantidade estudada. Não é preciso reconstruir
+// o histórico de repetições de cada artigo para abrir a aba de concursos.
+export async function loadExamCoverage() {
+  const articles = await seenArticleIds();
+  const count = (area: 'tjsp' | 'tjms') => {
+    const { required } = coverage(area);
+    let seen = 0;
+    for (const id of articles) if (required.has(id)) seen++;
+    return { seen, total: required.size };
+  };
+  return { tjsp: count('tjsp'), tjms: count('tjms') };
+}
+
+export async function loadBranchCoverage() {
+  const seen = await seenArticleIds();
   const seenByLaw = new Map<string, number>();
   for (const id of seen) {
     const lawId = lawIdOf(id);

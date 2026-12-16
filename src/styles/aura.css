@@ -324,17 +324,6 @@ body { font-feature-settings: normal; }
 /* ---------- Transições entre telas ---------- */
 .screen.pushed { box-shadow: -18px 0 40px rgba(0, 0, 10, .45); }
 .screen.pushed.modal { box-shadow: 0 -18px 40px rgba(0, 0, 10, .45); border-radius: 0; }
-/* cascata suave do conteúdo ao abrir uma tela (só na montagem) */
-@keyframes lex-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.screen > .wrap > .stack > * { animation: lex-rise .42s cubic-bezier(.2,.8,.2,1) both; }
-.screen > .wrap > .stack > *:nth-child(2) { animation-delay: .04s; }
-.screen > .wrap > .stack > *:nth-child(3) { animation-delay: .08s; }
-.screen > .wrap > .stack > *:nth-child(4) { animation-delay: .12s; }
-.screen > .wrap > .stack > *:nth-child(5) { animation-delay: .16s; }
-.screen > .wrap > .stack > *:nth-child(6) { animation-delay: .2s; }
-.screen > .wrap > .stack > *:nth-child(n+7) { animation-delay: .24s; }
-:root[data-motion='reduced'] .screen > .wrap > .stack > * { animation: none; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) .screen > .wrap > .stack > * { animation: none; } }
 /* toque com resposta tátil visual em cartões e ladrilhos */
 .course, .program, .scard, .cat, .hero-btn, .pill-cta { transition: transform 160ms var(--ease), filter 160ms; }
 .course:active, .program:active, .scard:active, .cat:active { transform: scale(.975); filter: brightness(1.08); }

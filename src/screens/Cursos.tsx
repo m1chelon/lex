@@ -9,7 +9,7 @@ import { areaLaws, getArea } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getManifest } from '../data/corpus';
 import { COURSE_NAME, courseTopics, topicoLabel, usePlan } from '../learn/plan';
-import { courseStats, loadCourseProgress, practiceArticles, type CourseProgress, type Practice } from '../learn/courseProgress';
+import { courseStats, loadCourseProgress, loadExamCoverage, practiceArticles, type CourseProgress, type Practice } from '../learn/courseProgress';
 import { loadSession, recentSequences } from '../learn/session';
 import { CourseCover } from '../ui/CourseCover';
 import { Flag } from '../ui/Flags';
@@ -37,14 +37,7 @@ export function ConcursosScreen() {
   const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms', { seen: number; total: number }>>>({});
   useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms')])]); }, []);
   useEffect(() => {
-    const sub = liveQuery(async () => {
-      const rows = await Promise.all((['tjsp', 'tjms'] as const).map(async (id) => {
-        const { required } = coverage(id);
-        const data = await loadCourseProgress(id);
-        return [id, { seen: courseStats(data, required).seen, total: required.size }] as const;
-      }));
-      return Object.fromEntries(rows);
-    }).subscribe({ next: setCoverage, error: () => {} });
+    const sub = liveQuery(loadExamCoverage).subscribe({ next: setCoverage, error: () => {} });
     return () => sub.unsubscribe();
   }, [version]);
   return (

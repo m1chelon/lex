@@ -64,7 +64,7 @@
 #root .contest-catalog .course .cover::after {
   background:linear-gradient(112deg,transparent 26%,#a2e3ff24 38%,#ebd1ff47 43%,#fff7 45%,#fff1a933 47%,#65ffe42a 50%,transparent 66%);
 }
-.book-opening { position:fixed; pointer-events:none; z-index:1000; overflow:hidden; transform-origin:left center; border-radius:8px 18px 18px 8px; box-shadow:0 16px 30px #02051f85; background:#142039; }
+.book-opening { position:fixed; pointer-events:none; z-index:29; overflow:hidden; transform-origin:top left; border-radius:8px 18px 18px 8px; box-shadow:0 16px 30px #02051f85; background:#142039; }
 .book-opening img { width:100%; height:100%; object-fit:cover; }
 
 /* Estúdio do provador. A escolha não muda o fundo do jogo. */
@@ -156,7 +156,7 @@
     }
     & :is(.capi-gear-carry,.capi-gear-ears) { transform-box:fill-box; transform-origin:50% 15%; animation:gear-sway 5s ease-in-out infinite; }
     & :is(.capi-gear-watch,.capi-gear-glasses) { animation:gear-shine 6s ease-in-out infinite; }
-    & .question-content:not([data-blitz]),& .result-stage { transform-origin:50% 20%; animation:crystal-in .28s ease-out backwards; }
+    & .result-stage { transform-origin:50% 20%; animation:crystal-in .28s ease-out backwards; }
     & .mblank.current { animation:blank-light 2.6s ease-in-out infinite; }
     & .question-progress .progress-fill::after {
       content:""; position:absolute; inset:0; background:linear-gradient(110deg,transparent 27%,#fff9,transparent 72%);
