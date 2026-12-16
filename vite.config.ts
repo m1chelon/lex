@@ -43,7 +43,7 @@ export default defineConfig({
               plugins: [{ requestWillFetch: async ({ request }) => new Request(request, { cache: 'no-cache' }) }],
             },
           },
-          { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/data/'), handler: 'NetworkFirst', options: { cacheName: 'lex-data', networkTimeoutSeconds: 3, cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 90 } } },
+          { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/data/'), handler: 'NetworkFirst', options: { cacheName: 'lex-data', networkTimeoutSeconds: 3, cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 130 } } },
         ],
       },
     }),

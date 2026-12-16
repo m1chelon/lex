@@ -216,7 +216,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
             </details>
           </> : id === 'tjdft' ? <>
             <p className="small muted">Referência: Edital 01/2022, com a 3ª retificação, cargo de Analista Judiciário – Área Judiciária, sem especialidade. A prova tinha 10 questões de Português, 10 de ética e normas internas e 40 de Direito.</p>
-            <p className="small muted">A trilha de lei seca utiliza a legislação disponível no LEX; normas ainda não importadas aparecem como lacunas. Os materiais privados, incluindo aulas antigas e atualizadas, são instalados separadamente. Este não é um edital novo.</p>
+            <p className="small muted">A trilha reúne textos compilados com alterações posteriores à prova e versões históricas, inclusive de normas revogadas. Confira a fonte e a data de cada norma. As apostilas e os gabaritos seguem suas edições originais.</p>
           </> : <>
             <p className="small muted">O treino de lei seca usa os textos integrais das normas associadas às disciplinas do Anexo I, conforme o edital com a 2ª retificação.</p>
             <p className="small muted">O programa da FGV também inclui doutrina e jurisprudência além da lei seca. Língua Portuguesa tem curso próprio de questões.</p>
