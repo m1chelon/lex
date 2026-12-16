@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-19T13:40:17.510Z",
+ "generatedAt": "2026-12-16T18:54:36.726Z",
  "edital": {
   "id": "tjsp-02-2026",
   "title": "Edital de Abertura nº 02/2026 — Escrevente Técnico Judiciário (2ª a 10ª RAJs)",
@@ -2883,10 +2883,28 @@
    "short": "Lei 8.112/1990",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-12-11;8112",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 263,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/228b2aee-5078-4b66-952f-2dd5fc41909b/texto",
+    "retrievedAt": "2026-12-16T18:54:36.528Z",
+    "sha256": "8c6b92fa872429953759dfc84c8112bb4d03d1b5a8c4b9f5e099f1b9aa1d383e",
+    "versionLabel": "Compilação Monovigente na CD [Lei nº 8.112 de 11/12/1990]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 119630,
+    "outputChars": 119630,
+    "articles": 263,
+    "units": 868,
+    "revoked": 11,
+    "warnings": []
+   },
+   "bytes": 231974
   },
   {
    "id": "l9784",
@@ -2894,10 +2912,28 @@
    "short": "Lei 9.784/1999",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1999-01-29;9784",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 80,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/1a38e957-7442-47a3-a5b8-e513f687632f/texto",
+    "retrievedAt": "2026-12-16T18:54:36.595Z",
+    "sha256": "62de0d2d40ae6747fd9b8ff6890d1c71f24869da2f60b9aa8278dc77fefb2332",
+    "versionLabel": "Compilação Monovigente na CD [Lei nº 9.784 de 29/01/1999]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 25762,
+    "outputChars": 25762,
+    "articles": 80,
+    "units": 226,
+    "revoked": 1,
+    "warnings": []
+   },
+   "bytes": 52387
   },
   {
    "id": "l11697",
@@ -2905,10 +2941,28 @@
    "short": "Lei 11.697/2008",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2008-06-13;11697",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 92,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/23c9f5c6-b9c3-4c3c-9389-2115793ebba3/texto",
+    "retrievedAt": "2026-12-16T18:54:36.603Z",
+    "sha256": "ab34ea3999b3a0984ee91e4a864a6c404ce34a8823791305786bf62ae3ff4a13",
+    "versionLabel": "Compilação Monovigente na CD [Lei nº 11.697 de 13/06/2008]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 55126,
+    "outputChars": 55126,
+    "articles": 92,
+    "units": 411,
+    "revoked": 2,
+    "warnings": []
+   },
+   "bytes": 106235
   },
   {
    "id": "l8987",
@@ -2916,32 +2970,86 @@
    "short": "Lei 8.987/1995",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1995-02-13;8987",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 52,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/6de88f02-14fc-4d54-b8fe-9f2116f52261/texto",
+    "retrievedAt": "2026-12-16T18:54:36.623Z",
+    "sha256": "c75c4997ad2f186cce144bfba0609a234b1fc836bedb754eb8e3d3d076b95a54",
+    "versionLabel": "Compilação Monovigente na CD [Lei nº 8.987 de 13/02/1995]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 32329,
+    "outputChars": 32329,
+    "articles": 52,
+    "units": 229,
+    "revoked": 3,
+    "warnings": []
+   },
+   "bytes": 58304
   },
   {
    "id": "l8666",
    "title": "Lei 8.666/1993 — Licitações (histórica, revogada)",
-   "short": "Lei 8.666/1993",
+   "short": "Lei 8.666/1993 · histórico",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1993-06-21;8666",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 128,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/1ab89f06-89bf-4642-9cb5-2842e5c8b8b0/texto",
+    "retrievedAt": "2026-12-16T18:54:36.630Z",
+    "sha256": "6dc93015267ddc367c2d736540f40e8ffe66811ea4a677be2cb9cc82a735d947",
+    "versionLabel": "Texto histórico revogado · Compilação Monovigente na CD [Lei nº 8.666 de 21/06/1993]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 120871,
+    "outputChars": 120871,
+    "articles": 128,
+    "units": 784,
+    "revoked": 21,
+    "warnings": []
+   },
+   "bytes": 210664
   },
   {
    "id": "l10520",
    "title": "Lei 10.520/2002 — Pregão (histórica, revogada)",
-   "short": "Lei 10.520/2002",
+   "short": "Lei 10.520/2002 · histórico",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-07-17;10520",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 13,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/cbf05741-7dae-4806-a4ba-ccd63306526f/texto",
+    "retrievedAt": "2026-12-16T18:54:36.657Z",
+    "sha256": "8f2b165a954a546ac457fa56e7b4e8bf4cfd1521ec8cecbeea53c01741a95aa6",
+    "versionLabel": "Texto histórico revogado · Compilação Monovigente na CD [Lei nº 10.520 de 17/07/2002]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 9294,
+    "outputChars": 9294,
+    "articles": 13,
+    "units": 53,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 15805
   },
   {
    "id": "l9882",
@@ -2949,10 +3057,28 @@
    "short": "Lei 9.882/1999",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1999-12-03;9882",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 14,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/4d9c2b66-123b-4730-a7c4-0b057c6eb1a5/texto",
+    "retrievedAt": "2026-12-16T18:54:36.660Z",
+    "sha256": "5182c118e7a037990c3b724b1730221c4c1cf651cde94e476cbcfa6ffb72dec6",
+    "versionLabel": "Publicação Original [Lei nº 9.882 de 03/12/1999]  [Diário Oficial da União  de 06/12/1999] (p. 2, col. 2)",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 4509,
+    "outputChars": 4509,
+    "articles": 14,
+    "units": 41,
+    "revoked": 1,
+    "warnings": []
+   },
+   "bytes": 9328
   },
   {
    "id": "l13300",
@@ -2960,10 +3086,28 @@
    "short": "Lei 13.300/2016",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2016-06-23;13300",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 15,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/4513b504-f55b-4262-a598-7896d4f7f0e8/texto",
+    "retrievedAt": "2026-12-16T18:54:36.664Z",
+    "sha256": "be123802334d90464f7e8ccc78b464baac88e7ceb51eea4df184b513e6585d13",
+    "versionLabel": "Publicação Original [Lei nº 13.300 de 23/06/2016]  [Diário Oficial da União  de 24/06/2016] (p. 1, col. 1)",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 5665,
+    "outputChars": 5665,
+    "articles": 15,
+    "units": 36,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 10549
   },
   {
    "id": "l9507",
@@ -2971,10 +3115,28 @@
    "short": "Lei 9.507/1997",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1997-11-12;9507",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 23,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/97ce5489-488e-4f1e-a80c-b44fbe33ca4c/texto",
+    "retrievedAt": "2026-12-16T18:54:36.666Z",
+    "sha256": "b05070ec61031d9bb60b464926f662619210eba4539bb0e44cffc92501f1ddd0",
+    "versionLabel": "Publicação Original [Lei nº 9.507 de 12/11/1997]  [Diário Oficial da União  de 13/11/1997] (p. 26025, col. 1)",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 5500,
+    "outputChars": 5500,
+    "articles": 23,
+    "units": 54,
+    "revoked": 2,
+    "warnings": []
+   },
+   "bytes": 12036
   },
   {
    "id": "l7960",
@@ -2982,142 +3144,376 @@
    "short": "Lei 7.960/1989",
    "area": "tjdft",
    "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1989-12-21;7960",
-   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "sourceName": "Senado Federal · normas.leg.br",
    "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 7,
+   "provenance": {
+    "sourceName": "Senado Federal · normas.leg.br",
+    "sourceUrl": "https://normas.leg.br/api/public/binario/f2246d0b-6c66-447f-89b6-47c8d1fcd0a8/texto",
+    "retrievedAt": "2026-12-16T18:54:36.668Z",
+    "sha256": "88528f6266d95223dd9d8f4b258b3d437edf4dec05a6af041994742675ec62f7",
+    "versionLabel": "Compilação Monovigente na CD [Lei nº 7.960 de 21/12/1989]",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 3545,
+    "outputChars": 3545,
+    "articles": 7,
+    "units": 36,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 7996
   },
   {
    "id": "tjdftetica",
-   "title": "Resolução TJDFT 9/2019 — Ética",
-   "short": "Resolução TJDFT 9/2019 — Ética",
+   "title": "Resolução TJDFT 9/2019 — Ética (texto histórico)",
+   "short": "Resolução TJDFT 9/2019 — Ética · histórico",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica/cartilha-codigo-de-etica.pdf",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 20,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica/cartilha-codigo-de-etica.pdf",
+    "retrievedAt": "2026-12-16T18:54:36.670Z",
+    "sha256": "a520449d074e3ec8517d144054c76986916763a6323ab74d9a2ad884470a18e2",
+    "versionLabel": "Redação histórica do edital · ato revogado pela Resolução TJDFT 6/2022",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 10917,
+    "outputChars": 10917,
+    "articles": 20,
+    "units": 87,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 21272
   },
   {
    "id": "tjdftpc76",
-   "title": "Portaria Conjunta TJDFT 76/2020 — Código de Ética",
-   "short": "Portaria Conjunta TJDFT 76/2020 — Código de Ética",
+   "title": "Portaria Conjunta TJDFT 76/2020 — Código de Ética (texto histórico)",
+   "short": "Portaria Conjunta TJDFT 76/2020 — Código de Ética · histórico",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/portarias-conjuntas-gpr-e-cg/2020/portaria-conjunta-76-de-02-07-2020",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 4,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/portarias-conjuntas-gpr-e-cg/2020/portaria-conjunta-76-de-02-07-2020",
+    "retrievedAt": "2026-12-16T18:54:36.671Z",
+    "sha256": "23181b101c20304eaa21e3a6f7ea954d348297d31851b2668ad98c9e4aeea514",
+    "versionLabel": "Redação histórica do edital · ato revogado pela Resolução TJDFT 6/2022",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 1481,
+    "outputChars": 1481,
+    "articles": 4,
+    "units": 4,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 4515
   },
   {
    "id": "ritjdft",
    "title": "Regimento Interno TJDFT",
    "short": "Regimento Interno TJDFT",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/publicacoes/regimentos/regimento-interno-do-tjdft/regimentos",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/regimentos/regimento-interno-do-tjdft/regimento-interno-er-40-compilado.pdf",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 485,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/regimentos/regimento-interno-do-tjdft/regimento-interno-er-40-compilado.pdf",
+    "retrievedAt": "2026-12-16T18:54:36.678Z",
+    "sha256": "00a679ba488111ee79655759403763da8cade5b397c2ff12b86ceb9e162360cd",
+    "versionLabel": "Regimento Interno compilado até a Emenda Regimental 40",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 213414,
+    "outputChars": 213414,
+    "articles": 485,
+    "units": 1638,
+    "revoked": 6,
+    "warnings": []
+   },
+   "bytes": 413635
   },
   {
    "id": "tjdftpgo",
    "title": "Provimento Geral da Corregedoria",
    "short": "Provimento Geral da Corregedoria",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/publicacoes/provimentos/provimento-geral-da-corregedoria",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-geral-da-corregedoria/2014/provimento-geral-da-corregedoria-aplicado-aos-juizes-e-oficios-judiciais",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 210,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-geral-da-corregedoria/2014/provimento-geral-da-corregedoria-aplicado-aos-juizes-e-oficios-judiciais",
+    "retrievedAt": "2026-12-16T18:54:36.707Z",
+    "sha256": "6082ab3cad52823df8d8558253dd0594cdf045dbcc2cde38d424224ef94233e8",
+    "versionLabel": "Texto disponibilizado pelo TJDFT, com as alterações da fonte",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 90539,
+    "outputChars": 90539,
+    "articles": 210,
+    "units": 687,
+    "revoked": 1,
+    "warnings": []
+   },
+   "bytes": 175469
   },
   {
    "id": "tjdftprov7",
    "title": "Provimento TJDFT 7/2010 e alterações",
    "short": "Provimento TJDFT 7/2010 e alterações",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2010/7",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 7,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2010/7",
+    "retrievedAt": "2026-12-16T18:54:36.719Z",
+    "sha256": "1fc215b0621f4efb6b4f3b372dd3941fdfe3c2a82d83e822f514ef350aba32fa",
+    "versionLabel": "Texto disponibilizado pelo TJDFT, com as alterações da fonte",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 3668,
+    "outputChars": 3668,
+    "articles": 7,
+    "units": 21,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 7078
   },
   {
    "id": "tjdftprov3",
    "title": "Provimento TJDFT 3/2011",
    "short": "Provimento TJDFT 3/2011",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2011/3",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 7,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2011/3",
+    "retrievedAt": "2026-12-16T18:54:36.720Z",
+    "sha256": "cba4d35b5bcef37155cb79e904c443d7c3d2c846556c58440ad33fa5cf326170",
+    "versionLabel": "Texto disponibilizado pelo TJDFT, com as alterações da fonte",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 1856,
+    "outputChars": 1856,
+    "articles": 7,
+    "units": 10,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 3937
   },
   {
    "id": "tjdftpje",
    "title": "Provimento Judicial Aplicado ao PJe",
    "short": "Provimento Judicial Aplicado ao PJe",
    "area": "tjdft",
-   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
-   "sourceName": "Portal oficial",
+   "url": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2017/provimento-12-de-03-02-2000",
+   "sourceName": "TJDFT",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 87,
+   "provenance": {
+    "sourceName": "TJDFT",
+    "sourceUrl": "https://www.tjdft.jus.br/publicacoes/publicacoes-oficiais/provimento-judicial/2017/provimento-12-de-03-02-2000",
+    "retrievedAt": "2026-12-16T18:54:36.720Z",
+    "sha256": "e8580645f9e07dee832db75a35b1aa657a5856d8f5deac93951b29093312f5c9",
+    "versionLabel": "Anexo do Provimento 12/2017 · texto do TJDFT",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 36721,
+    "outputChars": 36721,
+    "articles": 87,
+    "units": 271,
+    "revoked": 1,
+    "warnings": []
+   },
+   "bytes": 70227
   },
   {
    "id": "df2834",
    "title": "Lei DF 2.834/2001 — Processo Administrativo",
    "short": "Lei DF 2.834/2001 — Processo Administrativo",
    "area": "tjdft",
-   "url": "https://www.sinj.df.gov.br/sinj/",
-   "sourceName": "Portal oficial",
+   "url": "https://www.sinj.df.gov.br/sinj/Norma/50790/Lei_2834_07_12_2001.html",
+   "sourceName": "SINJ-DF",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 3,
+   "provenance": {
+    "sourceName": "SINJ-DF",
+    "sourceUrl": "https://www.sinj.df.gov.br/sinj/Norma/50790/Lei_2834_07_12_2001.html",
+    "retrievedAt": "2026-12-16T18:54:36.723Z",
+    "sha256": "9bd97387183b298542a516cc951c38979c4c02f98c7f73c5bd39b2cca1c46fa1",
+    "versionLabel": "Texto do Sistema Integrado de Normas Jurídicas do Distrito Federal",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 641,
+    "outputChars": 641,
+    "articles": 3,
+    "units": 4,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 1886
   },
   {
    "id": "cnj16",
-   "title": "Provimento CNJ 16/2012",
-   "short": "Provimento CNJ 16/2012",
+   "title": "Provimento CNJ 16/2012 (texto histórico)",
+   "short": "Provimento CNJ 16/2012 · histórico",
    "area": "tjdft",
-   "url": "https://atos.cnj.jus.br/atos",
-   "sourceName": "Portal oficial",
+   "url": "https://atos.cnj.jus.br/atos/detalhar/1299",
+   "sourceName": "CNJ · reprodução por Serjus",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 10,
+   "provenance": {
+    "sourceName": "CNJ · reprodução por Serjus",
+    "sourceUrl": "https://www.serjus.com.br/noticias_antigas/on-line/provimento_16_cnj_paternidade_22_02_2012.htm",
+    "retrievedAt": "2026-12-16T18:54:36.723Z",
+    "sha256": "159da8f98187a4d91e4e700d7a942ad180ec5c12bd6cb57e7401177be4a75c45",
+    "versionLabel": "Redação histórica publicada à época do ato. Consulte as alterações e o Código Nacional de Normas do CNJ.",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 5695,
+    "outputChars": 5695,
+    "articles": 10,
+    "units": 28,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 9826
   },
   {
    "id": "cnj63",
-   "title": "Provimento CNJ 63/2017",
-   "short": "Provimento CNJ 63/2017",
+   "title": "Provimento CNJ 63/2017 (texto histórico)",
+   "short": "Provimento CNJ 63/2017 · histórico",
    "area": "tjdft",
-   "url": "https://atos.cnj.jus.br/atos",
-   "sourceName": "Portal oficial",
+   "url": "https://atos.cnj.jus.br/atos/detalhar/2525",
+   "sourceName": "CNJ · reprodução por Anoreg/BR",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 21,
+   "provenance": {
+    "sourceName": "CNJ · reprodução por Anoreg/BR",
+    "sourceUrl": "https://www.anoreg.org.br/site/cnj-provimento-no-632017-institui-novos-modelos-nacionais-para-as-certidoes-de-registro-civil/",
+    "retrievedAt": "2026-12-16T18:54:36.724Z",
+    "sha256": "825831cdc254e8dc5e764f2f70e0f4379f6616676f0987954fb19822e551280d",
+    "versionLabel": "Redação histórica publicada à época do ato. Consulte as alterações e o Código Nacional de Normas do CNJ.",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 8917,
+    "outputChars": 8917,
+    "articles": 21,
+    "units": 54,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 16259
   },
   {
    "id": "cnj73",
-   "title": "Provimento CNJ 73/2018",
-   "short": "Provimento CNJ 73/2018",
+   "title": "Provimento CNJ 73/2018 (texto histórico)",
+   "short": "Provimento CNJ 73/2018 · histórico",
    "area": "tjdft",
-   "url": "https://atos.cnj.jus.br/atos",
-   "sourceName": "Portal oficial",
+   "url": "https://atos.cnj.jus.br/atos/detalhar/2623",
+   "sourceName": "CNJ · reprodução por Colégio Notarial do Brasil",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 10,
+   "provenance": {
+    "sourceName": "CNJ · reprodução por Colégio Notarial do Brasil",
+    "sourceUrl": "https://www.notariado.org.br/provimento-n-73-do-cnj-regulamenta-a-alteracao-de-nome-e-sexo-no-registro-civil/",
+    "retrievedAt": "2026-12-16T18:54:36.725Z",
+    "sha256": "deaf355cac6dcb058c07c043fe04114cc68929014d5c805005ed04787f96394d",
+    "versionLabel": "Redação histórica publicada à época do ato. Consulte as alterações e o Código Nacional de Normas do CNJ.",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 5715,
+    "outputChars": 5715,
+    "articles": 10,
+    "units": 54,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 11729
   },
   {
    "id": "cnj83",
-   "title": "Provimento CNJ 83/2019",
-   "short": "Provimento CNJ 83/2019",
+   "title": "Provimento CNJ 83/2019 (texto histórico)",
+   "short": "Provimento CNJ 83/2019 · histórico",
    "area": "tjdft",
-   "url": "https://atos.cnj.jus.br/atos",
-   "sourceName": "Portal oficial",
+   "url": "https://atos.cnj.jus.br/atos/detalhar/2975",
+   "sourceName": "CNJ · reprodução por Sinoreg/SP",
    "manualHint": "Consulte a versão oficial e importe o texto da norma.",
-   "status": "pendente",
-   "error": "Texto oficial ainda não importado"
+   "status": "ok",
+   "articles": 2,
+   "provenance": {
+    "sourceName": "CNJ · reprodução por Sinoreg/SP",
+    "sourceUrl": "https://sinoregsp.org.br/noticias/cnj-publica-provimento-no-83-que-altera-requisitos-na-paternidade-sociafetiva",
+    "retrievedAt": "2026-12-16T18:54:36.726Z",
+    "sha256": "85850e7012a19e86e454f76e9821f397594cb1aac9e256a56c49e0fc3a15a04e",
+    "versionLabel": "Redação histórica publicada à época do ato. Consulte as alterações e o Código Nacional de Normas do CNJ.",
+    "method": "automatico",
+    "parserVersion": "1.0.0"
+   },
+   "stats": {
+    "sourceChars": 2330,
+    "outputChars": 2330,
+    "articles": 2,
+    "units": 2,
+    "revoked": 0,
+    "warnings": []
+   },
+   "bytes": 4100
   }
  ]
 }
