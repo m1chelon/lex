@@ -5,6 +5,12 @@ import { isDue } from './scheduler';
 export interface Stats { todayMs: number; todayCount: number; lastPracticeAt: number | null; streak: number; due: number; learned: number; total: number; accuracy7: number; days: { day: string; ms: number }[] }
 const calendarDate = (from: Date, offset: number) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
 
+export function dailyProgress(ms: number, goal: number) {
+  const minutes = Math.floor(ms / 60_000);
+  const fraction = Math.min(1, ms / (goal * 60_000));
+  return { minutes, fraction, percent: Math.min(100, Math.floor(ms * 100 / (goal * 60_000))) };
+}
+
 export async function getStats(now = new Date()): Promise<Stats> {
   let reviews: { at: number; ms: number; correct: boolean }[] = [];
   let cards: CardRow[] = [];

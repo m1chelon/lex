@@ -61,6 +61,13 @@ async def exercise(page, name):
             } finally { db.close() }
         }""")
         assert len(durations) == 1 and 0 < durations[0] < 30000, durations
+        if name.startswith('edital'):
+            await page.locator('.edital-note button').first.click()
+        else:
+            await page.get_by_role('button', name='Resolver', exact=False).first.click()
+        retry = page.locator('.ex-wrap .question-content')
+        await retry.locator('.opt').first.click()
+        await expect(retry.locator('.answer-feedback')).to_be_visible()
         return
     await page.locator('.question-content').wait_for()
     if name == 'memorizar-guiada':

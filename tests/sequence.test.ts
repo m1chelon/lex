@@ -422,8 +422,10 @@ describe('persistência do simulado e backup', () => {
     await db.kv.put({ key, value });
     expect(await loadSimulado(value.id)).toBeNull();
     const history = (await db.kv.get('simulados'))?.value;
+    const valid = await listSimulados();
+    expect(valid.some(s => s.id === value.id)).toBe(false);
     await db.kv.put({ key: 'simulados', value: { broken: true } });
-    expect(await listSimulados()).toEqual([]);
+    expect(await listSimulados()).toEqual(valid);
     await db.kv.put({ key: 'simulados', value: history ?? [] });
     await db.kv.delete(key);
   });

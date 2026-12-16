@@ -4,7 +4,17 @@ export interface Score { id: string; mode: string; hits: number; total: number; 
 export const historyKey = 'scoreHistory';
 
 export function modeKey(cfg:SessionConfig) {
-  return [cfg.area ?? 'geral',cfg.blitz ? 'relampago' : cfg.mode,cfg.activity ?? '',cfg.doctrine?.courseId ?? '',cfg.focus].join('|');
+  const base = [cfg.area ?? 'geral',cfg.blitz ? 'relampago' : cfg.mode,cfg.activity ?? '',cfg.doctrine?.courseId ?? '',cfg.focus].join('|');
+  const goal = cfg.planner?.goal;
+  const details = {
+    articles: cfg.articleIds?.length ? [...new Set(cfg.articleIds)].sort() : undefined,
+    mix: cfg.mode === 'provar' ? cfg.mix : undefined,
+    topic: cfg.gramatica?.topic,
+    book: cfg.doctrine?.book, module: cfg.doctrine?.moduleId, filter: cfg.doctrine?.filter,
+    goal: goal?.kind === 'doctrine' ? [goal.kind, goal.courseId, goal.unit] : goal?.kind,
+  };
+  const scope = JSON.stringify(details);
+  return scope === '{}' ? base : `${base}|${scope}`;
 }
 
 export function mergeScores(...sources: unknown[]): Score[] {

@@ -40,3 +40,13 @@ it('comemora uma vez em cada marco e compara os oito últimos treinos do mesmo e
   history.push({...history[0],at:15,mode:'outro'});
   expect(recentScores(history.reverse(),training.config)).toEqual([30,40,50,60,70,80,90,100]);
 });
+
+it('separa resultados por recorte, tipo de prova, módulo e tema gramatical', () => {
+  const key = (over: Partial<SessionState['config']>) => modeKey({...training.config,...over});
+  expect(key({articleIds:['a','b']})).toBe(key({articleIds:['b','a']}));
+  expect(key({articleIds:['a']})).not.toBe(key({articleIds:['b']}));
+  expect(key({mode:'provar',mix:'literal'})).not.toBe(key({mode:'provar',mix:'casos'}));
+  expect(key({activity:'gramatica',gramatica:{topic:'regencia'}})).not.toBe(key({activity:'gramatica'}));
+  const course = {courseId:'portugues',filter:'study' as const};
+  expect(key({doctrine:{...course,moduleId:'a'}})).not.toBe(key({doctrine:{...course,moduleId:'b'}}));
+});

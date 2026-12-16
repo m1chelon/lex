@@ -5,7 +5,7 @@ import { PUBLISHED_DOCTRINE_COURSES } from '../src/content/doctrineCatalog';
 import { EDITAL_SUBJECTS } from '../src/content/editalBasico';
 import { initCorpus } from '../src/data/corpus';
 import { buildDoctrineSession, doctrineExamQuestions, doctrineExercise, doctrineLabel } from '../src/learn/doctrineCourses';
-import { editalQuestionCount, finishSimulado, gerarSimuladoEdital, simuladoErrors, updateSimulado } from '../src/learn/simulado';
+import { editalQuestionCount, finishSimulado, gerarSimuladoEdital, simuladoErrors, simuladoReview, updateSimulado } from '../src/learn/simulado';
 import { db } from '../src/data/db';
 
 beforeAll(async () => {
@@ -68,7 +68,14 @@ it('o simulado do TJSP traz Português, Direito e Informática e registra as res
   const pt = by('I')[0];
   const wrong = pt.options!.find((o) => !o.correct)!;
   await updateSimulado(sim.id, { questionId: pt.id, optionId: wrong.id });
+  const right = by('I')[1];
+  await updateSimulado(sim.id, { questionId:right.id, optionId:right.options!.find(o=>o.correct)!.id });
   const done = await finishSimulado(sim.id);
+  const topic = simuladoReview(done, {topic:'Língua Portuguesa'});
+  expect(topic.map(ex=>ex.key)).toEqual(by('I').filter(q=>q!==right).map(q=>q.doctrineKey));
+  expect(simuladoReview(done,'blank')).toHaveLength(done.questoes.length-2);
+  expect(simuladoErrors(done).map(ex=>ex.key)).toEqual([pt.doctrineKey]);
+  expect(simuladoReview(done,{topic:'Informática'}).map(ex=>ex.key)).toEqual(by('III').map(q=>q.doctrineKey));
   expect(await db.cards.get(pt.doctrineKey!)).toMatchObject({ type: 'doctrine', wrong: 1 });
   const retry = simuladoErrors(done).find((ex) => ex.key === pt.doctrineKey);
   expect(retry).toMatchObject({ kind: 'doctrine', doctrine: { courseId: 'portugues' } });

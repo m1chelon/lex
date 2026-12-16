@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {liveQuery} from 'dexie';
-import {TextLayer,type PDFDocumentProxy} from 'pdfjs-dist';
+import {TextLayer,type PDFDocumentProxy} from './pdfEngine';
 
 import { annotationStore as storage, type Box, type Mark, type Word } from '../data/pdfAnnotations';
 const position=(b:Box)=>({left:b.x*100+'%',top:b.y*100+'%',width:b.w*100+'%',height:b.h*100+'%'});
 export type Tool='read'|'mark'|'erase';
-export function PdfMarks({doc,n,pageKey,tool,width,actions}:{doc:PDFDocumentProxy;n:number;pageKey:string;tool:Tool;width:number;actions:HTMLElement|null}){
+export function PdfMarks({doc,n,pageKey,ocrKey,tool,width,actions}:{doc:PDFDocumentProxy;n:number;pageKey:string;ocrKey:string;tool:Tool;width:number;actions:HTMLElement|null}){
   const layer=useRef<HTMLDivElement>(null);
   const [marks,setMarks]=useState<Mark[]>([]),[status,message]=useState('');
   const [force,forceOcr]=useState(false),[words,setWords]=useState<Word[]>([]);
@@ -25,10 +25,10 @@ export function PdfMarks({doc,n,pageKey,tool,width,actions}:{doc:PDFDocumentProx
         native=new TextLayer({textContentSource:content,container:node!,viewport});await native.render();message('');return;
       }
       message('Reconhecendo texto nesta página…');
-      let cached=await storage.words.get(pageKey);
+      let cached=await storage.words.get(ocrKey);
       if(!cached){
         const {recognizePage}=await import('./pdfOcr');ctrl.signal.throwIfAborted();
-        cached=await recognizePage(page,ctrl.signal);ctrl.signal.throwIfAborted();await storage.words.put(cached,pageKey);
+        cached=await recognizePage(page,ctrl.signal);ctrl.signal.throwIfAborted();await storage.words.put(cached,ocrKey);
       }
       if(!ctrl.signal.aborted){setWords(cached);message(cached.length?'':'Nenhum texto reconhecido nesta página.')}
     }
@@ -36,7 +36,7 @@ export function PdfMarks({doc,n,pageKey,tool,width,actions}:{doc:PDFDocumentProx
     const selection=()=>{const s=window.getSelection();select(!!s&&!s.isCollapsed&&node.contains(s.anchorNode)&&node.contains(s.focusNode))};
     document.addEventListener('selectionchange',selection);
     return ()=>{ctrl.abort();native?.cancel();node.replaceChildren();select(false);document.removeEventListener('selectionchange',selection)};
-  },[doc,n,tool,width,force,pageKey]);
+  },[doc,n,tool,width,force,ocrKey]);
   async function save(){
     const s=window.getSelection(),node=layer.current;
     if(!s?.rangeCount||!node||!node.contains(s.anchorNode)||!node.contains(s.focusNode))return;

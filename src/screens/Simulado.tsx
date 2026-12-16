@@ -14,7 +14,7 @@ import { FocusList, focusLabel } from './Home';
 import { Flag } from '../ui/Flags';
 import { COURSE_NAME, getPlan, scopeToFocus } from '../learn/plan';
 import type { AreaId } from '../core/areas';
-import { corrigir, desempenhoDisciplinas, editalQuestionCount, EDITAL_SIMULADO, finishSimulado, gerarSimulado, gerarSimuladoEdital, isSimuladoAnswerCorrect, letra, listSimulados, loadSimulado, simuladoDeadline, simuladoErrors, updateSimulado, type Estilo, type Simulado } from '../learn/simulado';
+import { corrigir, desempenhoDisciplinas, editalQuestionCount, EDITAL_SIMULADO, finishSimulado, gerarSimulado, gerarSimuladoEdital, isSimuladoAnswerCorrect, letra, listSimulados, loadSimulado, simuladoDeadline, simuladoErrors, simuladoReview, previousSimulado, updateSimulado, type Estilo, type Simulado } from '../learn/simulado';
 import { getArticle, articleTitle } from '../data/corpus';
 import { findLawConcept } from '../content/lawCases';
 import { Mascot, MascotQuestion } from '../ui/Mascot';
@@ -93,15 +93,17 @@ export function SimuladoFields({ setup }: { setup: ReturnType<typeof useSimulado
 
 export function SimuladoHistory({ collapsed = true }: { collapsed?: boolean }) {
   const hist = useLiveAsync(listSimulados, []);
+  const [limit, setLimit] = useState(30);
   if (!hist?.length) return null;
   const list = (
     <div className="list">
-      {hist.map((s) => { const c = corrigir(s); return (
+      {hist.slice(0, limit).map((s) => { const c = corrigir(s); return (
         <button key={s.id} className="list-item" onClick={() => nav.push({ name: 'simulado-run', id: s.id })}>
           <div className="grow"><div className="small" style={{ fontWeight: 620 }}>{ESTILOS.find((x) => x.id === s.estilo)?.label} · {s.questoes.length} questões</div>
             <div className="xsmall muted">{new Date(s.createdAt).toLocaleString('pt-BR')} · {s.finishedAt ? `${c.certas}/${c.total} acertos${s.estilo === 'cebraspe' ? ` · líquida ${c.liquida}` : ''}` : 'em andamento'}</div></div>
           <IChevR className="chev" />
         </button>); })}
+      {hist.length > limit && <button className="btn btn-quiet btn-block" onClick={() => setLimit(n => n + 30)}>Ver mais simulados</button>}
     </div>
   );
   return collapsed ? <details className="jg-history"><summary>Simulados anteriores</summary>{list}</details>
@@ -288,8 +290,7 @@ export function SimuladoRun({ id }: { id: string }) {
 
 function SimuladoResult({ s }: { s: Simulado }) {
   const previous = useLiveAsync(async () => {
-    const last = (await listSimulados()).filter(p => p.id !== s.id && p.finishedAt && p.finishedAt <= s.startedAt && p.estilo === s.estilo && p.edital === s.edital && p.area === s.area)
-      .sort((a,b) => b.createdAt-a.createdAt)[0];
+    const last = previousSimulado(s, await listSimulados());
     if (!last) return undefined;
     const result = corrigir(last);
     return result.total ? Math.round(100 * result.certas / result.total) : undefined;
@@ -299,22 +300,14 @@ function SimuladoResult({ s }: { s: Simulado }) {
   const pct = c.total ? c.certas / c.total : 0;
   const groups = desempenhoDisciplinas(s);
   const weakest = groups.find((group) => group.erradas + group.branco > 0);
-  const practiceSubject = (topic: string) => {
-    if (!s.area || s.area === 'geral') return;
-    const answers = s.questoes.filter((q) => q.disciplina === topic && !isSimuladoAnswerCorrect(q, s.respostas[q.id]));
-    const course = answers.find((q) => q.doctrineCourse)?.doctrineCourse;
-    if (course) {
-      // Português e Informática: refaz os erros do curso (as respostas do simulado já entraram nele).
-      nav.push({ name: 'session', config: { area: s.area, focus: 'auto', mode: 'memorizar', minutes: 7, title: topic,
-        activity: 'doctrine', doctrine: { courseId: course, filter: answers.some((q) => s.respostas[q.id]) ? 'errors' : 'study' } } });
-      return;
-    }
-    const articles = [...new Set(answers.flatMap((q) => q.articleId ? [q.articleId] : []))];
-    nav.push({ name: 'session', config: {
-      area: s.area, focus: `topico:${topic}`, mode: 'memorizar', minutes: 10, title: 'Treino da disciplina', order: 'linear',
-      articleIds: articles.length ? articles : undefined,
-      practiceCardIds: answers.filter((q) => !!s.respostas[q.id]).map((q) => q.conceptId ? `C:${q.conceptId}` : q.id), revenge: true,
+  const review = (items: typeof errors, title: string, focus = 'auto') => {
+    if (!items.length) return;
+    nav.push({ name: 'session', retryItems: items, config: {
+      area: s.area, focus, mode: 'memorizar', minutes: 0, activity: 'retry', title,
     } });
+  };
+  const practiceSubject = (topic: string) => {
+    review(simuladoReview(s, { topic }), 'Revisão da disciplina', `topico:${topic}`);
   };
   const [only, setOnly] = useState<'todas' | 'erradas'>('erradas');
   const list = s.questoes.filter((q) => only === 'todas' || !isSimuladoAnswerCorrect(q, s.respostas[q.id]));
@@ -332,9 +325,10 @@ function SimuladoResult({ s }: { s: Simulado }) {
         <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{s.estilo === 'cebraspe' ? c.liquida : `${Math.round(pct * 100)}%`}</div><div className="xsmall muted">{s.estilo === 'cebraspe' ? 'nota líquida' : 'aproveitamento'}</div></div>
       </div>
       <ScoreCard answers={s.questoes.map(q=>isSimuladoAnswerCorrect(q,s.respostas[q.id]))} previous={previous} label="Simulado" complete={!!s.finishedAt} />
-      {!!errors.length && <button className="btn btn-primary btn-block" onClick={() => nav.push({
-        name: 'session', retryItems: errors, config: { area: s.area, focus: 'auto', mode: 'memorizar', minutes: 0, activity: 'retry', title: 'Revisão dos erros' },
-      })}><IPlay size={17} /> Refazer {errors.length} {errors.length === 1 ? 'erro' : 'erros'} agora</button>}
+      {!!errors.length && <button className="btn btn-primary btn-block" onClick={() => review(errors, 'Revisão dos erros')}>
+        <IPlay size={17} /> Refazer {errors.length} {errors.length === 1 ? 'erro' : 'erros'} agora</button>}
+      {c.branco > 0 && <button className="btn btn-quiet btn-block" onClick={() => review(simuladoReview(s, 'blank'), 'Questões em branco')}>
+        <IPlay size={17} /> Resolver {c.branco} {c.branco === 1 ? 'questão' : 'questões'} em branco</button>}
       {s.edital && (
         <section className="contest-panel" aria-label="Critérios do recorte do edital">
           <h2 className="title-s">Resultado por bloco</h2>
@@ -352,6 +346,7 @@ function SimuladoResult({ s }: { s: Simulado }) {
           {weakest && (
             <div className="edital-note">
               <strong>Maior perda de pontos em {weakest.label}</strong>
+              <p className="small muted">Treine os erros e as questões em branco desta disciplina.</p>
               <button className="btn btn-primary btn-block" onClick={() => practiceSubject(weakest.topic)}><IPlay size={16} /> Treinar {weakest.label}</button>
             </div>
           )}

@@ -27,3 +27,22 @@ it('mantém a leitura disponível quando o armazenamento está bloqueado', () =>
   saveReadingPage('tjsp', 'aula', 5);
   expect(readingPage('tjsp', 'aula', 20)).toBe(1);
 });
+
+it('separa os destaques anteriores uma única vez sem perder o OCR ou alterar outro perfil', async () => {
+  const { annotationStore: { marks, words }, markPrefix, ocrPrefix, separateLegacyMarks } = await import('../src/data/pdfAnnotations');
+  const shared = {id:'a',page:'highlight.aula.2',text:'Trecho salvo',boxes:[]};
+  const other = {...shared,id:'outro',page:'lex.player.outro.highlight.aula.2'};
+  await marks.bulkPut([shared,other]);
+  await words.put([], shared.page);
+  await Promise.all([separateLegacyMarks('aula'), separateLegacyMarks('aula')]);
+  const sp = marks.where('page').equals(markPrefix('tjsp','aula')+'2');
+  const ms = marks.where('page').equals(markPrefix('tjms','aula')+'2');
+  expect(await sp.count()).toBe(1);
+  expect(await ms.count()).toBe(1);
+  await sp.delete();
+  await separateLegacyMarks('aula');
+  expect(await sp.count()).toBe(0);
+  expect((await ms.first())?.text).toBe('Trecho salvo');
+  expect(await marks.get('outro')).toEqual(other);
+  expect(await words.get(ocrPrefix('aula')+'2')).toEqual([]);
+});
