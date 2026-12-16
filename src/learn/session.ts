@@ -575,6 +575,8 @@ async function buildPlannedStudy(state: SessionState, planner: NonNullable<Sessi
 export async function buildSession(cfg: SessionConfig, persist = true, retryItems?: readonly Exercise[]): Promise<SessionState> {
   const area = cfg.area ?? getSettings().area;
   const config: SessionConfig = { ...cfg, area, order: cfg.order ?? DEFAULT_ARTICLE_ORDER, timed: !cfg.infinite && !cfg.blitz, infinite: cfg.blitz ? false : cfg.infinite };
+  // A preferência pode mudar antes de retomar ou comparar este treino.
+  if (config.mode === 'provar' && !config.activity) config.mix ??= getSettings().provarMix;
   if (isMemoryMode(config.mode) && config.startArticleId && !config.backfillThrough && !config.chosenStart) {
     const key = sequenceKey(config);
     const saved = key && await kvGet<SequencePosition | null>(key, null);

@@ -4,7 +4,7 @@ import type { SessionState } from './session';
 
 const text = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
 const lines = (parts: Seg[]) => Array.isArray(parts) && parts.every(p => typeof p?.t === 'string');
-const unique = (values: string[]) => new Set(values.map(v => v.trim().replace(/\s+/g,' '))).size === values.length;
+const unique = (values: string[]) => new Set(values.map(v => v.normalize('NFC').trim().replace(/\s+/g,' '))).size === values.length;
 
 export function validOptions(options: Option[] | undefined) {
   return Array.isArray(options) && options.length >= 2
@@ -32,9 +32,15 @@ function validExercise(item: Exercise) {
     case 'order': return Array.isArray(item.orderItems) && item.orderItems.length >= 2
       && item.orderItems.every(o => text(o?.id) && text(o.t)) && unique(item.orderItems.map(o => o.id))
       && item.orderItems.map(o => o.id).join('|') === item.answer;
-    case 'cloze-multi': return Array.isArray(item.blanks) && !!item.blanks.length
-      && item.stem.filter(s => s.blank).length === item.blanks.length && item.blanks.every(b =>
-        Array.isArray(b?.options) && b.options.length > 1 && b.options.every(text) && unique(b.options.map(fold)) && b.options.includes(b.answer));
+    case 'cloze-multi': {
+      if (!Array.isArray(item.blanks) || !item.blanks.length || !item.blanks.every(b => text(b?.answer))) return false;
+      const answers = item.blanks.map(b => fold(b.answer));
+      const slots = item.stem.filter(s => s.blank);
+      return slots.length === item.blanks.length && item.blanks.every((b, index) =>
+        fold(slots[index].t) === answers[index] && Array.isArray(b.options) && b.options.length > 1
+        && b.options.every(text) && unique(b.options.map(fold)) && b.options.includes(b.answer)
+        && b.options.every(option => option === b.answer || !answers.includes(fold(option))));
+    }
     case 'cloze-mc': case 'which-article': case 'rubric': case 'concept': case 'doctrine':
     case 'case': case 'mc5': case 'ce': return validOptions(item.options);
     default: return false;

@@ -38,3 +38,11 @@ it('recusa alternativas incompletas e rascunhos de ordem inválidos', () => {
     expect(() => unpackSession(packSession({...example, items:[example.items[0],invalid]}))).toThrow();
   }
 });
+
+it('impede trocar a ordem dos gabaritos ou sugerir a resposta de outra lacuna', () => {
+  const item = example.items[1];
+  const blanks = item.blanks!;
+  for (const invalid of [[...blanks].reverse(), [{...blanks[0], options:['a','C']},blanks[1]]]) {
+    expect(() => unpackSession(packSession({...example,draft:[],items:[example.items[0],{...item,blanks:invalid}]}))).toThrow();
+  }
+});

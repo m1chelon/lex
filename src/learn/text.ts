@@ -36,9 +36,14 @@ function lev(a: string, b: string): number {
 
 // Só parênteses que repetem um numeral por extenso são equivalentes.
 const numberWords = /^(?:e|zero|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzent[oa]s|trezent[oa]s|quatrocent[oa]s|quinhent[oa]s|seiscent[oa]s|setecent[oa]s|oitocent[oa]s|novecent[oa]s|mil)$/;
+const decimalForm = (value: string) => value.includes(',') ? value.replace(/0+$/, '').replace(/,$/, '') : value;
 const typedForm = (s: string) => fold(s)
-  .replace(/(\d)\s*%/g, '$1 por cento ')
-  .replace(/(^|[\s([:])[−-]\s*(?=\d)/g, '$1menos ')
+  .replace(/(^|[\s([:])[−-]\s*(?=(?:r\$\s*)?\d)/g, '$1menos ')
+  .replace(/r\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)?(?![\d.,]\d)/g, (_, whole: string, cents = '') => {
+    const value = decimalForm(whole.replace(/\./g, '') + cents);
+    return value + (value === '1' ? ' real ' : ' reais ');
+  })
+  .replace(/(\d+(?:,\d+)?)\s*%/g, (_, value: string) => decimalForm(value) + ' por cento ')
   .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=,\d)/g, value => value.replace(/\./g, ''))
   .replace(/(?<=\d)\s*\/\s*(?=\d)/g, '/')
   .split(/((?<=\d)[,./:](?=\d))/)
@@ -52,14 +57,33 @@ export function checkTyped(given: string, expected: string): { ok: boolean; clos
   if (g === e) return { ok: true, close: false };
   // Marcadores sobrevivem à normalização de pontuação e permitem misturar os formatos em uma mesma resposta.
   const pairs: { digits: string; words: string }[] = [];
-  const withSlots = expected.replace(/(?<![\p{L}\p{N}.,/])(\d+(?:[.,]\d+)*(?:\s*\/\s*\d+|\s*%)?)\s*\(([^()]+)\)/gu, (part, digits: string, written: string) => {
+  const withSlots = expected.replace(/(?<![\p{L}\p{N}.,/])((?:[Rr]\$\s*)?\d+(?:[.,]\d+)*(?:\s*\/\s*\d+|\s*%)?)\s*\(([^()]+)\)/gu, (part, digits: string, written: string) => {
     const words = typedForm(written);
     const percent = digits.includes('%');
+    const currency = /^[Rr]\$/.test(digits);
+    const cardinal = (phrase: string) => phrase.split(' ').every(word => numberWords.test(word));
+    if (currency) {
+      // Aceita a forma monetária completa ou sua leitura por extenso, conservando os centavos.
+      const amount = words.match(/^(.+?) (?:de )?rea(?:l|is)(?: e (.+?) centavos?)?$/);
+      if (!amount || !cardinal(amount[1].replace(/\b(?:milhao|milhoes|bilhao|bilhoes)\b/g, 'mil'))
+        || (amount[2] && !cardinal(amount[2]))) return part;
+      pairs.push({ digits: typedForm(digits), words });
+      return ` lexnumeralslot${pairs.length} `;
+    }
     const numericWords = percent ? words.replace(/ por cento$/, '') : words;
+    if (percent && digits.includes(',') && words !== numericWords) {
+      const decimal = numericWords.match(/^(?:(.+?) inteiros? e )?(.+?) (?:decimos?|centesimos?|milesimos?)$/)
+        ?? numericWords.match(/^(.+?) virgula (.+)$/);
+      if ((numericWords === 'meio' && /^0,50*\s*%$/.test(digits))
+        || (decimal && (!decimal[1] || cardinal(decimal[1])) && cardinal(decimal[2]))) {
+        pairs.push({ digits: typedForm(digits), words });
+        return ` lexnumeralslot${pairs.length} `;
+      }
+    }
     const ordinal = /^(?:meio|terco|quarto|quinto|sexto|oitavo|decimo)s?$/;
     const valid = digits.includes('/')
       ? words === 'metade' || (/^\S+ \S+$/.test(words) && numberWords.test(words.split(' ')[0]) && ordinal.test(words.split(' ')[1]))
-      : numericWords.split(' ').every((word) => numberWords.test(word));
+      : cardinal(numericWords);
     if (!valid || (percent && numericWords === words)) return part;
     pairs.push({ digits: typedForm(digits), words });
     return ` lexnumeralslot${pairs.length} `;

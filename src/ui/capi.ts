@@ -40,5 +40,7 @@ export function mascotLine(s: {
   if (s.streak >= 5) return { mood: 'proud', text: `${s.streak} dias seguidos! Dá orgulho de ver esse ritmo.` };
   if (s.due >= 20) return { mood: 'think', text: `Separei ${s.due} questões que estão na hora de revisar.` };
   if (s.streak === 0 && s.todayMin === 0) return { mood: 'happy', text: 'Bora começar? Vamos treinar um artigo juntos.' };
-  return { mood: 'happy', text: `Faltam ${Math.max(1, s.goal - s.todayMin)} minutos para a meta de hoje. Vamos nessa?` };
+  const remaining = s.goal - s.todayMin;
+  const message = remaining === 1 ? 'Falta 1 minuto' : `Faltam ${remaining} minutos`;
+  return { mood: 'happy', text: `${message} para a meta de hoje. Vamos nessa?` };
 }

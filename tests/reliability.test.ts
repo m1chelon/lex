@@ -154,3 +154,40 @@ it('uma retomada rápida gera uma nova tela e uma consulta sobreposta conserva a
   expect(session()).not.toBe(resumed);
   nav.back();
 });
+
+it('a meta diária exige o último segundo e o ponto conserva mais de 400 dias', async () => {
+  const { dailyProgress } = await import('../src/learn/stats');
+  const { mergePontos, pontoStreak } = await import('../src/learn/ponto');
+  const { dayKey } = await import('../src/learn/mood');
+  expect(dailyProgress(261000,15).percent).toBe(29);
+  expect(dailyProgress(899999,15)).toMatchObject({minutes:14,percent:99});
+  expect(dailyProgress(900000,15)).toEqual({minutes:15,fraction:1,percent:100});
+  expect(dailyProgress(962000,15)).toEqual({minutes:16,fraction:1,percent:100});
+  const points = Array.from({length:420},(_,i) => {
+    const date = new Date();
+    date.setHours(12,0,0,0);
+    date.setDate(date.getDate()-i-1);
+    return {day:dayKey(date),at:+date,min:5};
+  });
+  expect(pontoStreak(mergePontos(points))).toBe(420);
+});
+
+it('não perde o acesso ao primeiro simulado em andamento após criar mais de 30', async () => {
+  const { listSimulados, saveSimulado, previousSimulado } = await import('../src/learn/simulado');
+  const current = { id:'s',estilo:'cebraspe',scopeKey:'cf',area:'tjsp',n:1,tempoMin:null,title:'Teste',createdAt:100,startedAt:100,
+    questoes:[{id:'q',estilo:'cebraspe',ce:'E',enunciado:'Julgue'}],respostas:{q:'C'} } as const;
+  const sim = {...current,questoes:[...current.questoes]};
+  for (let i = 1; i <= 32; i++) await saveSimulado({...sim,id:'sim'+i,startedAt:i,createdAt:i});
+  const history = await listSimulados();
+  expect(history).toHaveLength(32);
+  expect(history.at(-1)).toMatchObject({id:'sim1',respostas:{q:'C'}});
+  // Versões anteriores cortavam só o índice, mas o conteúdo ainda está no aparelho.
+  await db.kv.put({key:'simulados', value:history.slice(0,30).map(entry=>entry.id)});
+  expect(await listSimulados()).toEqual(history);
+  await db.kv.delete('simulados');
+  expect(await listSimulados()).toEqual(history);
+  const match = {...history[1],finishedAt:40};
+  const other = {...history[0],finishedAt:50,scopeKey:'cp'};
+  expect(previousSimulado(sim,[match,other])).toBe(match);
+  expect(previousSimulado({...sim,scopeKey:undefined},[match,other])).toBeUndefined();
+});

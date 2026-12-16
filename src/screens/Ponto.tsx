@@ -32,7 +32,7 @@ export function PontoScreen() {
     if (hoje) return;
     if (!studied) { haptic('bad'); toast('Faça pelo menos uma atividade hoje para bater o ponto.'); return; }
     try {
-      await baterPonto(Math.round((stats?.todayMs ?? 0) / 60000));
+      await baterPonto(Math.floor((stats?.todayMs ?? 0) / 60000));
       haptic('ok'); setV((x) => x + 1);
     } catch {
       toast('Não foi possível registrar o ponto. Tente de novo.');

@@ -15,7 +15,7 @@ export function mergePontos(...sources: unknown[]): Ponto[] {
       if ((days.get(p.day)?.at ?? -Infinity) < p.at) days.set(p.day, p);
     }
   }
-  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-400);
+  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
 export const getPontos = async () => mergePontos(await kvGet('pontos', []));
@@ -36,7 +36,7 @@ export function pontoStreak(list: Ponto[]) {
   let n = 0;
   const date = new Date();
   date.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i <= days.size; i++) {
     const k = dayKey(date);
     if (days.has(k)) n++; else if (i > 0) break;
     date.setDate(date.getDate() - 1);

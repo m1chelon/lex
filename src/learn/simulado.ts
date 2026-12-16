@@ -30,6 +30,7 @@ export interface Questao {
 }
 export interface Simulado {
   id: string; estilo: Estilo; area?: AreaId; edital?: 'tjsp' | 'tjms'; n: number; tempoMin: number | null; createdAt: number; title: string;
+  scopeKey?: string;
   timeByQuestion?: Record<string, number>;
   position?: number; questoes: Questao[]; respostas: Record<string, string>; finishedAt?: number; startedAt: number;
 }
@@ -251,6 +252,7 @@ function createSimulado(estilo: Estilo, n: number, tempoMin: number | null, ques
 export async function gerarSimulado(cfg: SessionConfig, estilo: Estilo, n: number, tempoMin: number | null): Promise<Simulado> {
   const questions = await collectQuestions(cfg, estilo, n, hashStr(`${Date.now()}`));
   const sim = createSimulado(estilo, n, tempoMin, tagDisciplines(questions, cfg.area, cfg.focus), cfg.area);
+  sim.scopeKey = JSON.stringify([cfg.focus, [...new Set(cfg.articleIds)].sort(), cfg.startArticleId ?? '']);
   if (sim.questoes.length) await saveSimulado(sim);
   return sim;
 }
@@ -339,10 +341,25 @@ function simuladoDimension(question: Questao): Dim {
   return format === 'B' && (dimension === 'prazos' || dimension === 'penas' || dimension === 'excecoes') ? dimension : 'literal';
 }
 
+export function previousSimulado(s: Simulado, history: Simulado[]) {
+  // Provas antigas sem identificação do recorte não permitem uma comparação segura.
+  if (!s.edital && !s.scopeKey) return;
+  return history.filter(p => p.id !== s.id && p.finishedAt && p.finishedAt <= s.startedAt
+    && p.area === s.area && p.edital === s.edital && p.estilo === s.estilo
+    && p.scopeKey === s.scopeKey && p.questoes.length === s.questoes.length)
+    .sort((a,b) => b.finishedAt! - a.finishedAt!)[0];
+}
+
 export function simuladoErrors(s: Simulado): Exercise[] {
+  return simuladoReview(s, 'errors');
+}
+
+export function simuladoReview(s: Simulado, filter: 'errors' | 'blank' | { topic: string }): Exercise[] {
   return s.questoes.flatMap((question): Exercise[] => {
     const given = s.respostas[question.id];
-    if (!given || isSimuladoAnswerCorrect(question, given)) return [];
+    if (isSimuladoAnswerCorrect(question, given)) return [];
+    if (typeof filter === 'object' ? question.disciplina !== filter.topic
+      : filter === 'errors' ? !given : !!given) return [];
     const ce = question.estilo === 'cebraspe';
     const options = ce ? (['C', 'E'] as const).map((id) => ({
       id, text: id === 'C' ? 'Certo' : 'Errado', correct: id === question.ce,
@@ -355,11 +372,11 @@ export function simuladoErrors(s: Simulado): Exercise[] {
         stem: [], options, answer: correct.text, expectedMs: 30_000, stage: 1, where: question.where,
         doctrine: { courseId: question.doctrineCourse, module: question.where ?? '', source: '', pages: '' } } satisfies Exercise];
     }
-    const expected = question.target ?? correct.text;
+    const expected = correct.text;
     const text = question.texto ?? '';
     const blank = text.indexOf('________');
     const cloze = question.estilo === 'leiseca' && blank >= 0 && question.id.split(':')[2] === 'B';
-    const context = question.contextoLegal ?? question.contexto;
+    const context = [question.contexto, question.contextoLegal].filter(Boolean).join('\n\n');
     return [{
       key: question.conceptId ? `C:${question.conceptId}` : question.id,
       kind: ce ? 'ce' : cloze ? 'cloze-mc' : question.estilo === 'fgv' && question.contexto ? 'case' : 'mc5',
@@ -368,7 +385,7 @@ export function simuladoErrors(s: Simulado): Exercise[] {
       where: question.estilo === 'fgv' ? undefined : question.where,
       prompt: question.enunciado, context: context ? [{ t: context }] : undefined,
       stem: cloze ? [{ t: text.slice(0, blank) }, { t: expected, blank: true }, { t: text.slice(blank + 8) }] : text ? [{ t: text }] : [],
-      answer: ce ? correct.text : expected, options, altered: question.mutation,
+      answer: expected, options, altered: question.mutation,
       expectedMs: 30_000, stage: 1,
     } satisfies Exercise];
   });
@@ -385,7 +402,8 @@ export async function saveSimulado(s: Simulado) {
     if (await db.kv.get(key)) return;
     await db.kv.put({ key, value: s });
     const list = simuladoIds((await db.kv.get('simulados'))?.value);
-    if (!list.includes(s.id)) await db.kv.put({ key: 'simulados', value: [s.id, ...list].slice(0, 30) });
+    // Não descartar o acesso a uma prova em andamento ao criar a 31ª prova.
+    if (!list.includes(s.id)) await db.kv.put({ key: 'simulados', value: [s.id, ...list] });
   });
 }
 
@@ -460,7 +478,7 @@ export async function finishSimulado(id: string, elapsed?: QuestionTime): Promis
           ms: Math.floor((result.timeByQuestion?.[question.id] ?? 0) * scale), expectedMs: 60000, mode: 'simulado', type: 'simulado',
           given: question.estilo === 'cebraspe' ? given : question.options?.find((option) => option.id === given)?.text,
           alternatives: question.options?.filter(o => !o.correct && o.text.length <= 80).map(o => o.text),
-          expected: answer?.text, target: question.target ?? question.mutation?.from ?? (format === 'B' ? answer?.text : undefined),
+          expected: question.estilo === 'cebraspe' ? question.ce : answer?.text, target: question.target ?? question.mutation?.from ?? (format === 'B' ? answer?.text : undefined),
         });
       }
       await db.kv.put({ key: `sim:${id}`, value: result });
@@ -476,6 +494,7 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
   const saved = value as Simulado | null;
   if (!saved || saved.id !== id || !Array.isArray(saved.questoes) || !saved.respostas || typeof saved.respostas !== 'object'
     || !['leiseca','cebraspe','fgv'].includes(saved.estilo) || (saved.title != null && typeof saved.title !== 'string')
+    || (saved.scopeKey != null && typeof saved.scopeKey !== 'string')
     || Array.isArray(saved.respostas) || !Number.isFinite(saved.startedAt)
     || (saved.tempoMin != null && (!Number.isFinite(saved.tempoMin) || saved.tempoMin < 0))
     || (saved.finishedAt != null && !Number.isFinite(saved.finishedAt))
@@ -499,15 +518,20 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
     const answer = saved.respostas[question.id];
     if (Object.hasOwn(saved.respostas, question.id) && (answer === '' || validOption(question, answer))) respostas.push([question.id, answer]);
   }
-  return { ...saved, respostas: Object.fromEntries(respostas), timeByQuestion: Object.fromEntries(times) };
+  return { ...saved, createdAt: Number.isFinite(saved.createdAt) ? saved.createdAt : saved.startedAt,
+    respostas: Object.fromEntries(respostas), timeByQuestion: Object.fromEntries(times) };
 }
 
 export async function loadSimulado(id: string): Promise<Simulado | null> {
   return readSavedSimulado(await kvGet(`sim:${id}`, null), id);
 }
 export async function listSimulados(): Promise<Simulado[]> {
-  const ids = simuladoIds(await kvGet('simulados', []));
-  return (await Promise.all(ids.map(loadSimulado))).filter((x): x is Simulado => !!x?.questoes.length);
+  // O índice das versões antigas só continha 30 IDs. Os registros completos
+  // continuam no perfil, inclusive em backups que vieram sem esse índice.
+  const rows = await db.kv.where('key').startsWith('sim:').toArray();
+  return rows.map(({ key, value }) => readSavedSimulado(value, key.slice(4)))
+    .filter((x): x is Simulado => !!x?.questoes.length)
+    .sort((a,b) => b.startedAt - a.startedAt);
 }
 
 export function corrigir(s: Simulado) {

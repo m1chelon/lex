@@ -19,7 +19,7 @@ import { dayKey } from '../learn/mood';
 import { startTour } from '../ui/Tour';
 import { LESSONS } from '../content/lessons';
 import { COMPARISONS } from '../content/comparisons';
-import { getStats } from '../learn/stats';
+import { dailyProgress, getStats } from '../learn/stats';
 import { getCareer, careerLabel } from '../learn/career';
 import { isStudyQuestion, loadSession, recentSequences, type SessionConfig } from '../learn/session';
 import { articleTitle, coverage, getArticle, getManifest } from '../data/corpus';
@@ -119,8 +119,9 @@ export function Home() {
   const answeredCount = unfinished?.results.filter((r) => r.correct !== null).length ?? 0;
   const questionCount = unfinished?.items.filter(isStudyQuestion).length ?? 0;
   const ready = pending !== undefined && planner !== undefined;
+  const { minutes: today, fraction, percent } = dailyProgress(stats?.todayMs ?? 0, settings.dailyMinutes);
   const line = mascotLine({
-    streak: stats?.streak ?? 0, due: stats?.due ?? 0, todayMin: Math.round((stats?.todayMs ?? 0) / 60_000),
+    streak: stats?.streak ?? 0, due: stats?.due ?? 0, todayMin: today,
     todayCount: stats?.todayCount ?? 0, goal: settings.dailyMinutes, lastPracticeAt: stats?.lastPracticeAt, studying: !!unfinished,
   }, now, period);
 
@@ -158,14 +159,13 @@ export function Home() {
     if (p.id === 'session') nav.push({ name: 'session', resume: true });
     else if (p.id === 'streak') play({ minutes: 5, infinite: false, blitz: false, mode: 'memorizar' });
     else if (p.id === 'due') showShelf('review');
-    else if (p.id === 'goal') play({ minutes: Math.min(30, Math.max(5, settings.dailyMinutes - Math.round((stats?.todayMs ?? 0) / 60000))), infinite: false, blitz: false, mode: 'memorizar' });
+    else if (p.id === 'goal') play({ minutes: Math.min(30, Math.max(5, settings.dailyMinutes - today)), infinite: false, blitz: false, mode: 'memorizar' });
     else if (p.id === 'mood') setMoodOpen(true);
     else if (p.id === 'ponto') nav.push({ name: 'ponto' });
     else if (p.id === 'doutrina') nav.tab('me');
     else if (p.id === 'weather') (document.querySelector('.weather-chip') as HTMLElement | null)?.click();
     else if (p.id === 'tour') startTour();
   };
-  const today = Math.round((stats?.todayMs ?? 0) / 60000);
   const L = plan ? planLabel(plan) : null;
   const [sug, setSug] = useState<'aulas' | 'comparar'>('aulas');
   const resume = () => { haptic('tap'); nav.push({ name: 'session', resume: true }); };
@@ -271,7 +271,7 @@ export function Home() {
               <IPlay size={19} /> {nextStudy.label}
             </button>
             <button className="daily-orbit" onClick={() => nav.tab('calendar')} aria-label={`Meta diária · ${today} de ${settings.dailyMinutes} minutos. Abrir calendário`}>
-              <Ring size={46} stroke={4} value={Math.min(1, today / settings.dailyMinutes)}><strong>{Math.min(100,Math.round(today/settings.dailyMinutes*100))}%</strong></Ring>
+              <Ring size={46} stroke={4} value={fraction}><strong>{percent}%</strong></Ring>
               <span><b>Meta diária</b><small>{today} de {settings.dailyMinutes} min</small></span>
             </button>
             {goal && goalDone

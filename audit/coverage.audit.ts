@@ -10,7 +10,7 @@ import { coverage, ensureLaws, getArticle, initCorpus } from '../src/data/corpus
 import { provisionUnits } from '../src/learn/provisions';
 import { buildSession, type Mode, type SessionConfig } from '../src/learn/session';
 import { validImportedSession } from '../src/learn/validExercise';
-import { gerarSimulado, readSavedSimulado, type Estilo } from '../src/learn/simulado';
+import { gerarSimulado, readSavedSimulado, simuladoReview, type Estilo } from '../src/learn/simulado';
 import { normAnswer } from '../src/learn/text';
 import { recordAnswer } from '../src/learn/scheduler';
 
@@ -97,7 +97,12 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
     for (const style of styles) {
       const exam = await gerarSimulado(base, style, expected.length, null);
       if (!readSavedSimulado(exam, exam.id)) errors.push('restauração simulado ' + style + ' ' + id);
-      for (const q of exam.questoes) {
+      const pending = simuladoReview(exam, 'blank');
+      const retry = await buildSession({ ...base, activity: 'retry' }, false, pending);
+      if (retry.items.length !== exam.questoes.length || !validImportedSession(retry)) errors.push('revisão ' + style + ' ' + id);
+      for (const [i, q] of exam.questoes.entries()) {
+        const expected = q.ce ? q.ce === 'C' ? 'Certo' : 'Errado' : q.options?.find(o => o.correct)?.text;
+        if (!expected || retry.items[i]?.options?.find(o => o.correct)?.text !== expected) errors.push('gabarito ' + q.id);
         if (q.options) validate(q.id, q.options, q.conceptId ? undefined : 5);
         else if (!q.ce || q.ce === 'E' && q.texto === q.officialText) errors.push(q.id);
       }

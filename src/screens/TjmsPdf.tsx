@@ -3,16 +3,15 @@ import type { Question } from '../data/tjmsContent';
 import { recordContent } from '../learn/calendar';
 import { readingPage, saveReadingPage, type Exam } from '../data/tjmsContent';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist';
-import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { getDocument, type PDFDocumentProxy } from './pdfEngine';
 import { IFocusPage, IRestorePage, IChevL, IChevR, IMoon, ISun, IStudy, IClipboard, IBook, IHighlight, ITrash, ISliders } from '../ui/icons';
 import { Sheet, toast } from '../ui/primitives';
 import { profileStorageKey } from '../data/profiles';
 
 import { PdfMarks, type Tool } from './PdfMarks';
+import { markPrefix, ocrPrefix, separateLegacyMarks } from '../data/pdfAnnotations';
 import './pdfMarks.css';
 
-GlobalWorkerOptions.workerSrc = worker;
 const themes = [
   { id: 'original', label: 'Original', Icon: ISun },
   { id: 'escuro', label: 'Escuro', Icon: IMoon },
@@ -123,6 +122,9 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
   };
   useEffect(()=>{
     let active=true;
+    void separateLegacyMarks(id).catch(() => {
+      if (active) toast('Não foi possível recuperar destaques anteriores. Reabra a aula para tentar de novo.');
+    });
     const task=getDocument({url,isEvalSupported:false});
     task.promise.then(async result=>{
       const first=await result.getPage(1);
@@ -131,7 +133,7 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
       setRatio(size.height/size.width);setDoc(result);
     }).catch(()=>{if(active)setError(true);});
     return ()=>{active=false;void task.destroy();};
-  },[url]);
+  },[url,id]);
   useEffect(()=>{
     const root=host.current;
     if(!root || !doc)return;
@@ -202,13 +204,13 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
         return <div className="pdf-sheet" key={n} data-page={n} style={{width:width ? width*zoom : '100%',aspectRatio:String(1/(ratios[n] ?? ratio))}}>
           {width>0 && visible.includes(n) && <div className="pdf-page-surface">
             <Page theme={theme} doc={doc} n={n} width={width*zoom} measure={measurePage}/>
-            <PdfMarks actions={actions} doc={doc} n={n} width={width*zoom} pageKey={profileStorageKey('highlight.'+id+'.'+n)} tool={tool==='mark' && current!==n?'read':tool}/>
+            <PdfMarks actions={actions} doc={doc} n={n} width={width*zoom} pageKey={markPrefix(exam,id)+n} ocrKey={ocrPrefix(id)+n} tool={tool==='mark' && current!==n?'read':tool}/>
           </div>}
         </div>;
       })}
     </div>
     </>}
-    {doc && companion && <PdfCompanion doc={doc} id={id} page={current} questions={questions} close={()=>setCompanion(false)}
+    {doc && companion && <PdfCompanion doc={doc} exam={exam} id={id} page={current} questions={questions} close={()=>setCompanion(false)}
       go={n=>{go(n);if(matchMedia('(max-width:719px)').matches)setCompanion(false);}}/>}
     </main>
       <footer className="tj-desk-dock">

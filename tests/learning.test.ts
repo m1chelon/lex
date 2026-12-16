@@ -204,3 +204,18 @@ it('distingue percentuais, quantidades e sinais em respostas digitadas', () => {
   expect(checkTyped('-5 dias', '5 dias').ok).toBe(false);
   expect(checkTyped('−5', '-5').ok).toBe(true);
 });
+
+it('conserva moeda, centavos, sinal e percentual ao dispensar a repetição por extenso', () => {
+  const amount = 'R$ 1.081,35 (mil e oitenta e um reais e trinta e cinco centavos)';
+  for (const right of ['R$ 1081,35', 'R$1.081,35', 'mil e oitenta e um reais e trinta e cinco centavos']) {
+    expect(checkTyped(right, amount).ok).toBe(true);
+  }
+  for (const wrong of ['R$ 1081,53','1081,35','-R$ 1.081,35','R$ 1081,35 (dez reais)']) {
+    expect(checkTyped(wrong, amount).ok).toBe(false);
+  }
+  const rate = '0,5% (cinco décimos por cento)';
+  for (const right of ['0,50%', 'cinco décimos por cento']) expect(checkTyped(right, rate).ok).toBe(true);
+  for (const wrong of ['0,05%', '0,5','5%', '−0,5%', '0,5% (cinco por cento)']) expect(checkTyped(wrong, rate).ok).toBe(false);
+  expect(checkTyped('10%', '10% (reserva mínima por cento)').ok).toBe(false);
+  expect(checkTyped('R$ 80', 'R$ 80,00 (limite em reais)').ok).toBe(false);
+});

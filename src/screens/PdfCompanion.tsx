@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
-import type { Question } from '../data/tjmsContent';
+import type { PDFDocumentProxy } from './pdfEngine';
+import type { Exam, Question } from '../data/tjmsContent';
 import { profileStorageKey } from '../data/profiles';
 import { fold } from '../learn/text';
 import { IBook, ISearch, IClipboard, IClose, IText } from '../ui/icons';
 import { playSound } from '../ui/feedback';
-import { annotationStore, type Mark } from '../data/pdfAnnotations';
+import { annotationStore, markPrefix, ocrPrefix, type Mark } from '../data/pdfAnnotations';
 import { useLiveAsync } from '../ui/primitives';
 
 const sections = [
@@ -36,9 +36,11 @@ function Thumbnail({ doc, n }: { doc: PDFDocumentProxy; n: number }) {
   return <canvas ref={canvas} aria-hidden="true" />;
 }
 
-function PageNotes({ page, pageKey }: { page: number; pageKey: string }) {
+function PageNotes({ exam, id, page }: { exam: Exam; id: string; page: number }) {
+  const pageKey = profileStorageKey(`pdf.note.${exam}.${id}.${page}`);
+  const legacy = profileStorageKey(`pdf.note.${id}.${page}`);
   const [note, setNote] = useState(() => {
-    try { return localStorage.getItem(pageKey) ?? ''; } catch { return ''; }
+    try { return localStorage.getItem(pageKey) ?? localStorage.getItem(legacy) ?? ''; } catch { return ''; }
   });
   const [status, setStatus] = useState('Anotações ficam neste dispositivo.');
   return <label className="stack">Página {page}
@@ -46,7 +48,9 @@ function PageNotes({ page, pageKey }: { page: number; pageKey: string }) {
       const text = e.currentTarget.value;
       setNote(text);
       try {
-        if (text) localStorage.setItem(pageKey,text); else localStorage.removeItem(pageKey);
+        // O valor vazio impede o reaparecimento de uma nota antiga apagada neste edital.
+        if (text || localStorage.getItem(legacy) !== null) localStorage.setItem(pageKey,text);
+        else localStorage.removeItem(pageKey);
         setStatus(text ? 'Anotação salva neste dispositivo.' : 'Anotação removida.');
       } catch { setStatus('Sem espaço. Copie o texto antes de sair.'); }
     }} />
@@ -111,12 +115,12 @@ function Practice({ questions, page, go }: { questions: Question[]; page: number
   </section>;
 }
 
-export function PdfCompanion({ doc, id, page, questions, go, close }: {
-  doc: PDFDocumentProxy; id: string; page: number; questions: Question[]; go:(n:number)=>void; close:()=>void;
+export function PdfCompanion({ doc, exam, id, page, questions, go, close }: {
+  doc: PDFDocumentProxy; exam: Exam; id: string; page: number; questions: Question[]; go:(n:number)=>void; close:()=>void;
 }) {
   const [tab,setTab] = useState(0);
   const [group,setGroup] = useState(()=>Math.floor((page-1)/12));
-  const prefix = profileStorageKey('highlight.'+id+'.');
+  const prefix = markPrefix(exam,id);
   const marks = useLiveAsync(()=>annotationStore.marks.where('page').startsWith(prefix).toArray(),[prefix]);
   const [category,setCategory] = useState('Todos');
   const shown = (marks ?? []).filter(m=>category==='Todos' || (m.category ?? 'Regra')===category)
@@ -127,7 +131,7 @@ export function PdfCompanion({ doc, id, page, questions, go, close }: {
       onClick={()=>{setTab(i);setGroup(Math.floor((page-1)/12));}}><Icon size={17}/>{label}</button>)}</div>
     <div key={tab} className="companion-body stack">
       {tab===0 && <>
-        <PageNotes key={page} pageKey={profileStorageKey('pdf.note.'+id+'.'+page)} page={page}/>
+        <PageNotes key={page} exam={exam} id={id} page={page}/>
         <label>Trechos marcados <select value={category} onChange={e=>setCategory(e.target.value)}>{['Todos','Regra','Exceção','Prazo','Revisar'].map(c=><option key={c}>{c}</option>)}</select></label>
         {!shown.length && <small>Use o marca-texto para reunir trechos da aula aqui.</small>}
         {shown.map((mark:Mark)=>{
@@ -135,7 +139,7 @@ export function PdfCompanion({ doc, id, page, questions, go, close }: {
           return <button className="page-link" key={mark.id} onClick={()=>go(n)}><strong>{mark.category ?? 'Regra'} · Pág. {n}</strong> {mark.text}</button>;
         })}
       </>}
-      {tab===1 && <TextSearch doc={doc} go={go} prefix={prefix}/>}
+      {tab===1 && <TextSearch doc={doc} go={go} prefix={ocrPrefix(id)}/>}
       {tab===2 && <>
         <div className="row between"><button className="btn btn-sm" disabled={!group} onClick={()=>setGroup(group-1)}>Anteriores</button>
         <button className="btn btn-sm" disabled={(group+1)*12>=doc.numPages} onClick={()=>setGroup(group+1)}>Seguintes</button></div>

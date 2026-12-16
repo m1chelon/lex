@@ -1,8 +1,6 @@
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { getDocument } from './pdfEngine';
 import type { Question } from '../data/tjmsContent';
 
-GlobalWorkerOptions.workerSrc=worker;
 export type Correction={text?:string;page:number};
 const normalize=(s:string)=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
 type Line={text:string;page:number;end:number};
