@@ -11,7 +11,7 @@ it('probe', async () => {
   const out: string[] = [];
   for (const [lawId, from, to] of [['cf', '5', '5'], ['cp', '293', '297'], ['cp', '121', '122'], ['cpp', '41', '42']] as const) {
     const law = getLaw(lawId)!;
-    const arts = law.articles.filter((a) => { const n = parseInt(a.num ?? a.lab.replace(/\D/g, '')); return n >= +from && n <= +to; });
+    const arts = law.articles.filter((a) => { const n = parseInt(a.n, 10); return n >= +from && n <= +to; });
     for (const art of arts) for (const u of provisionUnits(art)) {
       const ex = buildMemory(law, art, u, 0, 's1');
       if (!ex?.blanks) continue;

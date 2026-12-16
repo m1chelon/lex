@@ -55,7 +55,10 @@ it(`cobre todos os dispositivos exigidos (${AREA})`, async () => {
     if (index % 100 === 0) console.log(AREA, index, '/', articles.length);
     await Promise.all([db.cards.clear(), db.reviews.clear(), db.kv.clear()]);
     const hit = getArticle(id);
-    if (!hit) continue;
+    if (!hit) {
+      errors.push('Artigo obrigatório ausente do acervo ' + id);
+      continue;
+    }
     const expected = provisionUnits(hit.art).map((u) => u.id);
     if (!expected.length) continue;
     units += expected.length;

@@ -8,6 +8,9 @@ import { receiveSession, unpackSession, packSession } from '../src/data/transfer
 import { finishSession, loadSession, resumeSession, saveSession, SessionConflict, type SessionState } from '../src/learn/session';
 import { sessionPoints } from '../src/learn/career';
 import { historyKey } from '../src/learn/highlights';
+import { recordContent } from '../src/learn/calendar';
+import { ligaDaSemana } from '../src/learn/ponto';
+import { plannerTaskKey } from '../src/learn/planner';
 import { getStats } from '../src/learn/stats';
 import { latestCardReview } from '../src/learn/scheduler';
 import { readSavedSimulado } from '../src/learn/simulado';
@@ -190,4 +193,46 @@ it('não perde o acesso ao primeiro simulado em andamento após criar mais de 30
   const other = {...history[0],finishedAt:50,scopeKey:'cp'};
   expect(previousSimulado(sim,[match,other])).toBe(match);
   expect(previousSimulado({...sim,scopeKey:undefined},[match,other])).toBeUndefined();
+});
+
+it('preserva páginas, questões já vistas e apenas as tarefas da meta local após importar duas vezes', async () => {
+  const goal = {kind:'review' as const,target:2};
+  const day = '2026-05-22';
+  const key = plannerTaskKey(day,goal);
+  const task = {goal,day,groups:[{id:'a',keys:['a','b']}],done:['a']};
+  const activity = 'calendar.activity.'+day+'.tjms.a';
+  const seen = 'calendar.seen.tjms.a';
+  const entry = {day,exam:'tjms',id:'a',subject:'Civil',title:'Aula',track:'Conteúdo',attempts:2,hits:1,retries:0,recovered:0,pages:[1,2]};
+  await db.kv.bulkPut([{key,value:task},{key:activity,value:entry},{key:seen,value:[1,2]}]);
+  const copy = file([{key,value:{...task,done:['b','outra']}},{key:seen,value:[2,3]},
+    {key:activity,value:{...entry,pages:[2,3],retries:1,recovered:1}}]);
+  for (let i=0;i<2;i++) await importBackup(copy,'cloud');
+  expect((await db.kv.get(key))?.value).toEqual({...task,done:['a','b']});
+  expect((await db.kv.get(activity))?.value).toEqual({...entry,pages:[1,2,3],retries:1,recovered:1});
+  expect((await db.kv.get(seen))?.value).toEqual([1,2,3]);
+});
+
+it('uma atividade inválida não deixa restauração parcial e um registro local corrompido é recuperável', async () => {
+  await expect(importBackup(file([{key:'calendar.activity.2026-12-16.tjms.a',value:{pages:null}}],[row]))).rejects.toThrow('calendário');
+  expect(await db.reviews.count()).toBe(0);
+  await db.kv.put({key:'calendar.seen.tjms.a',value:{}});
+  await recordContent('tjms',{id:'a',subject:'Civil',title:'Aula'},{number:2,ok:true,repeat:false},1);
+  expect((await db.kv.get('calendar.seen.tjms.a'))?.value).toEqual([2]);
+});
+
+it('a liga semanal exclui os lançamentos do futuro', async () => {
+  const at = Date.now();
+  await db.reviews.add({...row,at});
+  const before = await ligaDaSemana();
+  expect(before.pts).toBeGreaterThan(0);
+  await db.reviews.add({...row,at:at+86400000});
+  expect((await ligaDaSemana()).pts).toBe(before.pts);
+});
+
+it('ignora simulados vazios e recusa perfis de treino desconhecidos antes da restauração', async () => {
+  expect(readSavedSimulado({id:'s',estilo:'fgv',startedAt:1,respostas:{},questoes:[]},'s')).toBeNull();
+  for (const invalid of [{area:'sem-edital'},{order:'incerta'},{activity:'outro'}]) {
+    const value = {...base,config:{...base.config,...invalid}};
+    await expect(importBackup(file([{key:'session',value}]))).rejects.toThrow('Treino inválido');
+  }
 });

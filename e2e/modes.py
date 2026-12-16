@@ -17,6 +17,21 @@ async def visibility(page, hidden):
     }""", hidden)
 
 
+async def review_times(page, mode):
+    return await page.evaluate("""async mode => {
+        const profile = localStorage['lex.active-profile']
+        const name = profile && profile !== 'principal' ? 'lex-player-' + profile : 'lex'
+        const read = req => new Promise((resolve, reject) => {
+            req.onsuccess = () => resolve(req.result)
+            req.onerror = () => reject(req.error)
+        })
+        const db = await read(indexedDB.open(name))
+        try {
+            const rows = await read(db.transaction('reviews').objectStore('reviews').getAll())
+            return rows.filter(row => row.mode === mode).map(row => row.ms)
+        } finally { db.close() }
+    }""", mode)
+
 async def exercise(page, name):
     await page.locator('.tabbar .fab').click()
     await expect(page.locator('.jg-mode')).to_have_count(7)
@@ -47,19 +62,7 @@ async def exercise(page, name):
         await page.get_by_role('button', name='Finalizar simulado').click()
         await page.get_by_role('button', name='Ver resultado').click()
         await page.get_by_role('button', name='Novo simulado').wait_for()
-        durations = await page.evaluate("""async () => {
-            const profile = localStorage['lex.active-profile']
-            const name = profile && profile !== 'principal' ? 'lex-player-' + profile : 'lex'
-            const read = req => new Promise((resolve, reject) => {
-                req.onsuccess = () => resolve(req.result)
-                req.onerror = () => reject(req.error)
-            })
-            const db = await read(indexedDB.open(name))
-            try {
-                const rows = await read(db.transaction('reviews').objectStore('reviews').getAll())
-                return rows.filter(row => row.mode === 'simulado').map(row => row.ms)
-            } finally { db.close() }
-        }""")
+        durations = await review_times(page, 'simulado')
         assert len(durations) == 1 and 0 < durations[0] < 30000, durations
         if name.startswith('edital'):
             await page.locator('.edital-note button').first.click()
@@ -70,6 +73,10 @@ async def exercise(page, name):
         await expect(retry.locator('.answer-feedback')).to_be_visible()
         return
     await page.locator('.question-content').wait_for()
+    if name == 'provar':
+        await visibility(page, True)
+        await page.evaluate('''() => { const real = Date.now; Date.now = () => real() + 60000 }''')
+        await visibility(page, False)
     if name == 'memorizar-guiada':
         timer = page.locator('.memory-clock-face')
         await timer.wait_for()
@@ -106,6 +113,9 @@ async def exercise(page, name):
             await action.click()
         await page.wait_for_timeout(250)
     await expect(page.locator('.answer-feedback')).to_be_visible()
+    if name == 'provar':
+        times = await review_times(page, 'provar')
+        assert len(times) == 1 and 0 <= times[0] < 30000, times
     await page.locator('.answer-dock .btn-primary').click()
     await expect(page.locator('.answer-feedback')).to_have_count(0)
 

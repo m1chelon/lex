@@ -48,6 +48,7 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
     const start = pos + 30 + length + header.getUint16(28, true);
     if (start + bytes > file.size) throw Error('O arquivo está incompleto.');
     const path = decoder.decode(await file.slice(pos + 30, pos + 30 + length).arrayBuffer());
+    if (entries.has(path)) throw Error('Há arquivos repetidos no pacote.');
     entries.set(path, file.slice(start, start + bytes));
     pos = start + bytes;
     report?.(Math.floor(15 * pos / file.size));
@@ -56,10 +57,20 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
   if (!manifest) throw Error('Selecione o pacote do '+exam.toUpperCase()+' para esta trilha.');
   const { format, lessons } = JSON.parse(await manifest.text()) as {format: number; lessons: LessonInfo[]};
   if (format !== 1 || !Array.isArray(lessons) || !lessons.length) throw Error('Formato de pacote incompatível.');
+  // Confira todas as aulas antes de substituir qualquer material já instalado.
+  const ids = new Set<string>();
   for (const m of lessons) {
-    if (!m || !/^[a-f0-9]{64}$/.test(m.id) || typeof m.title !== 'string' || typeof m.subject !== 'string' || !entries.has('aulas/'+m.id+'.gz') || !entries.has(m.pdf)) throw Error('O pacote contém uma aula incompleta.');
+    if (!m || typeof m.id !== 'string' || !/^[a-f0-9]{64}$/.test(m.id) || ids.has(m.id)
+      || typeof m.title !== 'string' || !m.title.trim() || typeof m.subject !== 'string' || !m.subject.trim()
+      || typeof m.pdf !== 'string') throw Error('O pacote contém uma aula inválida ou repetida.');
+    ids.add(m.id);
+    const payload = entries.get('aulas/'+m.id+'.gz');
+    const pdf = entries.get(m.pdf);
+    if (!payload || !pdf || !(await pdf.slice(0, 1024).text()).includes('%PDF-')) throw Error('O pacote contém uma aula incompleta.');
+    const lesson = await decodeLesson(payload);
+    m.number = lesson.questions.length;
+    report?.(15 + Math.floor(20 * ids.size / lessons.length));
   }
-  report?.(15);
   const totalBytes = lessons.reduce((sum, lesson) =>
     sum + entries.get(lesson.pdf)!.size + entries.get('aulas/'+lesson.id+'.gz')!.size, 0);
   let savedBytes = 0;
@@ -75,7 +86,7 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
       await contentDB.data.put(dataBlob, lesson.id);
     });
     savedBytes += source.size + data.size;
-    report?.(15 + Math.floor(84 * savedBytes / Math.max(1, totalBytes)));
+    report?.(35 + Math.floor(64 * savedBytes / Math.max(1, totalBytes)));
   }
   await contentDB.catalog.bulkPut(lessons, lessons.map(lesson => lesson.id));
   report?.(100);
@@ -84,7 +95,14 @@ export async function installContent(file: File, exam: Exam, report?: (percent: 
 export async function getLesson(id: string, exam: Exam): Promise<LessonContent> {
   const file = await databases[exam].data.get(id);
   if (!file) throw Error('Reinstale o ZIP para recuperar esta aula.');
-  const content = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return decodeLesson(file);
+}
+
+async function decodeLesson(file: Blob): Promise<LessonContent> {
+  let content: LessonContent;
+  try {
+    content = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  } catch { throw Error('Não foi possível ler os dados de uma aula. Confira o pacote original.'); }
   if (!validLesson(content)) throw Error('A aula contém questões ou gabaritos inválidos. Confira o pacote original.');
   return content;
 }
@@ -93,8 +111,10 @@ export function validLesson(content: LessonContent | null): content is LessonCon
   if (!Array.isArray(content?.questions)) return false;
   const ids = new Set<number>();
   for (const q of content.questions) {
-    if (!q || !Number.isSafeInteger(q.n) || ids.has(q.n) || typeof q.stem !== 'string'
+    if (!q || !Number.isSafeInteger(q.n) || ids.has(q.n) || typeof q.stem !== 'string' || !q.stem.trim()
       || !Array.isArray(q.choices) || q.choices.length < 2 || !q.choices.every(c => typeof c === 'string' && c.trim())
+      || new Set(q.choices.map(c => c.normalize('NFC').trim().replace(/\s+/g, ' '))).size !== q.choices.length
+      || (q.page != null && (!Number.isSafeInteger(q.page) || q.page < 1))
       || !Number.isInteger(q.answer) || q.answer < 0 || q.answer >= q.choices.length
       || (q.comment != null && typeof q.comment !== 'string')) return false;
     ids.add(q.n);

@@ -30,7 +30,7 @@ export function TjmsQuestion({q,startedAt,map,onJump,onRestart,source,loading,on
   useLayoutEffect(()=>{body.current?.scrollTo(0,0);},[index]);
   useEffect(()=>{if(selected!==undefined) verdict.current?.scrollIntoView({block:'nearest',behavior:reduce?'instant':'smooth'});},[index,selected,reduce]);
   const {stem,board,detail,year,code}=splitExamStem(q.stem), answered=selected!==undefined;
-  const [paused,setPaused]=useState(false),[seconds,setSeconds]=useState(3);
+  const [paused,setPaused]=useState(selected!==undefined),[seconds,setSeconds]=useState(3);
   const advance=useRef(onNext);
   useLayoutEffect(()=>{advance.current=onNext;},[onNext]);
   useEffect(()=>{

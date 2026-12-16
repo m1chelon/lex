@@ -68,12 +68,14 @@ function TextSearch({ doc, prefix, go }: { doc: PDFDocumentProxy; prefix: string
     let active = true;
     async function search() {
       setResults([]); let count = 0, skipped = 0;
-      for (let n=1; active && n<=doc.numPages; n++) {
+      for (let n=1; n<=doc.numPages; n++) {
+        if (!active) break;
         setStatus(`Buscando na página ${n} de ${doc.numPages}…`);
         try {
           const raw = await (await doc.getPage(n)).getTextContent();
           let text = raw.items.map(item => 'str' in item ? item.str : '').join(' ').replace(/\s+/g, ' ').trim();
           if (!text) text = (await annotationStore.words.get(prefix+n))?.map(w=>w.text).join(' ') ?? '';
+          if (!active) return;
           if (!text) skipped++;
           const index = fold(text).indexOf(term);
           if (active && index !== -1) {
@@ -87,7 +89,7 @@ function TextSearch({ doc, prefix, go }: { doc: PDFDocumentProxy; prefix: string
     void search();
     return () => { active = false; };
   }, [term,doc,prefix]);
-  return <div className="stack"><form className="row" onSubmit={e=>{e.preventDefault();setTerm(fold(query.trim()));}}>
+  return <div className="stack"><form className="row" onSubmit={e=>{e.preventDefault();setTerm(fold(query.trim()).replace(/\s+/g, ' '));}}>
     <input className="input" type="search" value={query} aria-label="Pesquisar no PDF" placeholder="Buscar no PDF" onChange={e=>setQuery(e.target.value)} />
     <button disabled={!query.trim()} className="icon-btn glass" aria-label="Pesquisar"><ISearch/></button>
   </form>

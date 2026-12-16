@@ -620,6 +620,24 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     return () => cancelAnimationFrame(frame);
   }, [lawSheet]);
 
+  // O limite da sessão continua correndo. Só o tempo efetivo da resposta
+  // participa da meta e da avaliação de velocidade. O Relâmpago tem prazo próprio.
+  useEffect(() => {
+    if (!ex || answer || s?.config.blitz || readingPreview) return;
+    let hiddenAt: number | undefined;
+    const visibility = () => {
+      const now = Date.now();
+      if (document.hidden) hiddenAt ??= now;
+      else if (hiddenAt !== undefined) {
+        shownAt.current += Math.max(0, now - Math.max(hiddenAt, shownAt.current));
+        hiddenAt = undefined;
+      }
+    };
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [ex, s?.index, answer, readingPreview, s?.config.blitz]);
+
   const draftTimer = useRef<number>();
   const pendingDraft = useRef<() => void>();
   const flushDraft = useCallback(() => {
@@ -695,7 +713,10 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             ]);
             capiReaction = latest?.correct === false ? 'recovered' : firstToday ? 'correct' : 'first';
           }
-          const recorded = await recordAnswer({ exam:s.config.area, subject:s.config.focus.startsWith('topico:')?s.config.focus.slice(7):undefined, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind,
+          const { area, focus } = s.config;
+          const subject = ex.key.startsWith('G:') ? 'Língua Portuguesa' : ex.doctrine ? doctrineLabel(ex.doctrine.courseId)
+            : focus.startsWith('topico:') ? focus.slice(7) : focus.startsWith('topic-law:') ? focus.split(':').slice(2).join(':') : undefined;
+          const recorded = await recordAnswer({ exam:area, subject, cardId: ex.key, base, correct: !!a.correct, ms, expectedMs: ex.expectedMs, mode: s.config.mode, type: ex.kind,
             alternatives: ex.blanks?.flatMap(b => b.options.filter(o => o !== b.answer))
               ?? ex.options?.filter(o => !o.correct && o.text.length <= 80).map(o => o.text),
             given: a.given, expected: ex.answer, target: missedBlank?.answer ?? ex.altered?.from ?? ex.stem.find((part) => part.blank)?.t });
@@ -723,7 +744,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     acting.current = true;
     haptic('tap');
     try {
-      const results = answer ? s.results : [...s.results, { key: ex.key, correct: null, ms: Date.now() - shownAt.current }];
+      const results = answer ? s.results : [...s.results, { key: ex.key, correct: null, ms: Math.max(0, Date.now() - shownAt.current) }];
       let next: SessionState = { ...s, results, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.index + 1 };
       if (s.config.blitz) next.blitzStartedAt = Date.now();
       if (s.config.infinite && next.index >= next.items.length - 3) {

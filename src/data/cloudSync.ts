@@ -19,7 +19,7 @@ const firebaseConfig = {
 };
 
 /** Check-ins de humor são dado de saúde e, pela política de privacidade, nunca saem do aparelho. */
-const LOCAL_ONLY_KEYS = new Set(['moods']);
+const LOCAL_ONLY_KEYS = new Set(['moods', 'moodSkip']);
 /** Cada documento do Firestore aceita até 1 MiB; os pedaços ficam bem abaixo disso. */
 const CHUNK = 700_000;
 const SIGNED_HINT = 'lex.cloud.signed';
@@ -148,51 +148,88 @@ function stripLocalOnly(json: string) {
   return JSON.stringify(data);
 }
 
+class BackupConflict extends Error {}
+
+async function syncProfile(uid: string) {
+  const s = await ensureSdk();
+  const { doc, getDoc, runTransaction } = s.store;
+  const base = 'users/' + uid + '/profiles/' + activeProfile.id + '/backup/';
+  const metaRef = doc(s.db, base + 'v2-meta');
+  const assertUser = () => {
+    if (s.a.currentUser?.uid !== uid || state.user?.uid !== uid) throw Error('A conta foi alterada.');
+  };
+  assertUser();
+  const current = await getDoc(metaRef);
+  const legacy = !current.exists();
+  const meta = legacy ? await getDoc(doc(s.db, base + 'meta')) : current;
+  const remote = meta.exists() ? meta.data() as { at: number; chunks: number; gz: boolean } : null;
+  if (remote && (!Number.isSafeInteger(remote.at) || !Number.isSafeInteger(remote.chunks)
+    || remote.chunks < 1 || remote.chunks > 500)) throw Error('Backup incompleto.');
+  let seen = 0;
+  try {
+    const saved = Number(localStorage.getItem(REMOTE_AT(uid)));
+    if (Number.isSafeInteger(saved)) seen = saved;
+  } catch { /* sem armazenamento */ }
+  if (remote && (legacy || remote.at !== seen)) {
+    const prefix = base + (legacy ? 'c' : 'v2-c');
+    const parts = await Promise.all(Array.from({ length: remote.chunks }, (_, i) => getDoc(doc(s.db, prefix + i))));
+    // Outro aparelho pode ter publicado uma nova versão no meio da leitura dos pedaços.
+    if (!legacy && (await getDoc(metaRef)).data()?.at !== remote.at) throw new BackupConflict();
+    const encoded = parts.map(part => {
+      const data = part.data()?.d;
+      if (typeof data !== 'string' || !data) throw Error('Backup incompleto.');
+      return data;
+    }).join('');
+    const json = stripLocalOnly(await gunzip(encoded, remote.gz));
+    assertUser();
+    await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json }, 'cloud');
+  }
+  const local = stripLocalOnly(await (await createBackupBlob()).text());
+  const { data, gz } = await gzip(local);
+  const chunks = Math.max(1, Math.ceil(data.length / CHUNK));
+  const now = Date.now();
+  // A versão sempre avança, mesmo em um aparelho com o relógio atrasado.
+  const at = Math.max(now, (remote?.at ?? 0) + 1, seen + 1);
+  assertUser();
+  await runTransaction(s.db, async tx => {
+    const latest = await tx.get(metaRef);
+    if (latest.exists() !== current.exists() || latest.data()?.at !== current.data()?.at) throw new BackupConflict();
+    assertUser();
+    for (let i = 0; i < chunks; i++) tx.set(doc(s.db, base + 'v2-c' + i), { d: data.slice(i * CHUNK, (i + 1) * CHUNK) });
+    tx.set(metaRef, { at, chunks, gz, size: local.length, device: navigator.userAgent.slice(0, 120) });
+    tx.set(doc(s.db, 'users/' + uid), { name: state.user?.name ?? '', lastSync: now }, { merge: true });
+  });
+  assertUser();
+  try { localStorage.setItem(REMOTE_AT(uid), String(at)); } catch { /* sem armazenamento */ }
+  set({ lastSync: now });
+}
+
 let running: Promise<void> | null = null;
-/** Baixa a cópia da nuvem, junta com o aparelho e envia o resultado. */
+let pending = false;
+/** Um pedido durante o envio precisa de uma nova captura do progresso local. */
 export function syncNow(): Promise<void> {
   if (state.status !== 'signed-in' || !state.user) return Promise.resolve();
-  if (running) return running;
-  const uid = state.user.uid;
-  running = (async () => {
-    set({ syncing: true, error: undefined });
-    try {
-      const s = await ensureSdk();
-      const { doc, getDoc, setDoc, writeBatch } = s.store;
-      const base = `users/${uid}/profiles/${activeProfile.id}`;
-      const metaRef = doc(s.db, `${base}/backup/v2-meta`);
-      const current = await getDoc(metaRef);
-      const legacy = !current.exists();
-      const meta = legacy ? await getDoc(doc(s.db, `${base}/backup/meta`)) : current;
-      const remote = meta.exists() ? meta.data() as { at: number; chunks: number; gz: boolean } : null;
-      let seen = 0;
-      try { seen = Number(localStorage.getItem(REMOTE_AT(uid))) || 0; } catch { /* sem armazenamento */ }
-      if (remote && (legacy || remote.at > seen)) {
-        const parts = await Promise.all(Array.from({ length: remote.chunks }, (_, i) => getDoc(doc(s.db, `${base}/backup/${legacy ? '' : 'v2-'}c${i}`))));
-        const encoded = parts.map((p) => (p.data() as { d: string } | undefined)?.d ?? '').join('');
-        if (parts.some(part => !part.exists())) throw Error('Backup incompleto.');
-        const json = await gunzip(encoded, remote.gz);
-        if (s.a.currentUser?.uid !== uid) throw Error('A conta foi alterada.');
-        await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json }, 'cloud');
+  if (running) { pending = true; return running; }
+  running = Promise.resolve().then(async () => {
+    do {
+      pending = false;
+      const uid = state.user?.uid;
+      if (state.status !== 'signed-in' || !uid) break;
+      set({ syncing: true, error: undefined });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await syncProfile(uid);
+          break;
+        } catch (error) {
+          if (error instanceof BackupConflict && attempt < 2) continue;
+          if (state.user?.uid === uid) set({ error: friendly(error) });
+          break;
+        }
       }
-      const local = stripLocalOnly(await (await createBackupBlob()).text());
-      const { data, gz } = await gzip(local);
-      const chunks = Math.max(1, Math.ceil(data.length / CHUNK));
-      const at = Date.now();
-      if (s.a.currentUser?.uid !== uid) throw Error('A conta foi alterada.');
-      const batch = writeBatch(s.db);
-      for (let i = 0; i < chunks; i++) batch.set(doc(s.db, `${base}/backup/v2-c${i}`), { d: data.slice(i * CHUNK, (i + 1) * CHUNK) });
-      batch.set(metaRef, { at, chunks, gz, size: local.length, device: navigator.userAgent.slice(0, 120) });
-      await batch.commit();
-      await setDoc(doc(s.db, `users/${uid}`), { name: state.user?.name ?? '', lastSync: at }, { merge: true });
-      try { localStorage.setItem(REMOTE_AT(uid), String(at)); } catch { /* sem armazenamento */ }
-      set({ syncing: false, lastSync: at });
-    } catch (e) {
-      set({ syncing: false, error: friendly(e) });
-    } finally {
-      running = null;
-    }
-  })();
+    } while (pending);
+    running = null;
+    set({ syncing: false });
+  });
   return running;
 }
 

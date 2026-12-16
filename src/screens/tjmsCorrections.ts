@@ -8,17 +8,19 @@ type Line={text:string;page:number;end:number};
 // Match the question text, not its position in the answer key. Some lessons discuss
 // early questions in the theory chapter and start the annotated key at a later number.
 export async function indexCorrections(url:string, questions:Question[], signal:AbortSignal){
-  const task=getDocument({url,isEvalSupported:false});
-  const stop=()=>{void task.destroy();};
-  signal.addEventListener('abort',stop,{once:true});
   const result:Record<number,Correction>={};
+  if(signal.aborted)return result;
+  const task=getDocument({url,isEvalSupported:false});
   try{
     const doc=await task.promise;
     const lines:Line[]=[];
     let flat='';
     for(let n=1;n<=doc.numPages;n++){
-      if(signal.aborted)break;
-      const page=await doc.getPage(n),items=await page.getTextContent();
+      if(signal.aborted)return result;
+      const page=await doc.getPage(n);
+      if(signal.aborted)return result;
+      const items=await page.getTextContent();
+      if(signal.aborted)return result;
       const height=page.view[3]-page.view[1];
       let current='',lastY=0;
       function flush(){if(current.trim() && !/conteúdo deste livro eletrônico é licenciado|sua reprodução, cópia, divulgação|sujeitando-se aos infratores/i.test(current)){flat+=normalize(current);lines.push({text:current.trim(),page:n,end:flat.length});}current='';}
@@ -72,5 +74,5 @@ export async function indexCorrections(url:string, questions:Question[], signal:
       }
     }
     return result;
-  }finally{signal.removeEventListener('abort',stop);if(!signal.aborted)await task.destroy();}
+  }finally{await task.destroy();}
 }

@@ -17,8 +17,14 @@ export function validOptions(options: Option[] | undefined) {
 // Validate imported questions before they can become the only resumable session.
 function validExercise(item: Exercise) {
   if (!text(item.key) || typeof item.prompt !== 'string' || !lines(item.stem)
+      || !Number.isFinite(item.expectedMs) || item.expectedMs < 0 || !Number.isFinite(item.stage)
+      || (item.readingFocus != null && (!Array.isArray(item.readingFocus) || !item.readingFocus.every(f => text(f?.unitId) && text(f.text))))
+      || (item.options != null && !validOptions(item.options))
+      || (item.blanks != null && item.kind !== 'cloze-multi')
+      || (item.altered != null && (typeof item.altered.from !== 'string' || typeof item.altered.to !== 'string'))
+      || (item.doctrine != null && ![item.doctrine.courseId,item.doctrine.source,item.doctrine.module,item.doctrine.pages].every(v => typeof v === 'string'))
       || (item.context != null && !lines(item.context))
-      || [item.answer, item.where, item.lawId, item.articleId, item.unitId, item.altered?.from, item.altered?.to]
+      || [item.answer, item.where, item.lawId, item.articleId, item.unitId, item.companionUnitId, item.conceptId]
         .some(v => v != null && typeof v !== 'string')) return false;
   if (item.doctrineParts != null && (item.kind !== 'doctrine' || !Array.isArray(item.doctrineParts)
     || !item.doctrineParts.length || !item.doctrineParts.every(p => text(p?.prompt) && validOptions(p.options)))) return false;
@@ -28,9 +34,12 @@ function validExercise(item: Exercise) {
     case 'lesson': return text(item.lessonId);
     case 'tf': return item.answer === 'V' || item.answer === 'F';
     case 'spot': return item.stem.some(s => s.altered);
-    case 'cloze-type': return text(item.answer);
+    case 'cloze-type': {
+      const slots = item.stem.filter(part => part.blank);
+      return text(item.answer) && slots.length === 1 && fold(slots[0].t) === fold(item.answer);
+    }
     case 'order': return Array.isArray(item.orderItems) && item.orderItems.length >= 2
-      && item.orderItems.every(o => text(o?.id) && text(o.t)) && unique(item.orderItems.map(o => o.id))
+      && item.orderItems.every(o => text(o?.id) && typeof o.lab === 'string' && text(o.t)) && unique(item.orderItems.map(o => o.id))
       && item.orderItems.map(o => o.id).join('|') === item.answer;
     case 'cloze-multi': {
       if (!Array.isArray(item.blanks) || !item.blanks.length || !item.blanks.every(b => text(b?.answer))) return false;
@@ -42,7 +51,7 @@ function validExercise(item: Exercise) {
         && b.options.every(option => option === b.answer || !answers.includes(fold(option))));
     }
     case 'cloze-mc': case 'which-article': case 'rubric': case 'concept': case 'doctrine':
-    case 'case': case 'mc5': case 'ce': return validOptions(item.options);
+    case 'case': case 'mc5': case 'ce': return item.options != null;
     default: return false;
   }
 }
@@ -50,11 +59,14 @@ function validExercise(item: Exercise) {
 export function validImportedSession(state: SessionState) {
   const { config, results, index, items, draft = [] } = state;
   if (!Number.isFinite(config.minutes) || config.minutes < 0 || !text(state.id)
-    || (config.title != null && typeof config.title !== 'string')
+    || [config.title, config.startArticleId, config.backfillThrough, config.gramatica?.topic].some(v => v != null && typeof v !== 'string')
+    || [config.blitz, config.infinite, config.timed, config.revenge, config.chosenStart].some(v => v != null && typeof v !== 'boolean')
+    || (config.doctrine != null && (!text(config.doctrine.courseId) || !['study','errors','due'].includes(config.doctrine.filter)
+      || [config.doctrine.book, config.doctrine.moduleId].some(v => v != null && typeof v !== 'string')))
     || [config.articleIds, config.practiceCardIds, config.sequenceSkip].some(v => v != null && (!Array.isArray(v) || !v.every(text)))
     || !items.every(validExercise) || results.some((r,i) => r.key !== items[i]?.key || r.ms < 0)
     || (state.pausedAt != null && state.pausedAt < state.startedAt)) return false;
-  if (state.finishedAt) return Number.isFinite(state.finishedAt) && index === items.length;
+  if (state.finishedAt != null) return Number.isFinite(state.finishedAt) && state.finishedAt >= state.startedAt && index === items.length;
   if (results.length < index || results.length > index + 1) return false;
   if (!draft.length) return true;
   const current = items[index];

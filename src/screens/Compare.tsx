@@ -15,7 +15,7 @@ export function CompareScreen({ id }: { id: string }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const ver = useVerification();
   const vi = verItem(ver, 'comparativo', id);
-  const toggle = (k: string) => { haptic('soft'); const n = new Set(hidden); n.has(k) ? n.delete(k) : n.add(k); setHidden(n); };
+  const toggle = (k: string) => { haptic('soft'); const n = new Set(hidden); if (n.has(k)) n.delete(k); else n.add(k); setHidden(n); };
   const all = cmp.linhas.flatMap((l, i) => l.celulas.map((_, j) => `${i}:${j}`));
   return (
     <div className="stack" style={{ gap: 14 }}>

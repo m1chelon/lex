@@ -76,7 +76,7 @@ describe('clima e expressões do Capi', () => {
     vi.stubGlobal('window', { addEventListener: vi.fn() });
     vi.stubGlobal('document', { documentElement: { dataset: {}, style: { setProperty: vi.fn() } }, addEventListener: vi.fn(), querySelector: () => null });
     const requests: ((data: Response) => void)[] = [];
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => requests.push(resolve))));
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { requests.push(resolve); })));
     const forecast = (temp: number) => new Response(JSON.stringify({
       current: { temperature_2m: temp, apparent_temperature: temp, weather_code: 0, is_day: 1 }, timezone: 'America/Sao_Paulo',
     }));

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { profileStorageKey } from '../data/profiles';
-import { advancePomodoro, skipBreak, pomodoroMinutes as mins, readPomodoro, type Plan, type Pomo } from '../learn/pomodoro';
+import { pomodoroSeconds, advancePomodoro, skipBreak, pomodoroMinutes as mins, readPomodoro, type Plan, type Pomo } from '../learn/pomodoro';
 import { Mascot } from './Mascot';
 import { Breathing } from './Wellbeing';
 import { ITomato, IClose, IPlay } from './icons';
@@ -19,7 +19,13 @@ export const usePomo = () => useSyncExternalStore((f) => { subs.add(f); return (
 
 export function startPomodoro(plan: Plan) { haptic('ok'); set({ plan, phase: 'focus', endsAt: Date.now() + mins(plan, 'focus') * 60000, cycles: 0 }); }
 export function stopPomodoro() { set(null); }
-const left = (p: Pomo) => Math.max(0, Math.ceil(((p.paused ?? p.endsAt) - (p.paused ? 0 : Date.now())) / 1000));
+function syncTimer(event: StorageEvent) {
+  if (event.key !== KEY && event.key !== null) return;
+  try {
+    state = readPomodoro(JSON.parse(localStorage.getItem(KEY) || 'null'), Date.now());
+    subs.forEach(fn => fn());
+  } catch { /* Mantém o relógio local se o armazenamento estiver indisponível. */ }
+}
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 const TIPS = ['Levante, alongue o pescoço e os ombros.', 'Beba um copo d’água.', 'Olhe para longe da tela por 20 segundos.', 'Respire fundo: inspire em 4, solte em 6.', 'Caminhe um pouco — o cérebro consolida a lei no descanso.'];
@@ -30,6 +36,14 @@ export function PomodoroIsland() {
   const [, tick] = useState(0);
   const [open, setOpen] = useState(false);
   const [breath, setBreath] = useState(false);
+  useEffect(() => {
+    window.addEventListener('storage', syncTimer);
+    return () => window.removeEventListener('storage', syncTimer);
+  }, []);
+  useEffect(() => {
+    if (!p) { setOpen(false); setBreath(false); }
+    else if (p.phase !== 'break') setBreath(false);
+  }, [p]);
   useEffect(() => {
     if (!p || p.paused) return;
     const i = setInterval(() => {
@@ -45,7 +59,7 @@ export function PomodoroIsland() {
   }, [p]);
   useEffect(() => { const r = document.documentElement; if (p) r.dataset.pomo = p.phase; else delete r.dataset.pomo; }, [p]);
   if (!p) return null;
-  const s = left(p);
+  const s = pomodoroSeconds(p, Date.now());
   const total = mins(p.plan, p.phase) * 60;
   const pct = 1 - s / total;
   const onBreak = p.phase === 'break';
@@ -60,8 +74,8 @@ export function PomodoroIsland() {
       </motion.button>
 
       <AnimatePresence>
-        {onBreak && !breath && !open && (
-          <motion.div className="pomo-break" role="dialog" aria-label="Hora da pausa" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        {onBreak && !p.paused && !breath && !open && (
+          <motion.div className="pomo-break" role="dialog" aria-modal="true" aria-label="Hora da pausa" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="pb-card glass">
               <Mascot mood="happy" size={96} />
               <div className="caps" style={{ marginTop: 8 }}>Pausa · ciclo {p.cycles}</div>
@@ -86,8 +100,9 @@ export function PomodoroIsland() {
           {p.paused
             ? <button className="btn btn-primary grow" onClick={() => { set({ ...p, endsAt: Date.now() + p.paused! * 1000, paused: undefined }); setOpen(false); }}><IPlay size={16} /> Retomar</button>
             : <button className="btn btn-quiet grow" onClick={() => {
-              const current = advancePomodoro(p, Date.now());
-              set({ ...current, paused: left(current) });
+              const now = Date.now();
+              const current = advancePomodoro(p, now);
+              set({ ...current, paused: pomodoroSeconds(current, now) });
             }}>Pausar</button>}
           <button className="btn btn-ghost grow" onClick={() => { stopPomodoro(); setOpen(false); toast('Pomodoro encerrado'); }}><IClose size={16} /> Encerrar</button>
         </div>

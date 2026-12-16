@@ -307,7 +307,8 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
     }
   }
 
-  while (cursor < articles.length && spent < budgetSec) {
+  while (cursor < articles.length) {
+    if (spent >= budgetSec) break;
     const artId = articles[cursor++];
     if (cfg.mode === 'aprender') {
       const hit = getArticle(artId);
@@ -952,7 +953,10 @@ export function readSavedSession(value: unknown): SessionState | null {
   const saved = value as SessionState | null;
   if (!saved?.config || typeof saved.id !== 'string' || !Number.isFinite(saved.startedAt)
     || typeof saved.config.focus !== 'string' || !['aprender', 'memorizar', 'memorizar-guiada', 'casos', 'provar'].includes(saved.config.mode)
-    || (saved.config.activity === 'planner' && !isPlannedSession(saved.config.planner))
+    || (saved.config.area !== undefined && !['tjsp','tjms','geral'].includes(saved.config.area))
+    || (saved.config.order !== undefined && !['misturado','linear'].includes(saved.config.order))
+    || (saved.config.activity !== undefined && !['daily','pairs','review','retry','doctrine','planner','gramatica'].includes(saved.config.activity))
+    || ((saved.config.planner != null || saved.config.activity === 'planner') && !isPlannedSession(saved.config.planner))
     || !Array.isArray(saved.items) || !Array.isArray(saved.results)
     || !Number.isInteger(saved.index) || saved.index < 0 || saved.index > saved.items.length
     || (saved.pausedAt != null && !Number.isFinite(saved.pausedAt))

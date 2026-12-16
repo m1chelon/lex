@@ -10,7 +10,7 @@ from reportlab.pdfgen.canvas import Canvas
 from shoot import setup
 
 
-def fixture(exam):
+def fixture(exam, broken=False):
     document, package = io.BytesIO(), io.BytesIO()
     pdf = Canvas(document)
     for number, size in enumerate([(440, 760), (760, 440), (440, 760)], 1):
@@ -22,6 +22,8 @@ def fixture(exam):
     key = 'a' * 64
     lesson = dict(id=key, title='Leitura de teste', subject='Direito Civil', pdf='aula.pdf', number=1)
     question = dict(n=1, stem='Escolha a segunda alternativa.', choices=['Primeira', 'Segunda'], answer=1, page=2)
+    if broken:
+        question['answer'] = 2
     with zipfile.ZipFile(package, 'w') as archive:
         archive.writestr('lex-' + exam + '.json', json.dumps(dict(format=1, lessons=[lesson])))
         archive.writestr('aulas/' + key + '.gz', gzip.compress(json.dumps(dict(text='', questions=[question])).encode()))
@@ -34,6 +36,9 @@ async def read(page, exam):
     await page.locator(f'.course[data-kind="{exam}"]').click()
     await page.locator('.tj-path').last.click()
     await page.locator('.tjms-content input[type=file]').set_input_files(fixture(exam))
+    await page.locator('.tj-subject').first.wait_for()
+    await page.locator('.tjms-content input[type=file]').set_input_files(fixture(exam, broken=True))
+    await expect(page.locator('.tjms-content [role=status]')).to_contain_text('gabaritos inválidos')
     await page.locator('.tj-subject').first.click()
     await page.locator('.tj-open-lesson').first.click()
     desk = page.locator('.tj-reader')
@@ -58,7 +63,7 @@ async def read(page, exam):
     await expect(companion.locator('.pdf-thumbs button')).to_have_count(3)
     await button('Miniatura da página 1').click()
     await button('Buscar').click()
-    await companion.get_by_label('Pesquisar no PDF').fill('pagina 2')
+    await companion.get_by_label('Pesquisar no PDF').fill('pagina   2')
     await companion.get_by_label('Pesquisar no PDF').press('Enter')
     await companion.locator('.page-link').first.click()
     await expect(desk.locator('.tj-folio strong')).to_have_text('2')
@@ -114,6 +119,17 @@ async def read(page, exam):
     else:
         await page.locator('.tj-session .opt').first.click()
     await expect(page.locator('.tj-session .answer-feedback')).to_be_visible()
+    await page.get_by_role('button', name='Ver resumo', exact=True).click()
+    await page.get_by_role('button', name='Revisar erros (1)').click()
+    await page.locator('.tj-session .opt').nth(1).click()
+    # A barra de comandos do leitor aparece antes de o PDF terminar de abrir.
+    for _ in range(3):
+        await page.locator('.tj-session .exit-link').click()
+        await button('Continuar revisão').click()
+    await expect(page.locator('.tj-session .answer-feedback')).to_contain_text('Segunda')
+    await expect(page.locator('.tj-session .auto-countdown')).to_contain_text('Avanço pausado')
+    await page.get_by_role('button', name='Ver resumo', exact=True).click()
+    await expect(page.locator('.tj-result')).to_contain_text('Meta atingida')
 
 
 async def main():

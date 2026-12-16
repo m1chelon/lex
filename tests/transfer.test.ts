@@ -46,3 +46,14 @@ it('impede trocar a ordem dos gabaritos ou sugerir a resposta de outra lacuna', 
     expect(() => unpackSession(packSession({...example,draft:[],items:[example.items[0],{...item,blanks:invalid}]}))).toThrow();
   }
 });
+
+it('impede que campos incompatíveis ou uma digitação com gabarito trocado quebrem o treino recebido', () => {
+  for (const fields of [
+    {options:{}}, {readingFocus:[null]}, {expectedMs:'lento'}, {blanks:{}},
+    {kind:'cloze-type',stem:[{t:'dois',blank:true}],answer:'três'},
+  ]) {
+    const transfer = JSON.parse(packSession(example));
+    Object.assign(transfer.session.items[0],fields);
+    expect(() => unpackSession(JSON.stringify(transfer))).toThrow('treino pausado válido');
+  }
+});

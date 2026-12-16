@@ -21,10 +21,12 @@ instale as dependências de teste com `pip install "playwright>=1.51" reportlab`
 
 - `python e2e/modes.py` abre uma cópia limpa do perfil por modalidade. Confere a primeira correção e o avanço nos seis treinos. Nos simulados, marca uma resposta, avança e entrega antecipadamente nos três estilos e nos dois editais.
 - `python e2e/catalog.py` testa a pesquisa sem acentos e responde à primeira questão de cada curso até a correção.
-- `python e2e/reader.py` cria em memória um ZIP de três páginas para cada concurso. Testa orientação, zoom, página salva, foco, seleção, remoção de destaque e passagem para questões. O PDF tem texto nativo e não depende de OCR.
+- `python e2e/reader.py` cria em memória um ZIP de três páginas para cada concurso. Testa orientação, zoom, página salva, foco, seleção, remoção de destaque e passagem para questões. O PDF tem texto nativo e não depende de OCR. A instalação inválida deve conservar o pacote anterior. Uma revisão pausada deve reabrir na correção, sem avanço automático.
 
 Os testes usam perfis temporários do navegador. O roteiro `e2e.py modos` continua útil para os conflitos entre sessões, em complemento ao teste isolado de cada modalidade.
 
 - `python e2e/experience.py` troca atalhos, volume e mão preferida, pausa uma questão com lacuna preenchida e transfere o arquivo para um contexto móvel isolado. Confere o relógio, as respostas, o texto legal lateral e o relatório. A conta Google é simulada apenas nos testes unitários.
 - O roteiro `reader.py` também testa os dois cadernos com notas, busca de texto, miniaturas e prática.
-- `python e2e/concurrency.py` abre duas abas no mesmo perfil e verifica se uma confirmação desatualizada pode substituir um treino que acabou de receber uma resposta.
+- `python e2e/atelier.py` exercita a sala de estudos, o relógio pausado, a jornada, a biblioteca, as preferências e a exportação em PNG.
+- `python e2e/platforms.py` mede as telas durante rotação e digitação e valida abertura offline.
+- `python e2e/concurrency.py` confere o Pomodoro entre abas, abre duas abas no mesmo perfil e verifica se uma confirmação desatualizada pode substituir um treino que acabou de receber uma resposta.

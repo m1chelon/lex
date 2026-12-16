@@ -19,7 +19,7 @@ vi.mock('firebase/firestore/lite', () => ({
     return {data: () => mock.docs.get(path)};
   },
   setDoc: async (path:string, data:unknown) => mock.docs.set(path,data),
-  writeBatch: () => ({}),
+  runTransaction: async () => { throw Error('Fora do escopo do teste'); },
 }));
 
 it('protege o envio por conta e lê a última cópia com o Firebase simulado', async () => {
