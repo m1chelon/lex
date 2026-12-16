@@ -49,6 +49,8 @@ export interface SessionState {
   id: string; config: SessionConfig; items: Exercise[]; index: number;
   results: { key: string; correct: boolean | null; ms: number; reviewId?: number; transferred?: boolean }[];
   startedAt: number; pausedAt?: number; finishedAt?: number; timedOut?: boolean;
+  previousBlitzBest?: number;
+  blitzStartedAt?: number;
   keepsClockOnReload?: true;
   cursor?: number; seed?: number; // modo infinito / linear: posição no escopo
   provisionCoverage?: true;
@@ -627,11 +629,15 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
   if (cfg.blitz) {
     await buildBlitz(config, state);
     state.startedAt = Date.now();
+    state.blitzStartedAt = state.startedAt;
     if (persist && state.items.length) await saveSession(state);
     return state;
   }
   const budget = cfg.infinite ? 6 * 60 : cfg.minutes * 60;
-  const b = await nextBatch(state, budget);
+  let b = await nextBatch(state, budget);
+  // Um treino manual pode repetir um recorte já estudado, sem antecipar a fila diária.
+  if (!b.items.length && config.order === 'misturado' && !config.practiceCardIds?.length
+      && !config.sequenceSkip?.length && !config.backfillThrough) b = await nextBatch(state, budget, true);
   state.items.push(...b.items);
   state.cursor = b.cursor;
   state.startedAt = Date.now();
@@ -643,9 +649,12 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
 export async function extendSession(state: SessionState): Promise<SessionState> {
   if (state.config.activity === 'gramatica') {
     // Treino gramatical infinito: nova rodada, já considerando os acertos e erros desta.
-    const more = await buildGrammarSession(state.config.gramatica?.topic, `${state.seed}:${state.items.length}`);
-    const used = new Set(state.items.map(({ key }) => key));
-    return { ...state, items: [...state.items, ...more.filter(({ key }) => !used.has(key))] };
+    const topic = state.config.gramatica?.topic;
+    const seed = `${state.seed}:${state.items.length}`;
+    const recent = state.items.slice(-8);
+    let more = await buildGrammarSession(topic, seed, undefined, recent);
+    if (!more.length && state.index >= state.items.length) more = await buildGrammarSession(topic, seed, undefined, recent.slice(-1));
+    return more.length ? { ...state, items: [...state.items, ...more] } : state;
   }
   const batch = await nextBatch(state, 6 * 60);
   if (batch.items.length) return { ...state, items: [...state.items, ...batch.items], cursor: batch.cursor };
@@ -653,7 +662,7 @@ export async function extendSession(state: SessionState): Promise<SessionState> 
   if (state.index < state.items.length) return state;
   const restarted = {
     ...state, cursor: 0, seed: (state.seed ?? 1) + 1,
-    config: { ...state.config, sequenceSkip: undefined, backfillThrough: undefined },
+    config: { ...state.config, startArticleId: undefined, sequenceSkip: undefined, backfillThrough: undefined },
   };
   const repeated = await nextBatch(restarted, 6 * 60, true);
   return repeated.items.length
@@ -717,7 +726,7 @@ export async function finishSession(s: SessionState, timedOut = false, options?:
 }
 
 async function finishSessionInner(s: SessionState, timedOut = false, options?: { expected: SessionState; replacement?: SessionState }): Promise<SessionState> {
-  const next = { ...s, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.items.length, finishedAt: Date.now(), timedOut };
+  const next: SessionState = { ...s, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.items.length, finishedAt: Date.now(), timedOut };
   const key = sequenceKey(s.config);
   let position: SequencePosition | null = null;
   if (key && s.results.length) {
@@ -753,6 +762,12 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
       if (options.replacement) {
         if (JSON.stringify(current?.draft ?? []) !== JSON.stringify(options.expected.draft ?? [])) throw new SessionConflict();
       }
+    }
+    if (s.config.blitz) {
+      const best = await kvGet<number>('blitzBest', 0);
+      next.previousBlitzBest = Number.isInteger(best) && best >= 0 && best <= BLITZ_COUNT ? best : 0;
+      const hits = s.results.filter(r => r.correct).length;
+      if (hits > next.previousBlitzBest && hits <= BLITZ_COUNT) await db.kv.put({ key: 'blitzBest', value: hits });
     }
     if (s.results.some(r => r.correct != null)) {
       const history = await kvGet<Score[]>(historyKey, []);
@@ -890,7 +905,7 @@ export async function resumeSession(): Promise<SessionState | null> {
       else { used.add(key); i++; }
     }
   }
-  const legacyTyped = saved.config.mode !== 'provar' && saved.config.activity !== 'retry' && remaining.some((exercise) => exercise.kind === 'cloze-type');
+  const legacyTyped = saved.config.mode !== 'provar' && !saved.config.activity && remaining.some((exercise) => exercise.kind === 'cloze-type');
   const revised = remaining.length !== saved.items.length - firstPending
     || remaining.some((exercise, index) => exercise !== saved.items[firstPending + index]);
   if (!legacyTyped && !revised && !saved.pausedAt && !saved.config.timed) return saved;
@@ -921,6 +936,9 @@ export async function resumeSession(): Promise<SessionState | null> {
   const same = items[saved.index] === saved.items[saved.index];
   const active = { ...saved, items, draft, questionMs: same ? saved.questionMs : undefined,
     previewSecond: same ? saved.previewSecond : undefined, startedAt: now - Math.max(0, elapsed), pausedAt: undefined, keepsClockOnReload: true, provisionCoverage: true } satisfies SessionState;
+  if (active.config.blitz && (saved.pausedAt != null || !same)) {
+    active.blitzStartedAt = now - Math.min(active.questionMs ?? 0, BLITZ_SECONDS * 1000);
+  }
   if (firstPending >= items.length && saved.index === firstPending) return finishSession(active, false, { expected: saved });
   const deadline = sessionDeadline(active);
   if (firstPending < items.length && deadline !== null && now >= deadline) return finishSession(active, true, { expected: saved });
@@ -936,6 +954,7 @@ export function readSavedSession(value: unknown): SessionState | null {
     || !Array.isArray(saved.items) || !Array.isArray(saved.results)
     || !Number.isInteger(saved.index) || saved.index < 0 || saved.index > saved.items.length
     || (saved.pausedAt != null && !Number.isFinite(saved.pausedAt))
+    || (saved.blitzStartedAt != null && (!Number.isFinite(saved.blitzStartedAt) || saved.blitzStartedAt < 0))
     || (saved.questionMs != null && (!Number.isFinite(saved.questionMs) || saved.questionMs < 0))
     || (saved.previewSecond != null && (!Number.isInteger(saved.previewSecond) || saved.previewSecond < 1 || saved.previewSecond > 11))
     || (saved.draft != null && (!Array.isArray(saved.draft) || !saved.draft.every((id) => typeof id === 'string')))

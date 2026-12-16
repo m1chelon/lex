@@ -62,3 +62,17 @@ it('abre uma questão de gramática salva pela fila Minha revisão', async () =>
     activity:'review',practiceCardIds:[question.key]},false);
   expect(session.items.map(q=>q.key)).toEqual([question.key]);
 });
+
+it('não repete frases recentes ao virar a rodada infinita de cada tema', async () => {
+  const { buildSession, extendSession } = await import('../src/learn/session');
+  for (const topic of GRAM_TOPICS) {
+    let s = await buildSession({focus:'auto',mode:'memorizar',minutes:5,activity:'gramatica',gramatica:{topic:topic.id},infinite:true},false);
+    for (let i = 0; i < 4; i++) {
+      const count = s.items.length;
+      s = await extendSession({...s,index:count});
+      expect(s.items.length).toBeGreaterThan(count);
+      const prompts = s.items.slice(count-8).map(item => JSON.stringify([item.prompt,item.options?.find(o=>o.correct)?.text]));
+      expect(new Set(prompts).size).toBe(prompts.length);
+    }
+  }
+});

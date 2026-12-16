@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { profileStorageKey } from '../data/profiles';
-import { advancePomodoro, pomodoroMinutes as mins, readPomodoro, type Plan, type Pomo } from '../learn/pomodoro';
+import { advancePomodoro, skipBreak, pomodoroMinutes as mins, readPomodoro, type Plan, type Pomo } from '../learn/pomodoro';
 import { Mascot } from './Mascot';
 import { Breathing } from './Wellbeing';
 import { ITomato, IClose, IPlay } from './icons';
@@ -69,7 +69,7 @@ export function PomodoroIsland() {
               <p className="small muted" style={{ textAlign: 'center', maxWidth: 260 }}>{TIPS[p.cycles % TIPS.length]}</p>
               <div className="stack" style={{ gap: 8, width: '100%', marginTop: 14 }}>
                 <button className="btn btn-quiet btn-block" onClick={() => setBreath(true)}>Respirar 1 min com a Capi</button>
-                <button className="btn btn-ghost btn-block" onClick={() => { haptic('tap'); set({ ...p, phase: 'focus', endsAt: Date.now() + mins(p.plan, 'focus') * 60000 }); }}>Pular a pausa</button>
+                <button className="btn btn-ghost btn-block" onClick={() => { haptic('tap'); set(skipBreak(p, Date.now())); }}>Pular a pausa</button>
               </div>
             </div>
           </motion.div>

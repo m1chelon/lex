@@ -5,6 +5,10 @@ export interface Pomo { plan: Plan; phase: Phase; endsAt: number; paused?: numbe
 export const pomodoroMinutes = (plan: Plan, phase: Phase) =>
   plan === '50/10' ? (phase === 'focus' ? 50 : 10) : phase === 'focus' ? 25 : 5;
 
+export function skipBreak(p: Pomo, now: number): Pomo {
+  return { ...p, phase: 'focus', paused: undefined, endsAt: now + pomodoroMinutes(p.plan, 'focus') * 60_000 };
+}
+
 export function advancePomodoro(p: Pomo, now: number): Pomo {
   if (p.paused !== undefined || now < p.endsAt) return p;
   const focusMs = pomodoroMinutes(p.plan, 'focus') * 60_000;

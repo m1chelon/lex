@@ -8,6 +8,15 @@ MODES = ('aprender', 'memorizar', 'memorizar-guiada', 'casos', 'provar', 'relamp
          'leiseca', 'cebraspe', 'fgv', 'edital-tjsp', 'edital-tjms')
 
 
+async def visibility(page, hidden):
+    # Simula o evento do navegador em uma aba de teste isolada.
+    await page.evaluate("""hidden => {
+        if (hidden) Object.defineProperty(document, 'hidden', {configurable:true, value:true});
+        else delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""", hidden)
+
+
 async def exercise(page, name):
     await page.locator('.tabbar .fab').click()
     await expect(page.locator('.jg-mode')).to_have_count(7)
@@ -27,16 +36,55 @@ async def exercise(page, name):
         await page.locator('.exam-layout .opt').first.click()
         await expect(page.locator('.exam-layout .opt.selected')).to_have_count(1)
         await page.get_by_role('button', name='Próxima', exact=True).click()
+        await page.get_by_role('button', name='Anterior', exact=True).click()
+        await expect(page.locator('.exam-layout .opt.selected')).to_have_count(1)
+        await page.locator('.exam-layout .opt.selected').click()
+        await expect(page.locator('.exam-layout .opt.selected')).to_have_count(0)
+        await page.locator('.exam-layout .opt').nth(1).click()
+        await expect(page.locator('.exam-layout .opt').nth(1)).to_have_attribute('aria-pressed', 'true')
+        await page.get_by_role('button', name='Próxima', exact=True).click()
         await page.get_by_role('button', name='Questão 2 de').click()
         await page.get_by_role('button', name='Finalizar simulado').click()
         await page.get_by_role('button', name='Ver resultado').click()
         await page.get_by_role('button', name='Novo simulado').wait_for()
+        durations = await page.evaluate("""async () => {
+            const profile = localStorage['lex.active-profile']
+            const name = profile && profile !== 'principal' ? 'lex-player-' + profile : 'lex'
+            const read = req => new Promise((resolve, reject) => {
+                req.onsuccess = () => resolve(req.result)
+                req.onerror = () => reject(req.error)
+            })
+            const db = await read(indexedDB.open(name))
+            try {
+                const rows = await read(db.transaction('reviews').objectStore('reviews').getAll())
+                return rows.filter(row => row.mode === 'simulado').map(row => row.ms)
+            } finally { db.close() }
+        }""")
+        assert len(durations) == 1 and 0 < durations[0] < 30000, durations
         return
     await page.locator('.question-content').wait_for()
     if name == 'memorizar-guiada':
+        timer = page.locator('.memory-clock-face')
+        await timer.wait_for()
+        await visibility(page, True)
+        before = await timer.get_attribute('aria-label')
+        await page.wait_for_timeout(1300)
+        assert await timer.get_attribute('aria-label') == before
+        await visibility(page, False)
+        await expect(timer).not_to_have_attribute('aria-label', before)
         await page.get_by_role('button', name='Já memorizei').click()
     if name == 'relampago':
-        await expect(page.locator('.blitz-clock')).to_be_visible()
+        clock = page.locator('.blitz-clock b')
+        await clock.wait_for()
+        await expect(clock).not_to_have_text('10')
+        old_clock = await clock.element_handle()
+        before = int(await clock.inner_text())
+        await page.locator('.question-toolbar button').first.click()
+        await page.locator('.home-next-action').click()
+        # A animação de saída pode coexistir por alguns quadros com o novo relógio.
+        await old_clock.wait_for_element_state('hidden', timeout=5000)
+        await clock.wait_for()
+        assert 0 < int(await clock.inner_text()) <= before
     for _ in range(10):
         action = page.locator('.answer-feedback, .memory-choices .chip, .question-content .opt:enabled, '
                               '.question-content form input, .question-content form textarea, '

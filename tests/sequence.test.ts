@@ -13,6 +13,7 @@ import { buildSession, canConsultStudySource, exerciseForCard, extendSession, fi
 import { planToConfig } from '../src/learn/plan';
 import { buildLiteral, buildOrder, buildRubric, buildWhich, shuffledOrderItems } from '../src/learn/generators';
 import { provisionUnits, shortAnswer } from '../src/learn/provisions';
+import { pickProvisionTarget } from '../src/learn/lawQuestions';
 import { normAnswer } from '../src/learn/text';
 import { getStats } from '../src/learn/stats';
 
@@ -74,11 +75,22 @@ it('recomeça um treino infinito de um único exercício, mesmo com a revisão a
     const card = (await db.cards.get(ex.key))!;
     await db.cards.update(ex.key, { fsrs: { ...card.fsrs, due: new Date(Date.now() + 86_400_000) } });
   }
+  const manual = await buildSession({ ...active.config, infinite: false }, false);
+  expect(manual.items.map(item => item.key)).toContain(literal.key);
+  expect(manual.items.every(item => item.articleId === 'cpp.3')).toBe(true);
   const extended = await extendSession({ ...active, index: active.items.length });
   expect(extended.items.slice(active.items.length).map(({ key }) => key)).toContain(literal.key);
   expect(extended.seed).not.toBe(active.seed);
   await db.cards.bulkDelete(active.items.map(({ key }) => key));
   await db.reviews.where('cardId').anyOf(active.items.map(({ key }) => key)).delete();
+});
+
+it('ao completar a rodada infinita volta ao primeiro artigo do recorte selecionado', async () => {
+  const active = await buildSession({ ...config, articleIds: ['cpp.2','cpp.3'], startArticleId: 'cpp.3',
+    order: 'linear', chosenStart: true, infinite: true }, false);
+  expect(active.items[0].articleId).toBe('cpp.3');
+  const extended = await extendSession({ ...active, index: active.items.length });
+  expect([...new Set(extended.items.slice(active.items.length).map(item => item.articleId))]).toEqual(['cpp.2','cpp.3']);
 });
 
 it('revisa o mesmo parágrafo do exercício de ordenar incisos', async () => {
@@ -107,6 +119,10 @@ it('prioriza a lacuna do percentual no treino, no diário e na prova da Resoluç
     (item) => item.unitId === 'res850.9.i2' && item.dim === 'literal',
   );
   const normal = await buildSession(cfg, false);
+  const {art, law} = getArticle('res850.9')!;
+  const unit = art.units.find(u => u.id === 'res850.9.i2')!;
+  const draws = Array.from({length:512},(_,i) => pickProvisionTarget(law,art,unit,1,String(i))?.target.text);
+  expect(new Set(draws)).toEqual(new Set(['70% (setenta por cento)']));
   const daily = await buildSession({ ...cfg, activity: 'daily' }, false);
   const typed = await buildSession({ ...cfg, mode: 'provar', mix: 'literal' }, false);
   expect(itemAtLimit(normal)).toMatchObject({ kind: 'cloze-multi', blanks: expect.arrayContaining([expect.objectContaining({ answer: '70% (setenta por cento)' })]) });
@@ -219,6 +235,20 @@ describe('retomada da sequência de artigos', () => {
     await buildSession({ ...config, focus: 'law:cf' }, false);
     expect((await loadSession())?.id).toBe(next.id);
     expect((await recentSequences())[0]).toMatchObject({ articleId: position.articleId, config: { ...config, order: 'linear' } });
+  });
+
+  it('conserva o relógio do Relâmpago ao recarregar e desconta somente a pausa explícita', async () => {
+    const blitz = await buildSession({...config,blitz:true});
+    expect(blitz.blitzStartedAt).toBe(blitz.startedAt);
+    const clock = vi.spyOn(Date,'now').mockReturnValue(blitz.startedAt + 6000);
+    try {
+      expect((await resumeSession())?.blitzStartedAt).toBe(blitz.startedAt);
+      await saveSession({...blitz,pausedAt:Date.now(),questionMs:6000});
+      clock.mockReturnValue(blitz.startedAt + 60000);
+      expect((await resumeSession())?.blitzStartedAt).toBe(Date.now()-6000);
+      clock.mockReturnValue(blitz.startedAt + 62000);
+      expect((await resumeSession())?.blitzStartedAt).toBe(Date.now()-8000);
+    } finally { clock.mockRestore(); }
   });
 
   it('reconstrói lacunas antigas de digitação no novo formato ao retomar Memorizar', async () => {
@@ -366,14 +396,15 @@ describe('persistência do simulado e backup', () => {
     const sim: Simulado = {
       id: 'sim-restore-overlap', estilo: 'cebraspe', n: 3, tempoMin: null, createdAt: 1, startedAt: 1, title: '',
       position: 1, questoes: ['a', 'b', 'c'].map((id) => ({ id, estilo: 'cebraspe', enunciado: 'Julgue o item.', ce: 'C' })),
-      respostas: { a: 'E', b: '' },
+      respostas: { a: 'E', b: '' }, timeByQuestion: { a: 400, b: 260 },
     };
     const key = `sim:${sim.id}`;
     const restore = (value: unknown) => importBackup({ text: async () => JSON.stringify({ app: 'LEX', version: 3, kv: [{ key, value }] }) });
     await saveSimulado(sim);
-    const other = { ...sim, respostas: { a: 'C', b: 'C', c: 'C', desconhecida: 'C' }, position: 2 };
+    const other = { ...sim, timeByQuestion: { a: 999, b: 123, c: 654, desconhecida: 123 }, respostas: { a: 'C', b: 'C', c: 'C', desconhecida: 'C' }, position: 2 };
     await restore(other);
     expect(await loadSimulado(sim.id)).toMatchObject({ position: 1, respostas: { a: 'E', b: '', c: 'C' } });
+    expect((await loadSimulado(sim.id))?.timeByQuestion).toEqual({a:400,b:260,c:654});
     expect((await loadSimulado(sim.id))?.respostas).not.toHaveProperty('desconhecida');
     await restore({ ...other, finishedAt: 2 });
     await restore(other);
@@ -420,8 +451,8 @@ describe('persistência do simulado e backup', () => {
     await saveSimulado(sim);
     const [q1, q2] = sim.questoes;
     await Promise.all([
-      updateSimulado(sim.id, { questionId: q1.id, optionId: 'ok' }),
-      updateSimulado(sim.id, { position: 1 }),
+      updateSimulado(sim.id, { questionId: q1.id, optionId: 'ok' }, {questionId:q1.id, ms:1500}),
+      updateSimulado(sim.id, { position: 1 }, {questionId:q1.id,ms:100}),
       updateSimulado(sim.id, { questionId: q2.id, optionId: 'C' }),
     ]);
     const expected = { [q1.id]: 'ok', [q2.id]: 'C' };
@@ -433,7 +464,18 @@ describe('persistência do simulado e backup', () => {
     expect((await loadSimulado(sim.id))?.respostas).toEqual(expected);
     const rows = await db.reviews.where('cardId').equals(q1.id).toArray();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ dim: 'prazos', correct: true, given: '10 dias' });
+    expect(rows[0]).toMatchObject({ dim: 'prazos', correct: true, given: '10 dias', ms: 1600 });
+    expect((await db.reviews.where('cardId').equals(q2.id).last())?.ms).toBe(0);
+  });
+
+  it('limita o tempo creditado ao prazo mesmo com duas abas e uma questão em branco', async () => {
+    const sim: Simulado = { id: 'sim-time', estilo: 'cebraspe', n: 3, tempoMin: 1, createdAt: 1, startedAt: 1, title: '',
+      questoes: ['time1','time2','time3'].map(id => ({id, estilo:'cebraspe', enunciado:'Julgue.', ce:'C'})),
+      respostas: {time1:'C',time2:'E'}, timeByQuestion: {time1:45000,time2:45000,time3:90000} };
+    await saveSimulado(sim);
+    await finishSimulado(sim.id);
+    const reviews = await db.reviews.where('cardId').anyOf(['time1','time2','time3']).toArray();
+    expect(reviews.map(row => row.ms)).toEqual([30000,30000]);
   });
 
   it('grava escolhas válidas feitas antes do prazo do simulado', async () => {

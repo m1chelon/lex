@@ -19,7 +19,7 @@ import { contextChain, findTargets, shuffledOrderItems, type Exercise, type Seg 
 import { GUIDED_MEMORY_SECONDS, savePlan, type Plan } from '../learn/plan';
 import { recordAnswer, markSeen } from '../learn/scheduler';
 import { checkTyped, fold } from '../learn/text';
-import { db, kvGet, kvSet, type CardRow } from '../data/db';
+import { db, kvGet, type CardRow } from '../data/db';
 import { getArticle, getLaw, getUnit, articleTitle } from '../data/corpus';
 import { historyArticleStatus, sessionArticleStatus } from '../learn/articleStatus';
 import { LawStatusGrid, LawStatusStrip, StatusLegend } from '../ui/LawStatusMap';
@@ -361,7 +361,8 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
   let best = 0, run = 0;
   for (const r of s.results) { if (r.correct === null) continue; run = r.correct ? run + 1 : 0; best = Math.max(best, run); }
   const blitz = !!s.config.blitz;
-  const record = useAsync(async () => { if (!blitz) return null; const prev = await kvGet<number>('blitzBest', 0); if (ok > prev) await kvSet('blitzBest', ok); return { prev, isNew: ok > prev }; }, [s.id]);
+  const prev = s.previousBlitzBest ?? 0;
+  const record = { prev, isNew: s.previousBlitzBest != null && ok > prev };
   const avg = graded.length ? (graded.reduce((a, r) => a + Math.min(r.ms, BLITZ_SECONDS * 1000), 0) / graded.length / 1000).toFixed(1).replace('.', ',') : '0';
   return (
     <div className="stack" style={{ gap: 16, paddingTop: 20 }}>
@@ -374,7 +375,7 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
           {promoted || advanced || best >= 3 || (graded.length >= 3 && pct >= .8) || record?.isNew ? <Award key={String(promoted)} promotion={promoted} /> : <Gavel />}
         </div>
         <div className="caps" style={{ marginTop: 6 }}>{blitz ? 'Relâmpago' : s.timedOut ? 'Tempo esgotado' : 'Resultado do treino'}</div>
-        {blitz && record && <div className={`blitz-score${record.isNew ? ' new' : ''}`}><IBolt size={18} /> {ok} de {graded.length}{record.isNew ? ' · novo recorde!' : ` · recorde: ${record.prev}`}</div>}
+        {blitz && <div className={`blitz-score${record.isNew ? ' new' : ''}`}><IBolt size={18} /> {ok} de {graded.length}{record.isNew ? ' · novo recorde!' : ` · recorde: ${record.prev}`}</div>}
         <h1 className="display" style={{ marginTop: 4, fontSize: 32 }}>{resultTitle}</h1>
         {gained > 0 && <div className="xp-gain"><XPTokens />+<CountUp to={gained} /> pontos</div>}
         {(promoted || advanced) && after && (
@@ -447,7 +448,8 @@ export function Timer({ startedAt, deadline, onTimeout }: { startedAt: number; d
 const BLITZ_TIMEOUT: Answer = { correct: false, given: '(tempo esgotado)' };
 
 function BlitzClock({ deadline, onTimeout }: { deadline: number; onTimeout: () => void }) {
-  const [left, setLeft] = useState(BLITZ_SECONDS);
+  const [initialMs] = useState(() => Math.max(0, deadline - Date.now()));
+  const [left, setLeft] = useState(Math.ceil(initialMs / 1000));
   const fn = useRef(onTimeout); fn.current = onTimeout;
   useEffect(() => {
     let previous = BLITZ_SECONDS;
@@ -464,7 +466,7 @@ function BlitzClock({ deadline, onTimeout }: { deadline: number; onTimeout: () =
   }, [deadline]);
   return (
     <span className={`blitz-clock${left <= 3 ? ' low' : ''}`} role="timer" aria-label={`${left} segundos`}>
-      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" className="bc-track" /><circle cx="18" cy="18" r="15.5" className="bc-ring" style={{ animationDuration: `${BLITZ_SECONDS}s` }} /></svg>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" className="bc-track" /><circle cx="18" cy="18" r="15.5" className="bc-ring" style={{ animationDuration: `${BLITZ_SECONDS}s`, animationDelay: `${initialMs - BLITZ_SECONDS * 1000}ms` }} /></svg>
       <b>{left}</b>
     </span>
   );
@@ -497,6 +499,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const item = saved?.items[saved.index];
     if (!saved || !item || saved.results.length <= saved.index || saved.results.at(-1)?.key !== item.key) return saved;
     let next = { ...saved, index: saved.index + 1, draft: undefined, previewSecond: undefined, questionMs: undefined } as SessionState;
+    if (next.config.blitz) next.blitzStartedAt = Date.now();
     if (next.config.infinite && next.index >= next.items.length - 3) next = await extendSession(next);
     if (next.index >= next.items.length) return finishSession(next, false, { expected: saved });
     await saveSession(next, saved);
@@ -517,7 +520,9 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       return;
     }
     setS(st);
-    shownAt.current = Date.now() - (st.questionMs ?? 0);
+    const now = Date.now();
+    shownAt.current = st.config.blitz && st.blitzStartedAt != null
+      ? Math.min(st.blitzStartedAt, now) : now - (st.questionMs ?? 0);
   };
   useEffect(() => {
     let mounted = true;
@@ -564,12 +569,24 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const unit = previewArticle?.units.find(({ id }) => id === ex?.unitId);
     return previewArticle && unit ? new Set([...contextChain(previewArticle, unit).map(({ id }) => id), unit.id]) : undefined;
   }, [previewArticle, ex?.unitId]);
+  const previewClock = useRef({ key: '', elapsed: 0 });
+  const canRead = active && !lawSheet && !levelSheet && !mapSheet;
   useEffect(() => {
-    if (!active || !readingPreview || !previewKey) return;
-    const started = performance.now() - ((s?.previewSecond ?? 1) - 1) * 1000;
+    if (!canRead || !readingPreview || !previewKey) return;
+    if (previewClock.current.key !== previewKey) {
+      previewClock.current = { key: previewKey, elapsed: ((s?.previewSecond ?? 1) - 1) * 1000 };
+    }
+    const clock = previewClock.current;
+    let started: number | undefined;
     let timer: number;
+    const stop = () => {
+      window.clearTimeout(timer);
+      if (started !== undefined) clock.elapsed += performance.now() - started;
+      started = undefined;
+    };
     const tick = () => {
-      const elapsed = performance.now() - started;
+      if (started === undefined || document.hidden) return;
+      const elapsed = clock.elapsed + performance.now() - started;
       const second = Math.floor(elapsed / 1000) + 1;
       if (second > GUIDED_MEMORY_SECONDS) {
         shownAt.current = Date.now();
@@ -580,9 +597,14 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
         timer = window.setTimeout(tick, second * 1000 - elapsed);
       }
     };
-    tick();
-    return () => window.clearTimeout(timer);
-  }, [active, previewKey, readingPreview, s?.previewSecond]);
+    const visibility = () => {
+      stop();
+      if (!document.hidden) { started = performance.now(); tick(); }
+    };
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => { stop(); document.removeEventListener('visibilitychange', visibility); };
+  }, [canRead, previewKey, readingPreview, s?.previewSecond]);
   const skipPreview = () => {
     if (!previewKey) return;
     haptic('soft');
@@ -599,7 +621,23 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   }, [lawSheet]);
 
   const draftTimer = useRef<number>();
-  useEffect(() => () => window.clearTimeout(draftTimer.current), []);
+  const pendingDraft = useRef<() => void>();
+  const flushDraft = useCallback(() => {
+    window.clearTimeout(draftTimer.current);
+    const persist = pendingDraft.current;
+    pendingDraft.current = undefined;
+    persist?.();
+  }, []);
+  useEffect(() => {
+    const saveWhenHidden = () => { if (document.hidden) flushDraft(); };
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      document.removeEventListener('visibilitychange', saveWhenHidden);
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, [flushDraft]);
   const updateDraft = useCallback((draft: string[]) => {
     if (!s || acting.current) return;
     const { id, index, startedAt } = s;
@@ -611,9 +649,10 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
         await db.kv.put({ key: 'session', value: { ...stored, draft } });
       }
     }).catch(() => {});
-    if (s.items[index]?.kind === 'cloze-type') draftTimer.current = window.setTimeout(persist, 250);
-    else persist();
-  }, [s]);
+    pendingDraft.current = persist;
+    if (s.items[index]?.kind === 'cloze-type') draftTimer.current = window.setTimeout(flushDraft, 250);
+    else flushDraft();
+  }, [s, flushDraft]);
 
   const prevCard = useRef<CardRow | undefined>(undefined);
   const reviewId = useRef<number>();
@@ -686,6 +725,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     try {
       const results = answer ? s.results : [...s.results, { key: ex.key, correct: null, ms: Date.now() - shownAt.current }];
       let next: SessionState = { ...s, results, draft: undefined, questionMs: undefined, previewSecond: undefined, index: s.index + 1 };
+      if (s.config.blitz) next.blitzStartedAt = Date.now();
       if (s.config.infinite && next.index >= next.items.length - 3) {
         try { next = await extendSession(next); } catch { /* Ainda pode haver questões disponíveis. */ }
       }
@@ -726,7 +766,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       setAnswer(null);
       setLawSheet(false);
       setReadingExplanation(false);
-      shownAt.current = Date.now();
+      shownAt.current = next.blitzStartedAt ?? Date.now();
     } catch (error) {
       toast(error instanceof SessionConflict ? error.message : 'Não foi possível avançar no treino. Tente de novo.');
       setAutoPaused(true);
@@ -831,7 +871,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       }
       await close();
     }}
-    onNext={(next, retry) => nav.replace({ name: 'session', config: next, reenter: s.id, retryItems: retry })} />;
+    onNext={(next, retry) => nav.replace({ name: 'session', config: next, retryItems: retry })} />;
 
   const progress = s.config.infinite ? (s.index % 20) / 20 : s.index / s.items.length;
   const question = s.items.slice(0, s.index + 1).filter(isStudyQuestion).length;

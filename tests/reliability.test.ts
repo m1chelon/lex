@@ -5,7 +5,7 @@ import { eraseProfileData, importBackup } from '../src/data/backup';
 import { annotationStore } from '../src/data/pdfAnnotations';
 import { lessonPreferences, lessonStorageKey, validLesson } from '../src/data/tjmsContent';
 import { receiveSession, unpackSession, packSession } from '../src/data/transfer';
-import { finishSession, loadSession, saveSession, SessionConflict, type SessionState } from '../src/learn/session';
+import { finishSession, loadSession, resumeSession, saveSession, SessionConflict, type SessionState } from '../src/learn/session';
 import { sessionPoints } from '../src/learn/career';
 import { historyKey } from '../src/learn/highlights';
 import { getStats } from '../src/learn/stats';
@@ -68,7 +68,8 @@ it('não aceita questões sem resposta, com gabarito duplo ou com partes inváli
   const yes = {id:'a',text:'A',correct:true};
   const options = [yes,{id:'b',text:'B',correct:true}];
   const invalid = [{kind:'case'}, {kind:'cloze-mc',options}, {kind:'doctrine',doctrineParts:[null]},
-    {kind:'cloze-multi',blanks:[{answer:'a',options:['a','a']}]}, {kind:'cloze-type',answer:null}];
+    {kind:'cloze-multi',blanks:[{answer:'a',options:['a','a']}]},
+    {kind:'cloze-multi',blanks:[{answer:'órgão',options:['órgão','ORGAO']}]}, {kind:'cloze-type',answer:null}];
   for (const patch of invalid) {
     const value = {...base,draft:[],items:[base.items[0],{...base.items[1],...patch}]};
     await expect(importBackup(file([{key:'session',value}],[row]))).rejects.toThrow('Treino inválido');
@@ -113,4 +114,43 @@ it('mantém o perfil da aba, recupera preferências corrompidas e bloqueia quest
   expect(validLesson({text:'',questions:[q]})).toBe(true);
   expect(validLesson({text:'',questions:[q,q]})).toBe(false);
   expect(validLesson({text:'',questions:[{...q,answer:2}]})).toBe(false);
+});
+
+it('guarda o recorde ao substituir o Relâmpago e mantém o maior valor entre aparelhos', async () => {
+  const blitz = {...base, config:{...base.config,blitz:true}};
+  const replacement = {...base,id:'nova'};
+  await saveSession(blitz);
+  const done = await finishSession(blitz,false,{expected:blitz,replacement});
+  expect(done.previousBlitzBest).toBe(0);
+  expect((await db.kv.get('blitzBest'))?.value).toBe(1);
+  expect(await loadSession()).toEqual(replacement);
+  for (const value of [7,2,21,-1,'99']) await importBackup(file([{key:'blitzBest',value}]));
+  expect((await db.kv.get('blitzBest'))?.value).toBe(7);
+});
+
+it('conserva digitação e rascunho em uma revisão retomada',async () => {
+  await saveSession({...base,config:{...base.config,mode:'memorizar',activity:'review'}});
+  const restored = await resumeSession();
+  expect(restored?.items[1].kind).toBe('cloze-type');
+  expect(restored?.draft).toEqual(['pra']);
+});
+
+it('uma retomada rápida gera uma nova tela e uma consulta sobreposta conserva a tela do treino', async () => {
+  const { nav } = await import('../src/ui/nav');
+  const session = () => {
+    const top = nav.get().stack.at(-1);
+    return top?.name === 'session' ? top.reenter : undefined;
+  };
+  nav.push({name:'session',resume:true});
+  const original = session();
+  nav.push({name:'article',id:'cf.5'});
+  nav.back();
+  expect(session()).toBe(original);
+  nav.back();
+  nav.push({name:'session',resume:true});
+  expect(session()).not.toBe(original);
+  const resumed = session();
+  nav.replace({name:'session',config:base.config});
+  expect(session()).not.toBe(resumed);
+  nav.back();
 });

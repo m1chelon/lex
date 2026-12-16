@@ -4,6 +4,7 @@ import { Award, ClockRing } from '../ui/GameArt';
 import { optionDiffs, withDiff } from '../ui/optionDiff';
 import { liveQuery } from 'dexie';
 import { TucaLoading } from '../ui/TucaLoading';
+import { scheduleSync } from '../data/cloudSync';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, Progress, Segmented, Sheet, CType, toast, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
@@ -170,14 +171,43 @@ export function SimuladoRun({ id }: { id: string }) {
     });
     return () => subscription.unsubscribe();
   }, [id]);
-  if (s === undefined) return <TucaLoading msg="Preparando o simulado" full />;
+  const position = s?.position ?? 0;
+  const i = s && Number.isInteger(position) && position >= 0 && position < s.questoes.length ? position : 0;
+  const active = s?.id === id && !s.finishedAt ? s.questoes[i]?.id : undefined;
+  const started = useRef<number | null>(null);
+  // Consumir apenas o intervalo visível desde a última ação, inclusive ao revisitar a questão.
+  const takeTime = () => {
+    const from = started.current;
+    if (!active || from === null) return;
+    const now = performance.now();
+    started.current = now;
+    return { questionId: active, ms: now - from };
+  };
+  useLayoutEffect(() => {
+    if (!active) return;
+    const stop = () => {
+      const elapsed = takeTime();
+      started.current = null;
+      if (elapsed && !finishing.current) void updateSimulado(id, null, elapsed).catch(() => toast('Não foi possível salvar o tempo'));
+    };
+    const visibility = () => {
+      if (document.hidden) stop();
+      else started.current ??= performance.now();
+    };
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      stop();
+    };
+  }, [id, active]);
+  if (s === undefined || (s && s.id !== id)) return <TucaLoading msg="Preparando o simulado" full />;
   if (!s?.questoes.length) return <div className="stack"><PageHeader title="Simulado indisponível" /><button className="btn btn-primary" onClick={() => nav.replace({ name: 'jogar', mode: 'simulado' })}>Criar simulado</button></div>;
   if (s.finishedAt) return <SimuladoResult s={s} />;
-  const i = Math.max(0, Math.min(s.questoes.length - 1, typeof s.position === 'number' && Number.isInteger(s.position) ? s.position : 0));
   const q = s.questoes[i];
   const saveProgress = (change: Parameters<typeof updateSimulado>[1]) => {
     if (finishing.current || deadlineReached.current) return;
-    void updateSimulado(id, change).catch(() => toast('Não foi possível salvar o progresso do simulado'));
+    void updateSimulado(id, change, takeTime()).catch(() => toast('Não foi possível salvar o progresso do simulado'));
   };
   const setI = (position: number) => saveProgress({ position });
   const answer = (optionId: string) => {
@@ -189,7 +219,8 @@ export function SimuladoRun({ id }: { id: string }) {
     finishing.current = true;
     setSaving(true);
     try {
-      const result = await finishSimulado(id);
+      const result = await finishSimulado(id, takeTime());
+      scheduleSync();
       setS(result);
       haptic('ok');
     } catch {

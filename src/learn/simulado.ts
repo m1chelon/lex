@@ -30,6 +30,7 @@ export interface Questao {
 }
 export interface Simulado {
   id: string; estilo: Estilo; area?: AreaId; edital?: 'tjsp' | 'tjms'; n: number; tempoMin: number | null; createdAt: number; title: string;
+  timeByQuestion?: Record<string, number>;
   position?: number; questoes: Questao[]; respostas: Record<string, string>; finishedAt?: number; startedAt: number;
 }
 
@@ -393,18 +394,32 @@ export function simuladoDeadline(s: Simulado) {
 }
 
 type SimuladoProgress = { position: number } | { questionId: string; optionId: string };
+export interface QuestionTime { questionId: string; ms: number }
+
+function withTime(s: Simulado, elapsed?: QuestionTime) {
+  if (!elapsed || !Number.isFinite(elapsed.ms) || elapsed.ms <= 0
+      || !s.questoes.some(q => q.id === elapsed.questionId)) return s;
+  const times = s.timeByQuestion ?? {};
+  const ms = (times[elapsed.questionId] ?? 0) + Math.round(elapsed.ms);
+  return { ...s, timeByQuestion: { ...times, [elapsed.questionId]: ms } };
+}
 
 function validOption(question: Questao, optionId: string) {
   return question.estilo === 'cebraspe' ? optionId === 'C' || optionId === 'E'
     : question.options?.some((option) => option.id === optionId);
 }
 
-export async function updateSimulado(id: string, change: SimuladoProgress) {
+export async function updateSimulado(id: string, change: SimuladoProgress | null, elapsed?: QuestionTime) {
   const at = Date.now();
   await db.transaction('rw', db.kv, async () => {
     const key = `sim:${id}`;
-    const current = await loadSimulado(id);
-    if (!current || current.finishedAt) return;
+    const saved = await loadSimulado(id);
+    if (!saved || saved.finishedAt) return;
+    const current = withTime(saved, elapsed);
+    if (!change) {
+      if (current !== saved) await db.kv.put({ key, value: current });
+      return;
+    }
     const deadline = simuladoDeadline(current);
     if (deadline !== null && at >= deadline) return;
     if ('position' in change) {
@@ -421,13 +436,17 @@ export async function updateSimulado(id: string, change: SimuladoProgress) {
   });
 }
 
-export async function finishSimulado(id: string): Promise<Simulado> {
+export async function finishSimulado(id: string, elapsed?: QuestionTime): Promise<Simulado> {
   try {
     return await db.transaction('rw', db.kv, db.cards, db.reviews, async () => {
       const existing = await loadSimulado(id);
       if (!existing) throw new Error('Simulado indisponível');
       if (existing.finishedAt) return existing;
-      const result = { ...existing, finishedAt: Date.now() };
+      const result = { ...withTime(existing, elapsed), finishedAt: Date.now() };
+      // Duas abas podem medir o mesmo intervalo. O crédito total nunca ultrapassa o tempo da prova.
+      const available = Math.max(0, Math.min(result.finishedAt, simuladoDeadline(result) ?? Infinity) - result.startedAt);
+      const measured = result.questoes.reduce((sum, q) => sum + (result.respostas[q.id] ? result.timeByQuestion?.[q.id] ?? 0 : 0), 0);
+      const scale = measured > available ? available / measured : 1;
       for (const question of result.questoes) {
         const given = result.respostas[question.id];
         if (!given) continue;
@@ -438,7 +457,7 @@ export async function finishSimulado(id: string): Promise<Simulado> {
           base: question.doctrineKey ? { dim: 'conceitual', type: 'doctrine' }
             : { articleId: question.articleId, unitId: question.unitId, conceptId: question.conceptId, dim: simuladoDimension(question), type: 'simulado' },
           correct: isSimuladoAnswerCorrect(question, given),
-          ms: 30000, expectedMs: 60000, mode: 'simulado', type: 'simulado',
+          ms: Math.floor((result.timeByQuestion?.[question.id] ?? 0) * scale), expectedMs: 60000, mode: 'simulado', type: 'simulado',
           given: question.estilo === 'cebraspe' ? given : question.options?.find((option) => option.id === given)?.text,
           alternatives: question.options?.filter(o => !o.correct && o.text.length <= 80).map(o => o.text),
           expected: answer?.text, target: question.target ?? question.mutation?.from ?? (format === 'B' ? answer?.text : undefined),
@@ -463,6 +482,7 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
     || (saved.edital !== undefined && saved.edital !== 'tjsp' && saved.edital !== 'tjms')) return null;
   const ids = new Set<string>();
   const respostas: [string, string][] = [];
+  const times: [string, number][] = [];
   for (const question of saved.questoes) {
     if (!question || typeof question.id !== 'string' || typeof question.enunciado !== 'string' || ids.has(question.id)) return null;
     if (![question.explicacao, question.where, question.bloco, question.contexto, question.contextoLegal, question.texto, question.disciplina, question.officialText, question.target,
@@ -474,10 +494,12 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
       if (question.ce !== 'C' && question.ce !== 'E') return null;
     } else if ((question.estilo !== 'leiseca' && question.estilo !== 'fgv') || !validOptions(question.options)) return null;
     ids.add(question.id);
+    const ms = saved.timeByQuestion?.[question.id];
+    if (typeof ms === 'number' && Number.isSafeInteger(ms) && ms >= 0) times.push([question.id, ms]);
     const answer = saved.respostas[question.id];
     if (Object.hasOwn(saved.respostas, question.id) && (answer === '' || validOption(question, answer))) respostas.push([question.id, answer]);
   }
-  return { ...saved, respostas: Object.fromEntries(respostas) };
+  return { ...saved, respostas: Object.fromEntries(respostas), timeByQuestion: Object.fromEntries(times) };
 }
 
 export async function loadSimulado(id: string): Promise<Simulado | null> {

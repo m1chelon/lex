@@ -38,6 +38,13 @@ describe('respostas digitadas', () => {
     expect(checkTyped('70 por cento', '70% (setenta por cento)').ok).toBe(true);
     expect(checkTyped('1 / 6', '1/6 (um sexto)').ok).toBe(true);
   });
+  it('preserva o sinal mesmo com espaços e aceita o separador brasileiro de milhar antes dos centavos', () => {
+    expect(checkTyped('(- 5%)', '5%').ok).toBe(false);
+    expect(checkTyped('− 5', '-5').ok).toBe(true);
+    expect(checkTyped('1000,00', '1.000,00').ok).toBe(true);
+    expect(checkTyped('1000,01', '1.000,00').ok).toBe(false);
+    expect(checkTyped('art. 1000', 'art. 1.000,00').ok).toBe(false);
+  });
   it('reprova omissões e trocas que alteram o sentido jurídico', () => {
     expect(checkTyped('se aplica aos recursos', 'não se aplica aos recursos').ok).toBe(false);
     expect(checkTyped('trinta dias', 'vinte dias').ok).toBe(false);
@@ -178,6 +185,7 @@ describe('FSRS e comparação de redações', () => {
     expect(gradeFor(false, 1000, 10000, 2)).toBe(Rating.Again);
     expect(gradeFor(true, 30000, 10000, 2)).toBe(Rating.Hard);
     expect(gradeFor(true, 9000, 10000, 2)).toBe(Rating.Good);
+    expect(gradeFor(true, 0, 10000, 3)).toBe(Rating.Good);
     expect(gradeFor(true, 3000, 10000, 3)).toBe(Rating.Easy);
   });
   it('diff por palavras', () => {

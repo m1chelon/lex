@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { advancePomodoro, readPomodoro, type Pomo } from '../src/learn/pomodoro';
+import { advancePomodoro, skipBreak, readPomodoro, type Pomo } from '../src/learn/pomodoro';
 
 const minute = 60_000;
 
 describe('cronômetro Pomodoro', () => {
   const focus: Pomo = { plan: '25/5', phase: 'focus', endsAt: 25 * minute, cycles: 0 };
+
+  it('pular um intervalo pausado inicia o próximo bloco completo e em contagem', () => {
+    const next = skipBreak({ ...focus, phase: 'break', paused: 35, cycles: 1 }, 50 * minute);
+    expect(next).toMatchObject({ phase: 'focus', endsAt: 75 * minute, cycles: 1, paused: undefined });
+    expect(advancePomodoro(next, 75 * minute)).toMatchObject({ phase: 'break', cycles: 2 });
+  });
 
   it('retoma a pausa pelo tempo que faltava e preserva a hora do próximo bloco', () => {
     expect(advancePomodoro(focus, 24 * minute)).toBe(focus);

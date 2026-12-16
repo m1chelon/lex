@@ -501,7 +501,7 @@ export const GRAMMAR_BATCH = 12;
  * Monta uma rodada: primeiro as revisões vencidas e os erros recentes (mesma frase, para fixar),
  * depois regras novas ou com pior desempenho, alternando os temas.
  */
-export async function buildGrammarSession(topic: GramTopic | undefined, seed: string, size = GRAMMAR_BATCH): Promise<Exercise[]> {
+export async function buildGrammarSession(topic: GramTopic | undefined, seed: string, size = GRAMMAR_BATCH, recent: Exercise[] = []): Promise<Exercise[]> {
   const random = rng(`gramatica:${seed}`);
   const rules = GRAM_RULES.filter((rule) => !topic || rule.topic === topic);
   const allowed = new Set(rules.map(({ id }) => id));
@@ -509,12 +509,13 @@ export async function buildGrammarSession(topic: GramTopic | undefined, seed: st
   const now = new Date();
   const items: Exercise[] = [];
   const used = new Set<string>();
-  const seenPrompts = new Set<string>();
+  const promptId = (exercise: Exercise) => JSON.stringify([exercise.prompt, exercise.options?.find(o => o.correct)?.text]);
+  const seenPrompts = new Set(recent.map(promptId));
   const push = (key: string) => {
     const exercise = grammarExercise(key);
     if (!exercise || used.has(key) || !allowed.has(key.split(':')[1])) return;
     // Uma semente diferente pode produzir exatamente a mesma frase.
-    const identity = JSON.stringify([exercise.prompt, exercise.options?.find(o => o.correct)?.text]);
+    const identity = promptId(exercise);
     if (seenPrompts.has(identity)) return;
     used.add(key);
     seenPrompts.add(identity);
