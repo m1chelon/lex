@@ -38,7 +38,7 @@ export function plannerDate(day: string, offset = 0) {
 export const weekday = (date: Date) => (date.getDay() + 6) % 7;
 export const plannerDateKey = (day: string, offset: number) => dayKey(plannerDate(day, offset));
 export const weekStart = (day: string) => plannerDateKey(day, -weekday(plannerDate(day)));
-function isPlannerDay(value: unknown): value is string {
+export function isPlannerDay(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && plannerDateKey(value, 0) === value;
 }
 

@@ -7,7 +7,8 @@ import { SOURCES } from '../core/sources';
 import { dayKey } from '../learn/mood';
 import { courseTopics, topicoLabel } from '../learn/plan';
 import { WEEKDAYS, plannerDate, plannerDateKey, weekStart } from '../learn/planner';
-import type { Activity, Track } from '../learn/calendar';
+import { doctrineLabel } from '../learn/doctrineCourses';
+import { readActivity, type Activity, type Track } from '../learn/calendar';
 import { SubjectGlyph } from '../ui/ramo';
 import { MapScreen } from './MapScreen';
 import { PageHeader, Sheet, toast } from '../ui/primitives';
@@ -33,14 +34,15 @@ function launch(b:Block){
   else nav.push({name:'session',config:{area:b.exam,focus:'topico:'+b.topic,mode:b.action==='Leitura'?'aprender':'memorizar',minutes:b.minutes}});
 }
 async function history(){
-  const records=(await db.kv.where('key').startsWith('calendar.activity.').toArray()).map(r=>r.value as Activity);
+  const records=(await db.kv.where('key').startsWith('calendar.activity.').toArray()).map(r=>readActivity(r.key,r.value)).filter((r):r is Activity=>r!==null);
   const grouped=new Map<string,Activity>();
   const seen=new Set<string>();
-  for(const r of await db.reviews.orderBy('at').toArray()){
+  for(const r of await db.reviews.where('at').belowOrEqual(Date.now()).toArray()){
     const exam=r.exam ?? 'geral', law=r.articleId?.split('.')[0];
     const topic=exam==='geral'?undefined:courseTopics(exam).find(t=>law && t.laws.includes(law));
-    const subject=topicoLabel(r.subject || topic?.topico || SOURCES.find(s=>s.id===law)?.ramo || 'Estudo geral');
-    const day=dayKey(new Date(r.at)),track=r.mode==='simulado'?'Simulado':'Lei seca';
+    const course = r.cardId.startsWith('G:') ? 'Língua Portuguesa' : r.cardId.startsWith('D:') ? doctrineLabel(r.cardId.split(':')[1]) : undefined;
+    const subject=topicoLabel(r.subject || course || topic?.topico || SOURCES.find(s=>s.id===law)?.ramo || 'Estudo geral');
+    const day=dayKey(new Date(r.at)),track=r.mode==='simulado'?'Simulado':course || r.type==='doctrine'?'Conteúdo':'Lei seca';
     const key=JSON.stringify([day,exam,subject,track]);
     const item=grouped.get(key) ?? {day,exam,subject,title:subject,track,attempts:0,hits:0,retries:0,recovered:0,pages:[]};
     if(r.repeated ?? seen.has(r.cardId)){item.retries++;item.recovered+=Number(r.correct);}
@@ -78,10 +80,10 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
   const subjects=[...new Set([...topics.map(t=>topicoLabel(t.topico)),...lessons.map(l=>l.subject)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const subject=subjects.includes(chosen)?chosen:subjects[0];
   const goal=lessonPreferences(exam).target;
-  const examRows=rows.filter(r=>r.exam===exam);
+  const examRows=rows.filter(r=>r.exam===exam && r.day<=today);
   const scores=[...new Set([...subjects,...examRows.map(r=>r.subject)])].map(name=>{
     const records=examRows.filter(r=>r.subject===name && (!period || r.day>=plannerDateKey(today,1-period)) && (!track || track===r.track));
-    const sum=total(records),pct=sum.n?Math.round(100*sum.ok/sum.n):null;
+    const sum=total(records),pct=sum.n?100*sum.ok/sum.n:null;
     return {name,records,...sum,pct};
   }).sort((a,b)=>(a.pct ?? 101)-(b.pct ?? 101));
   const dayRows=rows.filter(r=>all || r.exam===exam),visibleBlocks=blocks.filter(b=>all || b.exam===exam);
@@ -184,6 +186,6 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
     {view==='stats' && <><div className="cal-tools"><select aria-label="Período" value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={0}>Todo o histórico</option></select><select aria-label="Modalidade" value={track} onChange={e=>setTrack(e.target.value)}><option value="">Todas as modalidades</option>{trackOptions.map(t=><option key={t}>{t}</option>)}</select></div><div className="cal-capi"><Mascot mood="think" size={52}/><strong>{scores.find(s=>s.n>=5 && s.pct!<goal)?.name ? 'Priorize '+scores.find(s=>s.n>=5 && s.pct!<goal)!.name+' na próxima revisão.' : 'Acompanhe sua primeira tentativa e as revisões por matéria.'}</strong></div>
     {accumulated.length>0 && (!track || track==='Conteúdo') && <details className="card"><summary><strong>Resultado acumulado das aulas</strong><span>{accumulated.length} aulas</span></summary>{accumulated.map(a=><p key={a.lesson.id}>{a.lesson.subject} · {a.lesson.title} · {Math.round(a.pct)}%</p>)}</details>}
     <div className="cal-stats-summary"><span><strong>{initialAttempts?Math.round(initialHits*100/initialAttempts)+'%':'—'}</strong>Acerto inicial</span><span><strong>{initialAttempts}</strong>Primeiras tentativas</span><span><strong>{priorities.length}</strong>Matérias abaixo da meta¹</span></div><small className="muted">¹ Com pelo menos cinco primeiras tentativas.</small><button className="btn btn-sm" aria-pressed={priorityOnly} onClick={()=>setPriorityOnly(!priorityOnly)}>{priorityOnly?'Mostrar todas as matérias':'Ver só prioridades'}</button>{priorityOnly && !priorities.length && <p>Nenhuma matéria com cinco tentativas abaixo da meta neste período.</p>}
-    {(priorityOnly?priorities:scores).map(s=>{const status=!s.n?'Sem tentativas':s.n<5?'Poucas respostas':s.pct!>=goal?'Meta atingida':s.pct!>=goal-10?'Próxima da meta':'Priorizar revisão';return <details className="card cal-report" key={s.name}><summary><SubjectGlyph title={s.name} small/><span><strong>{s.name}</strong><small style={{color:s.n<5?'var(--muted)':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}>{status} · {s.n} questões</small></span><b>{s.pct===null?'—':s.pct+'%'}</b></summary><div className="cal-meter" style={{color:s.n<5?'#a6afc4':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}><i style={{width:(s.pct ?? 0)+'%'}}/><em style={{left:goal+'%'}}/></div><p>{status} · Meta {goal}%</p><p>Primeiras tentativas · {s.ok}/{s.n} acertos</p><p>Revisões · {s.recovered}/{s.rev} acertos</p>{[...new Set(s.records.map(r=>r.title))].map(title=>{const sum=total(s.records.filter(r=>r.title===title));return <small key={title}>{title} · {sum.n-sum.ok} erros iniciais<br/></small>;})}<button className="btn btn-sm" onClick={()=>{setChosen(s.name);setAction('Revisão');setAll(false);setView('month');setAdding(true);}}>Planejar revisão</button>{!!s.n && (subjects.includes(s.name)) && <button className="btn btn-sm" onClick={()=>launch(makeBlock(s.name,today,20,'Revisão'))}>Revisar agora</button>}</details>;})}</>}
+    {(priorityOnly?priorities:scores).map(s=>{const status=!s.n?'Sem tentativas':s.n<5?'Poucas respostas':s.pct!>=goal?'Meta atingida':s.pct!>=goal-10?'Próxima da meta':'Priorizar revisão';return <details className="card cal-report" key={s.name}><summary><SubjectGlyph title={s.name} small/><span><strong>{s.name}</strong><small style={{color:s.n<5?'var(--muted)':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}>{status} · {s.n} questões</small></span><b>{s.pct===null?'—':s.pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%'}</b></summary><div className="cal-meter" style={{color:s.n<5?'#a6afc4':s.pct!>=goal?'#77d6ab':s.pct!>=goal-10?'#ebc46d':'#fa8f9f'}}><i style={{width:(s.pct ?? 0)+'%'}}/><em style={{left:goal+'%'}}/></div><p>{status} · Meta {goal}%</p><p>Primeiras tentativas · {s.ok}/{s.n} acertos</p><p>Revisões · {s.recovered}/{s.rev} acertos</p>{[...new Set(s.records.map(r=>r.title))].map(title=>{const sum=total(s.records.filter(r=>r.title===title));return <small key={title}>{title} · {sum.n-sum.ok} erros iniciais<br/></small>;})}<button className="btn btn-sm" onClick={()=>{setChosen(s.name);setAction('Revisão');setAll(false);setView('month');setAdding(true);}}>Planejar revisão</button>{!!s.n && (subjects.includes(s.name)) && <button className="btn btn-sm" onClick={()=>launch(makeBlock(s.name,today,20,'Revisão'))}>Revisar agora</button>}</details>;})}</>}
   </div>;
 }

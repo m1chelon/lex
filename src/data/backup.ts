@@ -10,6 +10,7 @@ import { activeProfile, PROFILE_SETTINGS_KEY, profileStorageKey } from './profil
 import { backupKey } from './profileBackup';
 import { mergePontos } from '../learn/ponto';
 import { readSavedSimulado } from '../learn/simulado';
+import { mergeActivity, readActivity, seenNumbers } from '../learn/calendar';
 import { readPlannerTask, readStudyPlanner } from '../learn/planner';
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -32,14 +33,21 @@ function parseBackup(value: unknown) {
   });
   const reviews = rows(value.reviews).map((row) => {
     if (typeof row.cardId !== 'string' || typeof row.correct !== 'boolean' || typeof row.type !== 'string' || ![row.at, row.ms, row.rating].every(Number.isFinite)) throw new Error('Revisão inválida');
+    if ((row.exam != null && !['tjms','tjsp','geral'].includes(String(row.exam)))
+      || (row.alternatives != null && (!Array.isArray(row.alternatives) || !row.alternatives.every(value => typeof value === 'string')))
+      || [row.exam, row.articleId, row.subject, row.unitId, row.given, row.expected, row.target, row.mode].some(v => v != null && typeof v !== 'string')
+      || Number(row.ms) < 0 || !Number.isFinite(+new Date(Number(row.at)))) throw new Error('Revisão inválida');
     return row as unknown as ReviewRow;
   });
   const marks = rows(value.marks).map((row) => {
     if (typeof row.id !== 'string' || typeof row.target !== 'string' || !['fav', 'hl', 'note', 'termfav', 'review'].includes(String(row.kind)) || !Number.isFinite(row.at)) throw new Error('Marcação inválida');
+    if ([row.text,row.articleId].some(v => v != null && typeof v !== 'string')) throw new Error('Marcação inválida');
     return row as unknown as MarkRow;
   });
   const kv = rows(value.kv).map((row) => {
     if (typeof row.key !== 'string' || !('value' in row)) throw new Error('Preferência inválida');
+    if (row.key.startsWith('calendar.activity.') && !readActivity(row.key, row.value)) throw Error('Atividade de calendário inválida');
+    if (row.key.startsWith('calendar.seen.') && (!Array.isArray(row.value) || !row.value.every(Number.isSafeInteger))) throw Error('Histórico da aula inválido');
     if (row.key === 'session' && row.value != null) {
       const state = readSavedSession(row.value);
       if (!state || !validImportedSession(state)) throw new Error('Treino inválido');
@@ -116,9 +124,28 @@ export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'clou
         });
         return true;
       }
+      if (key.startsWith('calendar.seen.')) {
+        data.kv[i].value = [...new Set([...seenNumbers(current?.value), ...seenNumbers(value)])];
+        return true;
+      }
       if (!current) return true;
+      if (key.startsWith('calendar.activity.')) {
+        const local = readActivity(key, current.value);
+        if (local) data.kv[i].value = mergeActivity(local, readActivity(key, value)!);
+        return true;
+      }
       if (key === 'studyPlanner') return !readStudyPlanner(current.value) && !!readStudyPlanner(value);
-      if (key.startsWith('plannerTask:')) return !readPlannerTask(current.value, key) && !!readPlannerTask(value, key);
+      if (key.startsWith('plannerTask:')) {
+        const local = readPlannerTask(current.value, key);
+        const restored = readPlannerTask(value, key);
+        if (!restored) return false;
+        if (local) {
+          const allowed = new Set(local.groups.flatMap(group => group.keys));
+          const done = [...new Set([...local.done, ...restored.done.filter(id => allowed.has(id))])];
+          data.kv[i].value = { ...local, done };
+        }
+        return true;
+      }
       return false;
     });
     if (remoteScores) importedKeys.push({ key: historyKey, value: history });

@@ -492,19 +492,20 @@ export async function finishSimulado(id: string, elapsed?: QuestionTime): Promis
 
 export function readSavedSimulado(value: unknown, id: string): Simulado | null {
   const saved = value as Simulado | null;
-  if (!saved || saved.id !== id || !Array.isArray(saved.questoes) || !saved.respostas || typeof saved.respostas !== 'object'
+  if (!saved || saved.id !== id || !Array.isArray(saved.questoes) || !saved.questoes.length || !saved.respostas || typeof saved.respostas !== 'object'
     || !['leiseca','cebraspe','fgv'].includes(saved.estilo) || (saved.title != null && typeof saved.title !== 'string')
     || (saved.scopeKey != null && typeof saved.scopeKey !== 'string')
     || Array.isArray(saved.respostas) || !Number.isFinite(saved.startedAt)
     || (saved.tempoMin != null && (!Number.isFinite(saved.tempoMin) || saved.tempoMin < 0))
-    || (saved.finishedAt != null && !Number.isFinite(saved.finishedAt))
+    || (saved.area !== undefined && !['tjsp','tjms','geral'].includes(saved.area))
+    || (saved.finishedAt != null && (!Number.isFinite(saved.finishedAt) || saved.finishedAt < saved.startedAt || saved.finishedAt <= 0))
     || (saved.edital !== undefined && saved.edital !== 'tjsp' && saved.edital !== 'tjms')) return null;
   const ids = new Set<string>();
   const respostas: [string, string][] = [];
   const times: [string, number][] = [];
   for (const question of saved.questoes) {
-    if (!question || typeof question.id !== 'string' || typeof question.enunciado !== 'string' || ids.has(question.id)) return null;
-    if (![question.explicacao, question.where, question.bloco, question.contexto, question.contextoLegal, question.texto, question.disciplina, question.officialText, question.target,
+    if (!question || typeof question.id !== 'string' || !question.id.trim() || typeof question.enunciado !== 'string' || !question.enunciado.trim() || ids.has(question.id)) return null;
+    if (![question.lawId, question.articleId, question.unitId, question.conceptId, question.explicacao, question.where, question.bloco, question.contexto, question.contextoLegal, question.texto, question.disciplina, question.officialText, question.target,
       question.doctrineKey, question.doctrineCourse,
       question.mutation?.note, question.mutation?.from, question.mutation?.to]
       .every((text) => text == null || typeof text === 'string')) return null;

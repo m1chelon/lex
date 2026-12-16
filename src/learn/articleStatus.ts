@@ -7,7 +7,7 @@ export type ArtStatus = 'todo' | 'ok' | 'mid' | 'bad';
 
 export function statusOf(answers: Iterable<boolean>): ArtStatus {
   let right = 0, wrong = 0;
-  for (const correct of answers) correct ? right++ : wrong++;
+  for (const correct of answers) { if (correct) right++; else wrong++; }
   if (!right && !wrong) return 'todo';
   return !wrong ? 'ok' : !right ? 'bad' : 'mid';
 }

@@ -11,11 +11,11 @@
     "test": "vitest run",
     "validate": "tsx scripts/validate.ts",
     "import:refresh": "tsx scripts/import.ts --refresh",
-    "build:public": "tsc --noEmit && eslint src && vitest run && VITE_WITH_DOUTRINA= vite build --outDir dist-public && node -e \"require('node:fs').rmSync('dist-public/data/doutrina',{recursive:true,force:true})\" && node scripts/check-private-content.mjs",
+    "build:public": "tsc --noEmit && npm run lint && vitest run && VITE_WITH_DOUTRINA= vite build --outDir dist-public && node -e \"require('node:fs').rmSync('dist-public/data/doutrina',{recursive:true,force:true})\" && node scripts/check-private-content.mjs",
     "doutrina": "python3 -I scripts/doutrina.py acervo public/data/doutrina && python3 -I scripts/doutrina-bundle.py public/data/doutrina lex-doutrina.json",
     "audit": "vitest run --config audit/vitest.audit.config.ts",
-    "lint": "eslint src",
-    "check": "tsc --noEmit -p . && eslint src && vitest run"
+    "lint": "eslint src tests scripts audit vite.config.ts",
+    "check": "tsc --noEmit -p . && npm run lint && vitest run"
   },
   "keywords": [],
   "author": "",

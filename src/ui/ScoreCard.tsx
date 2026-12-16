@@ -37,7 +37,7 @@ function makeCard(label:string, pct:number, hits:number, total:number, best:numb
   line(hits+' de '+total+' acertos',640,'32px sans-serif');
   line('Melhor sequência · '+best,875,'46px Georgia');
   line('m1chelon.github.io/lex',962,'30px sans-serif','#bdcff6');
-  return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error()),'image/png'));
+  return new Promise<Blob>((resolve,reject)=>{ canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error()),'image/png'); });
 }
 
 export function ScoreCard({ answers, previous, label, complete }: { answers:boolean[]; previous?:number; label:string; complete:boolean }) {

@@ -4,6 +4,7 @@ import { profileStorageKey } from '../data/profiles';
 import { getCareer, RANKS } from '../learn/career';
 import { Mascot } from '../ui/Mascot';
 import { ModeArt } from '../ui/GameArt';
+import { pomodoroSeconds } from '../learn/pomodoro';
 import { PomodoroSheet, usePomo } from '../ui/Pomodoro';
 import { PageHeader, Segmented, useLiveAsync } from '../ui/primitives';
 import { haptic } from '../ui/settings';
@@ -51,7 +52,7 @@ export function StudyRoom() {
     setRoom(next);
     try { localStorage.setItem(roomKey, JSON.stringify({ ...next, action: activities[next.action]?.id })); } catch { /* modo privado */ }
   };
-  const seconds = pomo ? Math.max(0, Math.ceil((pomo.paused ?? (pomo.endsAt - now)) / 1000)) : 0;
+  const seconds = pomo ? pomodoroSeconds(pomo, now) : 0;
   const action = pomo ? (pomo.phase === 'focus' ? 1 : 2) : Math.max(0,room.action);
   const books = progress?.books ?? 0;
   const awards = RANKS.slice(1,(progress?.career.rank ?? 0)+1);

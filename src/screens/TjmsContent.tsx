@@ -10,12 +10,11 @@ import { TjmsQuestion, QuestionGrid, splitExamStem } from './TjmsQuestion';
 import { TjmsRestart } from './TjmsRestart';
 import { TjmsComment } from './TjmsComment';
 import type { Correction } from './tjmsCorrections';
+import { reconcileLesson, resumeLesson, type Progress } from '../learn/lessonProgress';
 import './tjmsContent.css';
 
 const TjmsPdf = lazy(() => import('./TjmsPdf'));
 
-interface Run { startedAt?: number; elapsedMs?: number; ids: number[]; index: number; answers: Record<number,number>; review: boolean }
-interface Progress { accuracy?:number; started?: boolean; miss: number[]; marks: Record<number,number>; anchor?: number; score?: number; run?: Run; last?: { ids:number[]; correct:number; review:boolean } }
 function read(id:string, exam:Exam): Progress {
   const empty: Progress = { miss:[], marks:{} };
   try {
@@ -128,17 +127,16 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     let active=true;
     void getLesson(meta.id,exam).then(content=>{
       if(!active)return;
-      const progress=read(meta.id,exam);
+      const progress=reconcileLesson(read(meta.id,exam),content);
       setPdf('');setReturnTo(undefined);setCorrections({});setLesson({meta,content});setP(progress);setView('read');
       if(launch.action==='Leitura')return;
       const review=launch.action==='Revisão';
-      const ids=review?progress.miss:content.questions.map(q=>q.n);
-      if(!ids.length){
+      const next=resumeLesson(progress,content,review,Date.now());
+      if(!next){
         setMessage(review?'Esta aula está sem erros pendentes para revisão.':'Esta aula contém apenas leitura.');
         return;
       }
-      const run=progress.run?.review===review?progress.run:{ids,index:0,answers:{},review};
-      const next={...progress,started:true,run:{...run,startedAt:Date.now()}};
+      if(next.run.review!==review)toast('Retomamos a rodada em andamento para preservar suas respostas.');
       write(meta.id,exam,next);setP(next);setView('quiz');
     }).catch(()=>setMessage('Não foi possível abrir a aula.'));
     return ()=>{active=false;};
@@ -167,15 +165,14 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   }
   async function open(meta:LessonInfo){
     setBusy(true);
-    try{const content=await getLesson(meta.id,exam);setPdf('');setResultFilter(false);setCorrections({});setReturnTo(undefined);setLesson({meta,content});store({...read(meta.id,exam),started:true},meta.id);setView('read');setMessage('');}
+    try{const content=await getLesson(meta.id,exam);setPdf('');setResultFilter(false);setCorrections({});setReturnTo(undefined);setLesson({meta,content});store({...reconcileLesson(read(meta.id,exam),content),started:true},meta.id);setView('read');setMessage('');}
     catch(e){setMessage(e instanceof Error?e.message:'Falha ao abrir a aula.');}
     finally{setBusy(false);}
   }
   function start(review:boolean){
-    const current=p;
-    const run=current.run?.review===review ? current.run : {ids:review?[...current.miss]:lesson!.content.questions.map(q=>q.n),index:0,answers:{},review};
-    if (!run.ids.length) return;
-    store({...current,run:{...run,startedAt:Date.now()}});setView('quiz');
+    const next=resumeLesson(p,lesson!.content,review,Date.now());
+    if (!next) return;
+    setReturnTo(undefined);store(next);setView('quiz');
   }
   function restart(){
     if(!lesson?.content.questions.length)return;
@@ -221,7 +218,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
         <div className="subjects-grid">{subjects.map(name=>{const items=catalog.filter(m=>m.subject===name);return <TjmsSubject key={name} title={name} total={items.length} complete={items.filter(m=>(read(m.id,exam).score ?? -1)>=prefs.target).length} onOpen={()=>setSubject(name)}/>;})}</div>}
       <div className="tj-install">{importButton}</div>{notice}
       {mapLesson && <CatalogMap exam={exam} lesson={mapLesson} index={mapIndex} onSelect={setMapIndex} onClose={()=>setMapLesson(undefined)} onTrain={index=>{
-        const {meta,content}=mapLesson,current=read(meta.id,exam),n=content.questions[index].n;
+        const {meta,content}=mapLesson,current=reconcileLesson(read(meta.id,exam),content),n=content.questions[index].n;
         const previous=current.run;
         const run=previous?.ids.includes(n) ? previous : {
           ids:content.questions.map(q=>q.n),answers:previous?{...current.marks,...previous.answers}:{},index:0,review:false
@@ -236,7 +233,8 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
     </section>;
   }
   const {meta,content}=lesson;
-  const controls=<div className="row">{content.questions.length>0 && <button className="btn btn-primary" onClick={()=>{setReturnTo(undefined);start(false);}}><IClipboard size={18}/>{p.run && !p.run.review?'Continuar questões':'Resolver questões'}</button>}{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{view==='read' && p.last && <button className="btn" onClick={()=>setView('summary')}>Ver resultado</button>}</div>;
+  const resumeLabel=p.run?.review?'Continuar revisão':'Continuar questões';
+  const controls=<div className="row">{content.questions.length>0 && <button className="btn btn-primary" onClick={()=>start(p.run?.review ?? false)}><IClipboard size={18}/>{p.run?resumeLabel:'Resolver questões'}</button>}{!p.run && p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{view==='read' && p.last && <button className="btn" onClick={()=>setView('summary')}>Ver resultado</button>}</div>;
   const byNumber=new Map(content.questions.map(item=>[item.n,item]));
   const run=p.run,q=run && byNumber.get(run.ids[run.index]);
   if(view==='quiz' && run && q) return <TjmsQuestion startedAt={(run.startedAt ?? Date.now())-(run.elapsedMs || 0)} key={q.n} q={q} selected={run.answers[q.n]} index={run.index} total={run.ids.length} map={run.ids.map(n=>({n,state:run.answers[n]===undefined?'pending':run.answers[n]===byNumber.get(n)?.answer?'correct':'wrong'}))} onJump={index=>store({...p,run:{...run,index}})} title={meta.title} review={run.review} source={corrections[q.n]} loading={finding} onRead={readSource} onNext={advance} onRestart={restart} onPause={()=>{pauseClock();setView('read');}} onAnswer={answer=>{
@@ -247,17 +245,17 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   return <section className="contest-panel tjms-content"><button className="btn" onClick={()=>{setView('map');setLesson(undefined);}}>Mapa da trilha</button><h2 className="title-m">{meta.title}</h2>{notice}
     <div className={view==='read'?'pdf-area':'study-area'} ref={area}>
     {view==='read' && pdf && <Suspense fallback={<p>Abrindo a aula…</p>}><TjmsPdf questions={content.questions} exam={exam} key={meta.id} url={pdf} id={meta.id} title={meta.title} subject={meta.subject} count={content.questions.length} restart={(p.run || p.last) && <TjmsRestart title={meta.title} onRestart={restart} compact/>}
-      actionLabel={returnTo==='quiz'?'Voltar à correção':returnTo==='summary'?'Ver resultado':p.run?'Continuar questões':'Questões'}
+      actionLabel={returnTo==='quiz'?'Voltar à correção':returnTo==='summary'?'Ver resultado':p.run?resumeLabel:'Questões'}
       onAction={()=>{if(returnTo){if(returnTo==='quiz' && p.run)store({...p,run:{...p.run,startedAt:Date.now()}});setView(returnTo);setReturnTo(undefined);}else start(p.run?.review ?? false);}}
-      onClose={()=>{setView('map');setLesson(undefined);}} more={<div className="tj-reader-extras">{p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{p.last && <button className="btn" onClick={()=>setView('summary')}>Resultado da aula</button>}</div>}/></Suspense>}
+      onClose={()=>{setView('map');setLesson(undefined);}} more={<div className="tj-reader-extras">{!p.run && p.miss.length>0 && <button className="btn" onClick={()=>start(true)}>Revisar erros ({p.miss.length})</button>}{p.last && <button className="btn" onClick={()=>setView('summary')}>Resultado da aula</button>}</div>}/></Suspense>}
     {view==='summary' && p.last && <><div className="tj-result"><Mascot mood={p.score!>=prefs.target?'cheer':'think'} size={78} decorative/><h3 className="title-m">Resultado da {p.last.review?'revisão':'aula'}</h3>
       <div className="tj-result-grid">{[[Math.round(100*p.last.correct/p.last.ids.length)+'%','na rodada'],[p.last.correct,'acertos'],[p.last.ids.length-p.last.correct,'erros']].map(([value,label])=><div className="card" key={label}><strong className="title-l">{value}</strong><small>{label}</small></div>)}</div>
-      <p>{status(p,prefs.target)} · Aproveitamento da aula {Math.round(p.score!)}% · Meta {prefs.target}%</p></div>{controls}<TjmsRestart title={meta.title} onRestart={restart}/><button className="btn" onClick={()=>setView('read')}>Voltar à leitura</button><div className="tj-result-filter"><h3>Gabarito comentado</h3><button className="chip" aria-pressed={resultFilter} onClick={()=>setResultFilter(!resultFilter)}>Só erros</button></div>{resultFilter && p.last.correct===p.last.ids.length && <p>Nenhum erro nesta rodada.</p>}{content.questions.filter(item=>p.last!.ids.includes(item.n) && (!resultFilter || p.marks[item.n]!==item.answer)).map(item=><details key={item.n}><summary>Questão {item.n} · {p.marks[item.n]===item.answer?'Acerto':'Erro'}</summary><p className="small muted">{[splitExamStem(item.stem).board,splitExamStem(item.stem).year].filter(Boolean).join(" · ")}</p><p>{splitExamStem(item.stem).stem}</p><p>Sua resposta: {item.choices[p.marks[item.n]]}</p><p>Gabarito: {item.choices[item.answer]}</p><TjmsComment q={item} source={corrections[item.n]} loading={finding} onRead={readSource}/></details>)}</>}
+      <p>{status(p,prefs.target)} · Aproveitamento da aula {p.score!.toLocaleString('pt-BR',{maximumFractionDigits:2})}% · Meta {prefs.target}%</p></div>{controls}<TjmsRestart title={meta.title} onRestart={restart}/><button className="btn" onClick={()=>setView('read')}>Voltar à leitura</button><div className="tj-result-filter"><h3>Gabarito comentado</h3><button className="chip" aria-pressed={resultFilter} onClick={()=>setResultFilter(!resultFilter)}>Só erros</button></div>{resultFilter && p.last.correct===p.last.ids.length && <p>Nenhum erro nesta rodada.</p>}{content.questions.filter(item=>p.last!.ids.includes(item.n) && (!resultFilter || p.marks[item.n]!==item.answer)).map(item=><details key={item.n}><summary>Questão {item.n} · {p.marks[item.n]===item.answer?'Acerto':'Erro'}</summary><p className="small muted">{[splitExamStem(item.stem).board,splitExamStem(item.stem).year].filter(Boolean).join(" · ")}</p><p>{splitExamStem(item.stem).stem}</p><p>Sua resposta: {item.choices[p.marks[item.n]]}</p><p>Gabarito: {item.choices[item.answer]}</p><TjmsComment q={item} source={corrections[item.n]} loading={finding} onRead={readSource}/></details>)}</>}
     </div></section>;
 }
 
 function CatalogMap({exam,lesson,index,onSelect,onClose,onTrain}:{exam:Exam;lesson:{meta:LessonInfo;content:LessonContent};index:number;onSelect:(i:number)=>void;onClose:()=>void;onTrain:(i:number)=>void}){
-  const p=read(lesson.meta.id,exam),answers={...p.marks,...p.run?.answers};
+  const p=reconcileLesson(read(lesson.meta.id,exam),lesson.content),answers={...p.marks,...p.run?.answers};
   const questions=lesson.content.questions,q=questions[index];
   return <Sheet open label="Mapa das questões" onClose={onClose}>
     {q?<div className="stack tj-catalog-item"><button className="btn btn-quiet" onClick={()=>onSelect(-1)}><IChevL size={16}/> Mapa das questões</button>

@@ -176,7 +176,7 @@ function HeadingTree({ law, roots, onPick }: { law: LawDoc; roots?: string[]; on
       const isOpen = open.has(h.id);
       const req = countReq(h);
       out.push(
-        <button key={h.id} className="list-item" style={{ paddingLeft: 16 + depth * 12 }} aria-expanded={isOpen} onClick={() => { haptic('soft'); const n = new Set(open); isOpen ? n.delete(h.id) : n.add(h.id); setOpen(n); }}>
+        <button key={h.id} className="list-item" style={{ paddingLeft: 16 + depth * 12 }} aria-expanded={isOpen} onClick={() => { haptic('soft'); const n = new Set(open); if (isOpen) n.delete(h.id); else n.add(h.id); setOpen(n); }}>
           <IChevD size={16} style={{ transform: isOpen ? undefined : 'rotate(-90deg)', transition: 'transform 200ms', color: 'var(--text-3)', flex: 'none' }} />
           <div className="grow">
             <div className="xsmall caps" style={{ fontSize: 10.5 }}>{h.label}</div>

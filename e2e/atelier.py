@@ -1,5 +1,6 @@
 """Sala, catálogo, mapa, leitura, movimento reduzido e exportação no Chromium."""
 import asyncio
+import re
 from playwright.async_api import async_playwright, expect
 from shoot import setup
 
@@ -27,6 +28,15 @@ async def main():
         await page.locator('.room-timer').click()
         await page.locator('.pomo-plan').first.click()
         await expect(page.locator('.room')).to_have_attribute('data-focus', 'focus')
+        island = page.locator('.pomo-island')
+        await island.click()
+        await page.get_by_role('button', name='Pausar', exact=True).click()
+        await expect(island).to_have_attribute('aria-label', re.compile(r'faltam (49:[0-5][0-9]|50:00)$'))
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.room-timer')).to_have_text(re.compile(r'Pausado · (49:[0-5][0-9]|50:00)'))
+        await island.click()
+        await page.get_by_role('button', name='Retomar', exact=True).click()
+        await expect(page.locator('.room-timer')).to_contain_text('Foco')
         await page.locator('.room-timer').click()
         await page.get_by_text('Encerrar o Pomodoro atual', exact=True).click()
         print('OK sala, personalização, Pomodoro')

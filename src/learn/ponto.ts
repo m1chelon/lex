@@ -59,7 +59,7 @@ export function weekStart(d = new Date()) { const x = new Date(d); x.setHours(0,
 export async function ligaDaSemana() {
   let pts = 0;
   const from = weekStart();
-  await db.reviews.where('at').aboveOrEqual(from).each((r) => { if (r.correct) pts += xpFor(r.type, r.rating === 2); }).catch(() => {});
+  await db.reviews.where('at').between(from, Date.now(), true, true).each((r) => { if (r.correct) pts += xpFor(r.type, r.rating === 2); }).catch(() => {});
   let i = 0;
   LIGAS.forEach((l, k) => { if (pts >= l.min) i = k; });
   const next = LIGAS[i + 1];

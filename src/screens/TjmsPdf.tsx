@@ -126,13 +126,19 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
       if (active) toast('Não foi possível recuperar destaques anteriores. Reabra a aula para tentar de novo.');
     });
     const task=getDocument({url,isEvalSupported:false});
-    task.promise.then(async result=>{
+    const ready=task.promise.then(async result=>{
+      if(!active)return;
       const first=await result.getPage(1);
       if(!active)return;
       const size=first.getViewport({scale:1});
       setRatio(size.height/size.width);setDoc(result);
     }).catch(()=>{if(active)setError(true);});
-    return ()=>{active=false;void task.destroy();};
+    return ()=>{
+      active=false;
+      // O PDF.js ainda pode estar criando o documento. Encerrar o worker nessa
+      // etapa interrompe a própria inicialização quando a pessoa abre as questões.
+      void ready.then(()=>task.destroy()).catch(()=>{ /* O leitor já foi fechado. */ });
+    };
   },[url,id]);
   useEffect(()=>{
     const root=host.current;
