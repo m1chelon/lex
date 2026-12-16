@@ -30,6 +30,7 @@ const AREAS = [
   { id: 'geral', title: 'Direito em geral' },
   { id: 'tjsp', title: COURSE_NAME.tjsp },
   { id: 'tjms', title: COURSE_NAME.tjms },
+  { id: 'tjdft', title: COURSE_NAME.tjdft },
 ] as const;
 
 const DEFAULT_SCOPE: PlanScope = { kind: 'geral', ramo: 'Constitucional', law: 'cf' };

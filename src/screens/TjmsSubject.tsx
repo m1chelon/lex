@@ -7,7 +7,7 @@ const subjects: Record<string,[typeof IBook,string]> = {
   'direito penal':[IHandcuffs,'#df8b86'], 'direito processual penal':[IGavel,'#bba1d6'],
   'direito constitucional':[IColumns,'#cda967'], 'direito administrativo':[IBuilding,'#7faaba'],
   'direito tributário':[ICoin,'#83ab89'], 'direito empresarial':[IBriefcase,'#bb9873'],
-  'língua portuguesa':[IText,'#7cb6aa'], 'legislação do tjms':[IClipboard,'#80a9d2'],
+  'língua portuguesa':[IText,'#7cb6aa'], 'legislação do tjms':[IClipboard,'#80a9d2'], 'legislação do tjdft':[IClipboard,'#80a9d2'],
   'legislação especial':[IBook,'#af9dce'], 'legislação penal especial':[IShieldLock,'#c8898f'],
   'estatuto da pessoa com deficiência':[IPeople,'#85b4b6'], 'tecnologia da informação':[IMonitor,'#83a2dc'],
   'direito processual do trabalho':[IBriefcase,'#bd9b83'], 'legislação':[IDoc,'#b9ad8e'],

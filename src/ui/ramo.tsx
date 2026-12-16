@@ -16,6 +16,7 @@ export const RAMO_STYLE: Record<Ramo, { color: keyof typeof TILE; icon: (size?: 
   'Direitos sociais': { color: 'gold', icon: (s) => <IPeople size={s} /> },
   'Interna TJSP': { color: 'navy', icon: (s) => <IBriefcase size={s} /> },
   'Interna TJMS': { color: 'navy', icon: (s) => <IBriefcase size={s} /> },
+  'Interna TJDFT': { color: 'navy', icon: (s) => <IBriefcase size={s} /> },
 };
 /** Ramos ainda sem leis no app: ícones já definidos para quando chegarem. */
 export const FUTURE_RAMO_ICON: Record<string, (size?: number) => ReactNode> = {

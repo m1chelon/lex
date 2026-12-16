@@ -34,14 +34,15 @@ export const INFORMATICA_TOPICS: EditalTopic[] = [
   { id: 'in-7', texto: 'Internet: navegação, URL, links, sites, busca e impressão de páginas', chapters: ['i06', 'i07'] },
 ];
 
-export const EDITAL_SUBJECTS: Record<'tjsp' | 'tjms', EditalSubject[]> = {
+export const EDITAL_SUBJECTS: Record<'tjsp' | 'tjms' | 'tjdft', EditalSubject[]> = {
   tjsp: [
     { topico: 'Língua Portuguesa', courseId: 'portugues', topics: PORTUGUES_TOPICS },
     { topico: 'Informática', courseId: 'informatica', topics: INFORMATICA_TOPICS },
   ],
   // FGV: o programa de Português do TJMS tem o mesmo núcleo (interpretação, coesão e gramática).
   tjms: [{ topico: 'Língua Portuguesa', courseId: 'portugues', topics: PORTUGUES_TOPICS }],
+  tjdft: [{ topico: 'Língua Portuguesa', courseId: 'portugues', topics: PORTUGUES_TOPICS }],
 };
 
-export const editalSubject = (area: 'tjsp' | 'tjms', topico: string) =>
+export const editalSubject = (area: 'tjsp' | 'tjms' | 'tjdft', topico: string) =>
   EDITAL_SUBJECTS[area].find((subject) => subject.topico === topico);

@@ -21,7 +21,7 @@ import './studyCalendar.css';
 type View='month'|'plan'|'stats'|'progress';
 type Action='Leitura'|'Questões'|'Revisão';
 type Block={time?:string;id:string;day:string;exam:Exam;subject:string;minutes:number;action:Action;lesson?:string;topic?:string;fixed?:boolean;done?:boolean};
-const exams:Exam[]=['tjms','tjsp'];
+const exams:Exam[]=['tjms','tjsp','tjdft'];
 const trackOptions:Track[]=['Conteúdo','Lei seca','Simulado'];
 const total=(rows:Activity[])=>rows.reduce((a,r)=>({n:a.n+r.attempts,ok:a.ok+r.hits,rev:a.rev+r.retries,recovered:a.recovered+r.recovered}),{n:0,ok:0,rev:0,recovered:0});
 const label=(day:string)=>plannerDate(day).toLocaleDateString('pt-BR',{day:'numeric',month:'short'});

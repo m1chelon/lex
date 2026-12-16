@@ -960,7 +960,7 @@ export function readSavedSession(value: unknown): SessionState | null {
   const saved = value as SessionState | null;
   if (!saved?.config || typeof saved.id !== 'string' || !Number.isFinite(saved.startedAt)
     || typeof saved.config.focus !== 'string' || !['aprender', 'memorizar', 'memorizar-guiada', 'casos', 'provar'].includes(saved.config.mode)
-    || (saved.config.area !== undefined && !['tjsp','tjms','geral'].includes(saved.config.area))
+    || (saved.config.area !== undefined && !['tjsp','tjms','tjdft','geral'].includes(saved.config.area))
     || (saved.config.order !== undefined && !['misturado','linear'].includes(saved.config.order))
     || (saved.config.activity !== undefined && !['daily','pairs','review','retry','doctrine','planner','gramatica'].includes(saved.config.activity))
     || ((saved.config.planner != null || saved.config.activity === 'planner') && !isPlannedSession(saved.config.planner))

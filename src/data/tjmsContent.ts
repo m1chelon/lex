@@ -1,7 +1,7 @@
 import { activeProfile, profileStorageKey } from './profiles';
 import Dexie, { type Table } from 'dexie';
 
-export type Exam = 'tjms' | 'tjsp';
+export type Exam = 'tjms' | 'tjsp' | 'tjdft';
 // Keep the same profile for the lifetime of the page, including when a second tab switches.
 export const lessonStorageKey = (id: string, exam: Exam) =>
   'lex.' + exam + (id === 'prefs' ? '.' : '.v2.') + activeProfile.id + '.' + id;
@@ -32,7 +32,7 @@ class ContentDB extends Dexie {
     this.version(1).stores({ catalog: '', data: '', pdf: '' });
   }
 }
-export const databases = {tjms:new ContentDB('tjms'), tjsp:new ContentDB('tjsp')};
+export const databases = {tjms:new ContentDB('tjms'), tjsp:new ContentDB('tjsp'), tjdft:new ContentDB('tjdft')};
 
 export async function installContent(file: File, exam: Exam, report?: (percent: number) => void) {
   const contentDB = databases[exam];
@@ -126,7 +126,7 @@ export function validLesson(content: LessonContent | null): content is LessonCon
 const pageKey = (exam: Exam, id: string) => profileStorageKey(exam + '.pdf.v3.page.' + id);
 export function readingPage(exam: Exam, id: string, total: number) {
   try {
-    const saved = localStorage.getItem(pageKey(exam, id)) ?? localStorage.getItem(profileStorageKey('tjms.pdf.v2.page.' + id));
+    const saved = localStorage.getItem(pageKey(exam, id)) ?? (exam === 'tjdft' ? null : localStorage.getItem(profileStorageKey('tjms.pdf.v2.page.' + id)));
     return Math.min(total, Math.max(1, Math.trunc(Number(saved)) || 1));
   } catch { return 1; }
 }

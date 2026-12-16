@@ -1,4 +1,4 @@
-"""Testa os dois leitores com um pacote artificial e páginas de tamanhos diferentes."""
+"""Testa os leitores com um pacote artificial e páginas de tamanhos diferentes."""
 import asyncio
 import gzip
 import io
@@ -136,7 +136,7 @@ async def main():
     async with async_playwright() as engine:
         browser, page, errors = await setup(engine)
         page.set_default_timeout(20000)
-        for exam in ['tjsp', 'tjms']:
+        for exam in ['tjsp', 'tjms', 'tjdft']:
             await page.set_viewport_size(dict(width=375, height=780))
             try:
                 await read(page, exam)

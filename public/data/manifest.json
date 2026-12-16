@@ -2876,6 +2876,248 @@
     "warnings": []
    },
    "bytes": 158747
+  },
+  {
+   "id": "l8112",
+   "title": "Lei 8.112/1990 — Regime jurídico federal",
+   "short": "Lei 8.112/1990",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1990-12-11;8112",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l9784",
+   "title": "Lei 9.784/1999 — Processo administrativo",
+   "short": "Lei 9.784/1999",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1999-01-29;9784",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l11697",
+   "title": "Lei 11.697/2008 — Organização Judiciária do DF e Territórios",
+   "short": "Lei 11.697/2008",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2008-06-13;11697",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l8987",
+   "title": "Lei 8.987/1995 — Concessões e permissões",
+   "short": "Lei 8.987/1995",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1995-02-13;8987",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l8666",
+   "title": "Lei 8.666/1993 — Licitações (histórica, revogada)",
+   "short": "Lei 8.666/1993",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1993-06-21;8666",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l10520",
+   "title": "Lei 10.520/2002 — Pregão (histórica, revogada)",
+   "short": "Lei 10.520/2002",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-07-17;10520",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l9882",
+   "title": "Lei 9.882/1999 — ADPF",
+   "short": "Lei 9.882/1999",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1999-12-03;9882",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l13300",
+   "title": "Lei 13.300/2016 — Mandado de injunção",
+   "short": "Lei 13.300/2016",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2016-06-23;13300",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l9507",
+   "title": "Lei 9.507/1997 — Habeas data",
+   "short": "Lei 9.507/1997",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1997-11-12;9507",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "l7960",
+   "title": "Lei 7.960/1989 — Prisão temporária",
+   "short": "Lei 7.960/1989",
+   "area": "tjdft",
+   "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1989-12-21;7960",
+   "sourceName": "Congresso Nacional / Senado Federal — normas.leg.br (compilação monovigente)",
+   "manualHint": "Importação automática pelo portal normas.leg.br (Senado Federal). Alternativa: salve a página do Planalto como HTML e importe aqui.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftetica",
+   "title": "Resolução TJDFT 9/2019 — Ética",
+   "short": "Resolução TJDFT 9/2019 — Ética",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftpc76",
+   "title": "Portaria Conjunta TJDFT 76/2020 — Código de Ética",
+   "short": "Portaria Conjunta TJDFT 76/2020 — Código de Ética",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/institucional/governanca/integridade-e-etica/etica",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "ritjdft",
+   "title": "Regimento Interno TJDFT",
+   "short": "Regimento Interno TJDFT",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/publicacoes/regimentos/regimento-interno-do-tjdft/regimentos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftpgo",
+   "title": "Provimento Geral da Corregedoria",
+   "short": "Provimento Geral da Corregedoria",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/publicacoes/provimentos/provimento-geral-da-corregedoria",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftprov7",
+   "title": "Provimento TJDFT 7/2010 e alterações",
+   "short": "Provimento TJDFT 7/2010 e alterações",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftprov3",
+   "title": "Provimento TJDFT 3/2011",
+   "short": "Provimento TJDFT 3/2011",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "tjdftpje",
+   "title": "Provimento Judicial Aplicado ao PJe",
+   "short": "Provimento Judicial Aplicado ao PJe",
+   "area": "tjdft",
+   "url": "https://www.tjdft.jus.br/publicacoes/provimentos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "df2834",
+   "title": "Lei DF 2.834/2001 — Processo Administrativo",
+   "short": "Lei DF 2.834/2001 — Processo Administrativo",
+   "area": "tjdft",
+   "url": "https://www.sinj.df.gov.br/sinj/",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "cnj16",
+   "title": "Provimento CNJ 16/2012",
+   "short": "Provimento CNJ 16/2012",
+   "area": "tjdft",
+   "url": "https://atos.cnj.jus.br/atos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "cnj63",
+   "title": "Provimento CNJ 63/2017",
+   "short": "Provimento CNJ 63/2017",
+   "area": "tjdft",
+   "url": "https://atos.cnj.jus.br/atos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "cnj73",
+   "title": "Provimento CNJ 73/2018",
+   "short": "Provimento CNJ 73/2018",
+   "area": "tjdft",
+   "url": "https://atos.cnj.jus.br/atos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
+  },
+  {
+   "id": "cnj83",
+   "title": "Provimento CNJ 83/2019",
+   "short": "Provimento CNJ 83/2019",
+   "area": "tjdft",
+   "url": "https://atos.cnj.jus.br/atos",
+   "sourceName": "Portal oficial",
+   "manualHint": "Consulte a versão oficial e importe o texto da norma.",
+   "status": "pendente",
+   "error": "Texto oficial ainda não importado"
   }
  ]
 }

@@ -14,7 +14,7 @@ function Star({ cx, cy, r, fill }: { cx: number; cy: number; r: number; fill: st
 export function Flag({ area, width = 30, rounded = 4, wave = false }: { area: AreaId; width?: number; rounded?: number; wave?: boolean }) {
   const id = useId().replace(/:/g, '');
   const W = 90, H = 60;
-  const label = area === 'tjsp' ? 'Bandeira de São Paulo' : area === 'tjms' ? 'Bandeira de Mato Grosso do Sul' : 'Bandeira do Brasil';
+  const label = area === 'tjsp' ? 'Bandeira de São Paulo' : area === 'tjms' ? 'Bandeira de Mato Grosso do Sul' : area === 'tjdft' ? 'Bandeira do Distrito Federal' : 'Bandeira do Brasil';
   const flag = (
     <svg className="flag" width={width} height={(width * H) / W} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
       <defs><clipPath id={`c${id}`}><rect width={W} height={H} rx={rounded * (W / width)} /></clipPath></defs>
@@ -37,6 +37,11 @@ export function Flag({ area, width = 30, rounded = 4, wave = false }: { area: Ar
           <polygon points={`0,0 ${W * 0.5 - 7},0 0,${H - 10}`} fill="#00a651" />
           <polygon points={`0,${H - 10} ${W * 0.5 - 7},0 ${W * 0.5 + 7},0 0,${H + 10}`} fill="#ffffff" />
           <Star cx={W * 0.72} cy={H * 0.66} r={7.5} fill="#ffcc00" />
+        </>}
+        {area === 'tjdft' && <>
+          <rect width={W} height={H} fill="#fff" />
+          <rect x="23" y="13" width="44" height="34" fill="#009b3a" />
+          <path d="M45 16 L49 25 L59 21 L54 30 L59 39 L49 35 L45 44 L41 35 L31 39 L36 30 L31 21 L41 25 Z" fill="#ffdf00" />
         </>}
         {area === 'geral' && <>
           <rect width={W} height={H} fill="#009c3b" />

@@ -48,7 +48,7 @@ export async function ensureCard(id: string, base: Omit<CardRow, 'id' | 'fsrs' |
 }
 
 /** Registra resposta: atualiza FSRS, degrau de progressão, histórico e calibração. */
-export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'geral'; subject?:string; cardId: string; base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; alternatives?: string[]; stageDelta?: number }) {
+export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'tjdft'|'geral'; subject?:string; cardId: string; base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; alternatives?: string[]; stageDelta?: number }) {
   return db.transaction('rw', db.cards, db.reviews, db.kv, async () => {
     const now = new Date();
     const row = await ensureCard(opts.cardId, opts.base);
