@@ -116,11 +116,12 @@ async function readProgress({ courseId, moduleId, book }: Omit<DoctrineScope, 'f
     : [[], []];
   const latest = new Map<string, ReviewRow>();
   const first = new Map<string, ReviewRow>();
+  const at = new Date();
   for (const row of reviews) {
+    if (row.at > +at) continue;
     if ((latest.get(row.cardId)?.at ?? -1) <= row.at) latest.set(row.cardId, row);
     if ((first.get(row.cardId)?.at ?? Infinity) > row.at) first.set(row.cardId, row);
   }
-  const at = new Date();
   return candidates.map((candidate, index) => {
     const last = latest.get(candidate.key);
     const schedule = schedules[index];
@@ -134,7 +135,11 @@ export async function doctrineProgress(courseId: string) {
 }
 
 export async function doctrineCatalogCounts() {
-  const answered = await db.reviews.where('cardId').startsWith('D:').uniqueKeys();
+  const now = Date.now();
+  const answered = new Set<string>();
+  await db.reviews.where('cardId').startsWith('D:').each(row => {
+    if (row.at <= now) answered.add(row.cardId);
+  });
   const counts = new Map<string, number>();
   for (const key of answered) {
     if (typeof key !== 'string') continue;
@@ -170,7 +175,8 @@ export async function doctrineExamQuestions(courseId: string, n: number, seed: s
   const random = rng(`exame:${courseId}:${seed}`);
   const cards = currentCards.filter((card) => card.course.id === courseId && card.question.distractors?.length === 4
     && (!chapterIds || chapterIds.includes(card.module.id)));
-  const answered = new Set(cards.length ? (await db.reviews.where('cardId').anyOf(cards.map(({ key }) => key)).toArray()).map(({ cardId }) => cardId) : []);
+  const now = Date.now();
+  const answered = new Set(cards.length ? (await db.reviews.where('cardId').anyOf(cards.map(({ key }) => key)).and(r => r.at <= now).toArray()).map(({ cardId }) => cardId) : []);
   const groups = new Map<string, typeof cards>();
   for (const card of shuffle(cards, random).sort((a, b) => Number(answered.has(a.key)) - Number(answered.has(b.key)))) {
     groups.set(card.module.id, [...groups.get(card.module.id) ?? [], card]);
@@ -193,8 +199,10 @@ export async function doctrineExamQuestions(courseId: string, n: number, seed: s
 
 /** Cursos praticados recentemente, com o próximo módulo ainda não feito (para "Continuar de onde parou"). */
 export async function recentDoctrineCourses(limit = 4) {
+  const now = Date.now();
   const lastAt = new Map<string, number>();
   await db.reviews.where('cardId').startsWith('D:').each((row) => {
+    if (row.at > now) return;
     const card = byKey.get(row.cardId);
     if (!card || !('question' in card)) return;
     if ((lastAt.get(card.course.id) ?? 0) < row.at) lastAt.set(card.course.id, row.at);

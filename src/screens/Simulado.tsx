@@ -209,12 +209,14 @@ export function SimuladoRun({ id }: { id: string }) {
   const q = s.questoes[i];
   const saveProgress = (change: Parameters<typeof updateSimulado>[1]) => {
     if (finishing.current || deadlineReached.current) return;
-    void updateSimulado(id, change, takeTime()).catch(() => toast('Não foi possível salvar o progresso do simulado'));
+    void updateSimulado(id, change, takeTime()).then(status => {
+      if (status === 'conflict') toast('A marcação mudou em outra aba. Confira a resposta antes de alterar.');
+    }).catch(() => toast('Não foi possível salvar o progresso do simulado'));
   };
   const setI = (position: number) => saveProgress({ position });
   const answer = (optionId: string) => {
     haptic('soft');
-    saveProgress({ questionId: q.id, optionId });
+    saveProgress({ questionId: q.id, optionId, displayed:s.respostas[q.id] ?? '' });
   };
   const finish = async () => {
     if (finishing.current) return;
@@ -277,7 +279,7 @@ export function SimuladoRun({ id }: { id: string }) {
       <Sheet open={exit} onClose={() => setExit(false)} label="Sair do simulado">
         <div className="title-m">Sair do simulado?</div>
         <p className="small muted" style={{ margin: '8px 0 14px' }}>Suas respostas ficam em Simulados anteriores.{s.tempoMin ? ' O relógio da prova continua correndo.' : ''}</p>
-        <button className="btn btn-primary btn-block" onClick={() => nav.back()}>Sair e voltar depois</button>
+        <button className="btn btn-primary btn-block" onClick={() => { scheduleSync(); nav.back(); }}>Sair e voltar depois</button>
       </Sheet>
       <Sheet open={confirm} onClose={() => setConfirm(false)} label="Finalizar">
         <div className="title-m">Finalizar o simulado?</div>

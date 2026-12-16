@@ -12,7 +12,7 @@ export const REVIEW_REASON = {
 
 export async function latestReviews() {
   const latest = new Map<string, ReviewRow>();
-  await db.reviews.orderBy('at').reverse().each((review) => {
+  await db.reviews.where('at').belowOrEqual(Date.now()).reverse().each((review) => {
     if (!latest.has(review.cardId)) latest.set(review.cardId, review);
   });
   return latest;

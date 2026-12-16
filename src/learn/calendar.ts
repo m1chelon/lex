@@ -7,13 +7,26 @@ export type Track = 'Conteúdo' | 'Lei seca' | 'Simulado';
 export type Activity = {day:string; exam:Exam|'geral'; subject:string; title:string; track:Track; id?:string; attempts:number; hits:number; retries:number; recovered:number; pages:number[]};
 export function readActivity(key: string, value: unknown): Activity | null {
   const item = value as Activity | null;
-  if (!item || !isPlannerDay(item.day) || !['tjms', 'tjsp'].includes(item.exam) || item.track !== 'Conteúdo'
-    || typeof item.id !== 'string' || key !== ['calendar.activity',item.day,item.exam,item.id].join('.')
-    || typeof item.subject !== 'string' || typeof item.title !== 'string'
+  if (!item || !isPlannerDay(item.day) || typeof item.subject !== 'string' || typeof item.title !== 'string'
     || ![item.attempts,item.hits,item.retries,item.recovered].every(n => Number.isSafeInteger(n) && n >= 0)
     || item.hits > item.attempts || item.recovered > item.retries
     || !Array.isArray(item.pages) || !item.pages.every(n => Number.isSafeInteger(n) && n > 0)) return null;
-  return item;
+  // As leituras de artigos já eram salvas sem id de aula, inclusive em Estudo geral.
+  if (item.track === 'Lei seca') {
+    const prefix = readingPrefix(item.day, item.exam);
+    return ['tjms','tjsp','geral'].includes(item.exam) && key.startsWith(prefix) && key.length > prefix.length
+      && item.id === undefined && !item.attempts && !item.retries && !item.pages.length ? item : null;
+  }
+  return item.track === 'Conteúdo' && ['tjms','tjsp'].includes(item.exam) && typeof item.id === 'string'
+    && !!item.id && key === ['calendar.activity',item.day,item.exam,item.id].join('.') ? item : null;
+}
+
+const readingPrefix = (day:string, exam:Activity['exam']) => 'calendar.activity.read.' + day + '.' + exam + '.';
+
+export function recordReading(exam: Activity['exam'], articleId: string, subject: string, title: string) {
+  const day = dayKey();
+  const value: Activity = {day,exam,subject,title,track:'Lei seca',attempts:0,hits:0,retries:0,recovered:0,pages:[]};
+  return db.kv.put({key:readingPrefix(day,exam) + articleId, value});
 }
 
 export function seenNumbers(value: unknown): number[] {

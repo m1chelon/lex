@@ -172,7 +172,7 @@ export function Me() {
         <button className="list-item" onClick={async () => { const ok = await navigator.storage?.persist?.(); setPersisted(!!ok); toast(ok ? 'Armazenamento protegido' : 'O navegador não concedeu proteção'); }}><IInfo /><div className="grow">Proteger dados contra limpeza automática<div className="xsmall muted">{persisted ? 'Ativo' : 'Recomendado'}</div></div></button>
         <button className="list-item" style={{ color: 'var(--bad)' }} onClick={() => setConfirmReset(true)}><span className="set-ico" style={{ background: 'linear-gradient(160deg,#fb7185,#e11d48)' }}><ITrash size={18} /></span><div className="grow">Apagar dados do perfil</div></button>
       </div>
-      <p className="xsmall faint" style={{ padding: '0 4px' }}>Sincronize seu progresso com o Google ou exporte um backup. Anotações e destaques dos PDFs ficam neste aparelho.</p>
+      <p className="xsmall faint" style={{ padding: '0 4px' }}>Sincronize seu progresso com o Google ou exporte um backup. Os registros de humor, as anotações e os destaques dos PDFs ficam neste aparelho.</p>
 
       <Sheet open={help} onClose={() => setHelp(false)} label="Ajuda e contato">
         <div className="stack">

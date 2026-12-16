@@ -411,7 +411,7 @@ export function simuladoDeadline(s: Simulado) {
   return s.tempoMin && s.tempoMin > 0 ? s.startedAt + s.tempoMin * 60_000 : null;
 }
 
-type SimuladoProgress = { position: number } | { questionId: string; optionId: string };
+type SimuladoProgress = { position: number } | { questionId: string; optionId: string; displayed?: string };
 export interface QuestionTime { questionId: string; ms: number }
 
 function withTime(s: Simulado, elapsed?: QuestionTime) {
@@ -429,7 +429,7 @@ function validOption(question: Questao, optionId: string) {
 
 export async function updateSimulado(id: string, change: SimuladoProgress | null, elapsed?: QuestionTime) {
   const at = Date.now();
-  await db.transaction('rw', db.kv, async () => {
+  return db.transaction('rw', db.kv, async () => {
     const key = `sim:${id}`;
     const saved = await loadSimulado(id);
     if (!saved || saved.finishedAt) return;
@@ -439,7 +439,10 @@ export async function updateSimulado(id: string, change: SimuladoProgress | null
       return;
     }
     const deadline = simuladoDeadline(current);
-    if (deadline !== null && at >= deadline) return;
+    if (deadline !== null && at >= deadline) {
+      if (current !== saved) await db.kv.put({ key, value: current });
+      return;
+    }
     if ('position' in change) {
       const { position } = change;
       if (!Number.isInteger(position) || position < 0 || position >= current.questoes.length) return;
@@ -449,8 +452,15 @@ export async function updateSimulado(id: string, change: SimuladoProgress | null
     const { questionId, optionId } = change;
     const question = current.questoes.find((item) => item.id === questionId);
     if (!question || !validOption(question, optionId)) return;
-    const value = current.respostas[questionId] === optionId ? '' : optionId;
+    const previous = current.respostas[questionId] ?? '';
+    // Dois cliques sobre a mesma tela não devem desmarcar a resposta recém-gravada.
+    if (change.displayed !== undefined && change.displayed !== previous) {
+      if (current !== saved) await db.kv.put({ key, value: current });
+      return previous === optionId ? undefined : 'conflict' as const;
+    }
+    const value = previous === optionId ? '' : optionId;
     await db.kv.put({ key, value: { ...current, respostas: { ...current.respostas, [questionId]: value } } });
+    return undefined;
   });
 }
 

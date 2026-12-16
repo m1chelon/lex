@@ -2,7 +2,9 @@ import { db } from './db';
 import { readProfilePlan } from './profiles';
 import { getSettings } from '../ui/settings';
 
-export const backupKey = (key: string) => key !== 'nav' && key !== 'corpus-manifest' && !key.startsWith('doutrina');
+// A cópia manual deve respeitar a mesma privacidade do check-in que a sincronização.
+export const backupKey = (key: string) => key !== 'nav' && key !== 'corpus-manifest'
+  && key !== 'moods' && key !== 'moodSkip' && !key.startsWith('doutrina');
 
 export async function createBackupBlob(plan = readProfilePlan()) {
   const progress = await db.transaction('r', db.cards, db.reviews, db.marks, db.kv, async () => {

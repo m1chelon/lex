@@ -62,7 +62,7 @@ export async function loadBranchCoverage() {
 export async function loadArticleProgress(required?: ReadonlySet<string>) {
   const [cards, reviews, read] = await Promise.all([
     db.cards.toArray(),
-    db.reviews.toArray(),
+    db.reviews.where('at').belowOrEqual(Date.now()).toArray(),
     kvGet<string[]>('readArticles', []),
   ]);
   const now = new Date();

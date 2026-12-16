@@ -22,6 +22,8 @@ function rows(value: unknown) {
   return value as Record<string, unknown>[];
 }
 
+const progressLists = ['simulados', 'readArticles', 'termsIntroduced', 'lessonsDone'];
+
 function parseBackup(value: unknown) {
   if (!object(value) || value.app !== 'LEX' || (value.version !== undefined && ![1, 2, 3].includes(value.version as number))) throw new Error('Arquivo de backup inválido');
   const cards = rows(value.cards).map((row) => {
@@ -46,6 +48,7 @@ function parseBackup(value: unknown) {
   });
   const kv = rows(value.kv).map((row) => {
     if (typeof row.key !== 'string' || !('value' in row)) throw new Error('Preferência inválida');
+    if (progressLists.includes(row.key) && !Array.isArray(row.value)) throw Error('Lista de progresso inválida');
     if (row.key.startsWith('calendar.activity.') && !readActivity(row.key, row.value)) throw Error('Atividade de calendário inválida');
     if (row.key.startsWith('calendar.seen.') && (!Array.isArray(row.value) || !row.value.every(Number.isSafeInteger))) throw Error('Histórico da aula inválido');
     if (row.key === 'session' && row.value != null) {
@@ -182,7 +185,7 @@ export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'clou
       const current = await db.kv.get(CAPI_WARDROBE_KEY);
       importedKeys.push({ key: CAPI_WARDROBE_KEY, value: mergeWardrobes(current?.value, restoredWardrobe.value) });
     }
-    for (const key of ['simulados', 'readArticles', 'termsIntroduced', 'lessonsDone']) {
+    for (const key of progressLists) {
       const fromBackup = data.kv.find((row) => row.key === key)?.value;
       if (!Array.isArray(fromBackup)) continue;
       const current = (await db.kv.get(key))?.value;

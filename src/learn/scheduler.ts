@@ -7,8 +7,17 @@ const DEFAULT_CALIB: Calib = { retention: 0.9, n: 0, predicted: 0, actual: 0 };
 let calib: Calib = DEFAULT_CALIB;
 let engine = fsrs(generatorParameters({ request_retention: 0.9, enable_fuzz: true, maximum_interval: 365 }));
 
+function readCalibration(value: unknown): Calib {
+  if (!value || typeof value !== 'object') return DEFAULT_CALIB;
+  const { retention, n, predicted, actual } = value as Calib;
+  if (!Number.isFinite(retention) || retention <= 0 || retention >= 1
+    || !Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(actual) || actual < 0 || actual > n
+    || !Number.isFinite(predicted) || predicted < 0 || predicted > n) return DEFAULT_CALIB;
+  return { retention, n, predicted, actual };
+}
+
 export async function loadCalibration() {
-  calib = await kvGet<Calib>('calib', DEFAULT_CALIB);
+  calib = readCalibration(await kvGet('calib', DEFAULT_CALIB));
   engine = fsrs(generatorParameters({ request_retention: calib.retention, enable_fuzz: true, maximum_interval: 365 }));
 }
 export const getCalibration = () => calib;
@@ -56,7 +65,7 @@ export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'geral'; subject
     const reviewId = await db.reviews.add({ exam:opts.exam, subject:opts.subject, repeated:row.correct+row.wrong>0, cardId: row.id, articleId: row.articleId, unitId: row.unitId, dim: row.dim, type: opts.type, correct: opts.correct, rating: grade, at: now.getTime(), ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected, target: opts.target, alternatives: opts.alternatives });
     // calibração: compara retenção prevista e acerto real nas revisões
     if (row.fsrs.state !== State.New) {
-      const previous = (await db.kv.get('calib'))?.value as Calib | undefined ?? DEFAULT_CALIB;
+      const previous = readCalibration((await db.kv.get('calib'))?.value);
       calib = { ...previous, n: previous.n + 1, predicted: previous.predicted + predicted, actual: previous.actual + (opts.correct ? 1 : 0) };
       if (calib.n >= 30 && calib.n % 10 === 0) {
         const gap = calib.actual / calib.n - calib.predicted / calib.n;
@@ -80,7 +89,8 @@ export type { Dim };
 
 // Importações podem inserir uma tentativa antiga depois da mais recente.
 export async function latestCardReview(cardId: string) {
-  return (await db.reviews.where('cardId').equals(cardId).sortBy('at')).at(-1);
+  const now = Date.now();
+  return (await db.reviews.where('cardId').equals(cardId).and(r => r.at <= now).sortBy('at')).at(-1);
 }
 
 /** "Chutei": refaz a nota do último acerto como difícil (Hard), sem subir de degrau. */
