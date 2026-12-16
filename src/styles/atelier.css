@@ -186,11 +186,10 @@
 .comparison b { color:#ffdb96; margin-left:6px; }
 #root .contest-catalog .course > :is(.book-binding,.book-frame,.bookmark) { position:absolute; z-index:3; pointer-events:none; }
 #root .contest-catalog .course > .bookmark { right:20px; }
-@keyframes glass-squish { 0% { scale:1.19 .87; } 65% { scale:.96 1.06; } }
 @keyframes fab-aura { 50% { box-shadow:0 0 24px #b8eaffab,0 0 0 5px #c6d7ff18,inset 0 2px 5px #fff8; } }
 @keyframes ring-wave { from { box-shadow:0 0 0 1px #6ef9d49c; } to { box-shadow:0 0 0 14px #6ef9d400; } }
 @keyframes shine-line { from { background-size:0 2px; } to { background-size:100% 2px; } }
-@keyframes page-zoom { from { transform:perspective(900px) scale(.72) rotateX(-8deg); opacity:.45; } }
+@keyframes page-zoom { from { transform:scale(.976); opacity:.75; } }
 @keyframes results-rise { from { transform:scaleY(0); } }
 @keyframes stamp-impact { from { transform:scale(2.2) rotate(8deg); opacity:0; } 78% { transform:scale(.91) rotate(-8deg); } }
 @keyframes ear-turn { 0%,67%,82%,100% { transform:none; } 72% { transform:rotate(17deg); } 77% { transform:rotate(-9deg); } }
@@ -199,19 +198,19 @@
 @keyframes scribble { 0%,100% { transform:rotate(-3deg); } 25% { transform:translate(5%,2%) rotate(3deg); } 50% { transform:translate(11%,-1%) rotate(-2deg); } 75% { transform:translate(16%,4%) rotate(2deg); } }
 @keyframes read-bob { 50% { transform:translateY(-4%) rotate(3deg); } }
 @keyframes trail-light { to { stroke-dashoffset:-30; } }
-@keyframes book-out { from { transform:perspective(760px) translateZ(-50px) rotateY(-9deg); opacity:.55; } }
 @keyframes compare-in { from { transform:translateX(-10px); opacity:0; } }
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduced],[data-perf=low]) .app:not(.focus-study) {
-    & .tab-pill { animation:glass-squish .38s ease-out; }
     & .tabbar .fab-btn { animation:fab-aura 3.2s ease-in-out infinite; }
     & .tabbar-wrap { transition:translate .3s ease; }
-    & .tab:active { scale:.92; }
-    & :is(.btn,.tab,.desk-capi,.room-lamp,.room-link,.chip) { transition:scale .26s cubic-bezier(.2,1.7,.4,1),transform .26s cubic-bezier(.2,1.4,.4,1); }
+    & .tab { transition:color .16s ease-out,background-color .16s ease-out; }
+    & .tab > svg { transition:transform .21s cubic-bezier(.22,.74,.2,1); }
+    & .tab[aria-current=page] > svg { transform:scale(1.06); }
+    & .tab:active > svg { transform:scale(.94); transition-duration:.08s; }
+    & :is(.btn,.desk-capi,.room-lamp,.room-link,.chip) { transition:scale .18s ease-out,transform .2s ease-out; }
     & :is(.btn,.desk-capi,.room-lamp,.room-link,.chip):active { scale:.96; }
     & .editorial .law-lab { background:linear-gradient(90deg,#ebbd72,#c18c5800) left bottom/100% 2px no-repeat; animation:shine-line .78s .2s backwards; }
-    & [data-route=article] .editorial { transform-origin:center calc(var(--article-origin,320px) - 160px); animation:page-zoom .36s ease-out; }
-    & :is(.contest-cover-header,.home-board .room-link,.home-board .home-guide,.home-board .continue-list) { animation:book-out .45s ease-out backwards; }
+    & [data-route=article] .editorial { transform-origin:center calc(var(--article-origin,320px) - 160px); animation:page-zoom .24s ease-out; }
     & .home-board .continue-item { transform:rotateY(-5deg); transition:transform .35s; }
     & .home-board .continue-item:is(:hover,:focus-visible) { transform:rotateY(0deg) translateY(-3px); }
     & :is(.mblank.ok,.mblank[data-filled]:not(.bad)) { animation:ring-wave .63s ease-out; }

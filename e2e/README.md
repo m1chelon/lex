@@ -19,6 +19,7 @@ instale as dependências de teste com `pip install "playwright>=1.51" reportlab`
 `playwright install chromium`. Se já houver um Chromium local, use a variável
 `CHROMIUM_PATH` com o caminho do executável.
 
+- `python e2e/navigation.py` alterna as abas em quadros consecutivos e verifica o foco, a posição do indicador, a rotação da tela, as opções do Calendário e o retorno ao catálogo. Repete as trocas com movimento reduzido e com o modo de desempenho.
 - `python e2e/continuity.py` confere uma rodada completa com revanche, restauração em perfil limpo, rascunhos em duas abas, nota líquida com toque duplo e entrega automática no fim do tempo. Aceita os filtros `blitz`, `backup`, `drafts`, `exam` e `expiry`.
 - `python e2e/modes.py` abre uma cópia limpa do perfil por modalidade. Confere a primeira correção e o avanço nos seis treinos. Nos simulados, marca uma resposta, avança e entrega antecipadamente nos três estilos e nos dois editais.
 - `python e2e/catalog.py` testa a pesquisa sem acentos e responde à primeira questão de cada curso até a correção.

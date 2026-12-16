@@ -53,7 +53,7 @@
   box-shadow: var(--liquid-rim), 0 3px 9px #090e2355;
   pointer-events: none;
 }
-.seg-thumb { top: 1px; bottom: 1px; }
+.selection-pill { position: absolute; inset: auto; transform-origin: top left; pointer-events: none; }
 .segmented button { color: var(--text-2); }
 .segmented button[aria-pressed='true'] { color: var(--text); }
 
@@ -83,12 +83,7 @@
 .tab > svg, .tab.fab .fab-btn svg { width: 21px; height: 21px; flex: none; }
 .tab-label { white-space: nowrap; }
 .tab[aria-current='page'] { color: var(--text); }
-.tab[aria-current='page'] > svg { stroke: currentColor; animation: tab-icon-settle .29s var(--ease) backwards; }
-@keyframes tab-icon-settle {
-  0% { transform: translateY(2px) scale(.88); }
-  65% { transform: translateY(-1px) scale(1.04); }
-}
-.tab-pill { border-radius: inherit; }
+.tab[aria-current='page'] > svg { stroke: currentColor; }
 .tab.fab { justify-content: center; color: var(--text); }
 .tab.fab .fab-btn {
   width: 36px;

@@ -275,10 +275,10 @@
   background: var(--bg-2);
 }
 
-.question-content { animation: question-arrive .24s var(--ease) backwards; }
+.question-content { animation: question-arrive .21s cubic-bezier(.22,.74,.2,1) backwards; }
 .question-content[data-blitz] { animation-duration: .14s; }
 .question-content:not([data-blitz]) .study-options > .opt,
-.memory-choices > .chip { animation: alternative-arrive .23s var(--ease) backwards; }
+.memory-choices > .chip { animation: alternative-arrive .18s ease-out backwards; }
 .question-content:not([data-blitz]) .study-options > .opt:nth-child(2),
 .memory-choices > .chip:nth-child(2) { animation-delay: .022s; }
 .question-content:not([data-blitz]) .study-options > .opt:nth-child(3),
@@ -294,7 +294,7 @@
 .study-layout .verdict { animation: verdict-arrive .3s var(--ease) backwards; }
 
 @keyframes question-arrive { from { opacity: .7; transform: translateY(5px); } }
-@keyframes alternative-arrive { from { opacity: .78; transform: translateY(4px); } }
+@keyframes alternative-arrive { from { opacity: .86; transform: translateY(2px); } }
 @keyframes answer-mark {
   0% { transform: scale(.93); }
   62% { transform: scale(1.065); }

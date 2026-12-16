@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, expect, it, vi } from 'vitest';
 import { lawsByRamo } from '../src/core/areas';
-import { ensureLaws, getLaw, getManifest } from '../src/data/corpus';
+import { coverage, ensureLaws, getLaw, getManifest } from '../src/data/corpus';
 import { db } from '../src/data/db';
-import { loadBranchCoverage } from '../src/learn/courseProgress';
+import { courseStats, loadBranchCoverage, loadCourseProgress, loadExamCoverage } from '../src/learn/courseProgress';
 import { markSeen } from '../src/learn/scheduler';
 
 afterAll(() => vi.unstubAllGlobals());
@@ -26,4 +26,19 @@ it('conta cada artigo estudado uma vez por matéria e inclui no total as leis ai
   expect(progress.get('Processual Penal')?.seen).toBe(1);
   expect(progress.get('Civil')?.seen).toBe(1);
   expect(progress.get('Eleitoral')?.seen).toBe(0);
+});
+
+it('mostra o mesmo avanço nas capas e nos detalhes dos dois editais', async () => {
+  vi.stubGlobal('fetch', async (url: string) => new Response(await readFile(new URL(`../public/${url}`, import.meta.url), 'utf8')));
+  await ensureLaws(['cp', 'cf', 'cpp']);
+  await db.kv.put({ key: 'readArticles', value: ['cp.293', 'cp.293', 'cp.312', 'cf.5'] });
+  await markSeen('literal:cp.312', { articleId: 'cp.312', dim: 'literal', type: 'cloze-multi' });
+  await markSeen('conceito:316', { conceptId: 'lex-caso-cp.316', dim: 'aplicacao', type: 'concept' });
+  const cards = await loadExamCoverage();
+  for (const area of ['tjsp', 'tjms'] as const) {
+    const { required } = coverage(area);
+    const stats = courseStats(await loadCourseProgress(area), required);
+    expect(cards[area]).toEqual({ seen: stats.seen, total: required.size });
+    expect(cards[area].seen).toBeGreaterThanOrEqual(4);
+  }
 });

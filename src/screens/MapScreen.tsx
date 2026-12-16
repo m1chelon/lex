@@ -9,9 +9,9 @@ import { getCareer, careerLabel, RANKS } from '../learn/career';
 import { Mascot } from '../ui/Mascot';
 import { Journey } from "../ui/Journey";
 import { MoodSheet, MoodWeek } from '../ui/Wellbeing';
-import { IClock, IFlame, IBrain, IGrowth, IPunch, IChevR, ICalendar } from '../ui/icons';
+import { IClock, IFlame, IBrain, IGrowth, IPunch, IChevR } from '../ui/icons';
 import { ForestGrid } from './Forest';
-import { SectionHeader, Segmented } from '../ui/primitives';
+import { Segmented } from '../ui/primitives';
 import { setSettings, useSettings } from '../ui/settings';
 import { ensureLaws, getLaw } from '../data/corpus';
 import { SOURCES } from '../core/sources';
@@ -22,7 +22,7 @@ import { Ring, Sheet, useLiveAsync } from '../ui/primitives';
 import { useAmbient } from '../ui/ambient';
 import { nav } from '../ui/nav';
 import { haptic } from '../ui/settings';
-import { IPlay, IBook, IInfo, IProgressChart } from '../ui/icons';
+import { IPlay, IBook, IInfo } from '../ui/icons';
 import { useCorpusVersion } from '../App';
 import { courseStats, loadArticleProgress } from '../learn/courseProgress';
 import { StudyMetrics } from '../ui/StudyMetrics';
@@ -49,8 +49,6 @@ export function MapScreen() {
   }, [area, tab]);
   return (
     <div className="stack tab-content">
-      <SectionHeader title="Progresso" icon={<span className="section-icon progress"><IProgressChart /></span>}
-        right={<button className="btn btn-quiet btn-sm" onClick={() => nav.push({ name: 'planner' })}><ICalendar size={17} /> Planner</button>} />
       <ProgressTop />
       <h2 className="title-m">Domínio da legislação</h2>
       <Segmented label="Ver progresso de" value={area} options={[{ id: 'geral', label: 'Todas as leis' }, { id: 'tjsp', label: 'TJSP' }, { id: 'tjms', label: 'TJMS' }]} onChange={(v) => setSettings({ area: v })} />

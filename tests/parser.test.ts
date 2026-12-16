@@ -91,6 +91,15 @@ describe('rótulos de artigo', () => {
 });
 
 describe('edital e verificação', () => {
+  it('reutiliza o sumário sem confundir disposições transitórias ou versões da mesma lei', () => {
+    const doc = parseLaw(htmlToBlocks(PLANALTO_LIKE), { lawId: 'cp', title: 'CP', short: 'CP', provenance: { sourceName: '', sourceUrl: '', retrievedAt: '', sha256: '', versionLabel: '', method: 'manual', parserVersion: '' } });
+    const req = { ...REQUIREMENTS[0], sel: [{ path: [{ kind: 'capitulo' as const, num: 'I' }] }] };
+    doc.headings = [{ id: 'cap', kind: 'capitulo', num: 'I', label: 'Capítulo I', title: 'Teste' }];
+    doc.articles = ['1', 'adct-1', '2'].map(n => ({ ...doc.articles[0], n, h: 'cap', id: 'cp.' + n }));
+    expect(resolveRequirement(doc, req).articles).toEqual(['cp.1', 'cp.2']);
+    const updated = { ...doc, headings: [{ ...doc.headings[0], num: 'II' }] };
+    expect(resolveRequirement(updated, req).articles).toEqual([]);
+  });
   it('resolve faixas e aponta lacunas', () => {
     const blocks = startAtFirstArticle(htmlToBlocks(PLANALTO_LIKE));
     const doc = parseLaw(blocks, { lawId: 'cp', title: 'CP', short: 'CP', provenance: { sourceName: '', sourceUrl: '', retrievedAt: '', sha256: '', versionLabel: '', method: 'manual', parserVersion: '' } });

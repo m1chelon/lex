@@ -43,7 +43,13 @@ function enter(route: Route): Route {
 
 export const nav = {
   get: () => s,
-  tab(t: Tab) { const order: Tab[] = ['home', 'calendar', 'direito', 'cursos', 'formacao', 'map', 'me']; s = { tab: t, stack: [], dir: order.indexOf(t) >= order.indexOf(s.tab) ? 1 : -1 }; emit(); },
+  tab(t: Tab) {
+    if (t === s.tab && !s.stack.length) return;
+    const order: Tab[] = ['home', 'calendar', 'direito', 'cursos', 'formacao', 'me'];
+    const index = (tab: Tab) => order.indexOf(tab === 'map' ? 'calendar' : tab);
+    s = { tab: t, stack: [], dir: index(t) >= index(s.tab) ? 1 : -1 };
+    emit();
+  },
   push(r: Route) { s = { ...s, stack: [...s.stack, enter(r)], dir: 1 }; emit(); },
   replace(r: Route) { s = { ...s, stack: [...s.stack.slice(0, -1), enter(r)], dir: 1 }; emit(); },
   back() { if (!s.stack.length) return; s = { ...s, stack: s.stack.slice(0, -1), dir: -1 }; emit(); },
