@@ -108,7 +108,9 @@ export async function requireCurrentSession(expected: SessionState | null) {
   }
   if (!current || current.id !== expected.id || current.index !== expected.index
     || current.results.length !== expected.results.length || current.startedAt !== expected.startedAt
-    || current.pausedAt !== expected.pausedAt || current.finishedAt !== expected.finishedAt) throw new SessionConflict();
+    || current.pausedAt !== expected.pausedAt || current.finishedAt !== expected.finishedAt
+    || current.items[current.index]?.key !== expected.items[expected.index]?.key
+    || JSON.stringify(current.draft ?? []) !== JSON.stringify(expected.draft ?? [])) throw new SessionConflict();
   return current;
 }
 
@@ -233,7 +235,8 @@ function caseItems(artId: string, seed: string, recent: RecentTopics): Exercise[
 export async function practiceHistory(cards: CardRow[]) {
   const recent = new RecentTopics(cards);
   try {
-    const rows = await db.reviews.where('at').above(Date.now() - 84 * 86400000).reverse().limit(1600).toArray();
+    const now = Date.now();
+    const rows = await db.reviews.where('at').between(now - 84 * 86400000, now, false, true).reverse().limit(1600).toArray();
     recent.learn(rows);
   } catch { /* A rodada ainda pode usar os cartões disponíveis. */ }
   return recent;
@@ -760,12 +763,7 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
     }
   }
   await db.transaction('rw', db.kv, async () => {
-    if (options) {
-      const current = await requireCurrentSession(options.expected);
-      if (options.replacement) {
-        if (JSON.stringify(current?.draft ?? []) !== JSON.stringify(options.expected.draft ?? [])) throw new SessionConflict();
-      }
-    }
+    if (options) await requireCurrentSession(options.expected);
     if (s.config.blitz) {
       const best = await kvGet<number>('blitzBest', 0);
       next.previousBlitzBest = Number.isInteger(best) && best >= 0 && best <= BLITZ_COUNT ? best : 0;
@@ -780,6 +778,15 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
     await db.kv.put({ key: 'session', value: options?.replacement ?? next });
   });
   return next;
+}
+
+// A questão pode ser a mesma em duas abas e já ter uma resposta parcial diferente.
+export async function saveSessionDraft(expected: SessionState, draft: string[]) {
+  await db.transaction('rw', db.kv, async () => {
+    const stored = await requireCurrentSession(expected);
+    if (!sessionInProgress(stored) || stored.pausedAt != null || stored.results.length > stored.index) throw new SessionConflict();
+    await db.kv.put({key:'session', value:{ ...stored, draft }});
+  });
 }
 
 export async function saveSession(s: SessionState | null, expected?: SessionState | null) {

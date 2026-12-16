@@ -4,7 +4,7 @@ import { ScoreCard } from '../ui/ScoreCard';
 import { historyKey, mergeScores, modeKey, streakMessage, type Score } from '../learn/highlights';
 import { fitWord, playSound } from '../ui/feedback';
 import { Award, ClockRing, ModeArt, Sparks, XPTokens } from '../ui/GameArt';
-import { dayKey } from '../learn/mood';
+import { recordReading } from '../learn/calendar';
 import { SOURCES } from '../core/sources';
 import { doctrineLabel, doctrineQuestion } from '../learn/doctrineCourses';
 import { reviewMarkId, setReviewMark } from '../learn/reviewQueue';
@@ -14,7 +14,7 @@ import { isDue, latestCardReview, regradeAsGuess } from '../learn/scheduler';
 import { sessionPoints } from '../learn/career';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { BLITZ_SECONDS, blitzDeadline, buildSession, canConsultStudySource, extendSession, finishSession, isStudyQuestion, loadSequence, loadSession, pendingSessionErrors, questionCheckpoint, requireCurrentSession, resumeSession, saveSession, SessionConflict, sessionDeadline, sessionInProgress, type SessionConfig, type SessionState } from '../learn/session';
+import { BLITZ_SECONDS, blitzDeadline, buildSession, canConsultStudySource, extendSession, finishSession, isStudyQuestion, loadSequence, loadSession, pendingSessionErrors, questionCheckpoint, requireCurrentSession, resumeSession, saveSession, saveSessionDraft, SessionConflict, sessionDeadline, sessionInProgress, type SessionConfig, type SessionState } from '../learn/session';
 import { contextChain, findTargets, shuffledOrderItems, type Exercise, type Seg } from '../learn/generators';
 import { GUIDED_MEMORY_SECONDS, savePlan, type Plan } from '../learn/plan';
 import { recordAnswer, markSeen } from '../learn/scheduler';
@@ -639,12 +639,18 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   }, [ex, s?.index, answer, readingPreview, s?.config.blitz]);
 
   const draftTimer = useRef<number>();
-  const pendingDraft = useRef<() => void>();
+  const pendingDraft = useRef<{ before: SessionState; draft: string[] }>();
+  const writingDraft = useRef<Promise<void>>();
   const flushDraft = useCallback(() => {
     window.clearTimeout(draftTimer.current);
-    const persist = pendingDraft.current;
+    const pending = pendingDraft.current;
     pendingDraft.current = undefined;
-    persist?.();
+    if (pending) {
+      writingDraft.current = saveSessionDraft(pending.before, pending.draft).catch(error => {
+        toast(error instanceof SessionConflict ? error.message : 'Não foi possível salvar o rascunho.');
+      });
+    }
+    return writingDraft.current;
   }, []);
   useEffect(() => {
     const saveWhenHidden = () => { if (document.hidden) flushDraft(); };
@@ -658,16 +664,11 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
   }, [flushDraft]);
   const updateDraft = useCallback((draft: string[]) => {
     if (!s || acting.current) return;
-    const { id, index, startedAt } = s;
+    const { id, index } = s;
     window.clearTimeout(draftTimer.current);
     setS((current) => current?.id === id && current.index === index ? { ...current, draft } : current);
-    const persist = () => void db.transaction('rw', db.kv, async () => {
-      const stored = (await db.kv.get('session'))?.value as SessionState | null;
-      if (stored?.id === id && stored.index === index && stored.startedAt === startedAt && !stored.finishedAt && !stored.pausedAt && stored.results.length <= index) {
-        await db.kv.put({ key: 'session', value: { ...stored, draft } });
-      }
-    }).catch(() => {});
-    pendingDraft.current = persist;
+    // Várias teclas podem chegar antes da gravação. Compare com o último valor enviado ao banco.
+    pendingDraft.current = { before: pendingDraft.current?.before ?? s, draft };
     if (s.items[index]?.kind === 'cloze-type') draftTimer.current = window.setTimeout(flushDraft, 250);
     else flushDraft();
   }, [s, flushDraft]);
@@ -697,6 +698,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const next: SessionState = { ...s, draft: undefined, questionMs: undefined, previewSecond: undefined, results: [...s.results, { key: ex.key, correct: a.correct, ms }] };
     let capiReaction: CapiReaction | undefined;
     try {
+      await flushDraft();
       reviewId.current = undefined;
       prevCard.current = undefined;
       await db.transaction('rw', db.cards, db.reviews, db.kv, async () => {
@@ -737,7 +739,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       reviewId.current = undefined;
       toast(error instanceof SessionConflict ? error.message : 'Não foi possível salvar a resposta. Tente de novo.');
     } finally { acting.current = false; }
-  }, [s, ex, answer, taskId]);
+  }, [s, ex, answer, taskId, flushDraft]);
 
   const advance = useCallback(async () => {
     if (!s || !ex || acting.current || (isStudyQuestion(ex) && !answer)) return;
@@ -759,9 +761,10 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
             await db.kv.put({ key: 'readArticles', value: [...new Set([...read, ex.articleId])] });
             const hit = getArticle(ex.articleId);
             if(hit){
-              const day=dayKey(),exam=s.config.area ?? 'geral';
-              const subject=s.config.focus.startsWith('topico:')?s.config.focus.slice(7).replace(/^\d+\.\s*/,''):SOURCES.find(l=>l.id===hit.law.id)?.ramo ?? hit.law.id;
-              await db.kv.put({key:['calendar.activity.read',day,exam,ex.articleId].join('.'),value:{day,exam,subject,title:articleTitle(hit.law.id,hit.art),track:'Lei seca',attempts:0,hits:0,retries:0,recovered:0,pages:[]}});
+              const {area,focus} = s.config;
+              const subject = focus.startsWith('topico:') ? focus.slice(7) : focus.startsWith('topic-law:')
+                ? focus.split(':').slice(2).join(':') : SOURCES.find(l=>l.id===hit.law.id)?.ramo ?? hit.law.id;
+              await recordReading(area ?? 'geral', ex.articleId, subject.replace(/^\d+\.\s*/,''), articleTitle(hit.law.id,hit.art));
             }
             for (const unit of hit?.art.units ?? []) for (const dim of new Set(findTargets(unit).map((target) => target.dim))) {
               const key = `L:${unit.id}:${dim}`;
@@ -798,6 +801,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     if (!s || s.finishedAt || acting.current) return;
     acting.current = true;
     try {
+      await flushDraft();
       setS(await finishSession(s, timedOut, { expected: s }));
       setAnswer(null);
     } catch (error) {
@@ -805,7 +809,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     } finally {
       acting.current = false;
     }
-  }, [s]);
+  }, [s, flushDraft]);
   useEffect(() => { if (timeExpired) void end(true); }, [timeExpired, end]);
 
   useEffect(() => {
@@ -848,6 +852,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     try {
       if (s && !s.finishedAt) {
         const pausedAt = Date.now();
+        await flushDraft();
         await saveSession({ ...s, pausedAt, questionMs: Math.max(0, pausedAt - shownAt.current),
           previewSecond: previewKey ? previewSecond : undefined }, s);
         scheduleSync(0);

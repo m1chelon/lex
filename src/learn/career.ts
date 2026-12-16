@@ -31,7 +31,7 @@ export const careerLabel = (c: Career) => (c.sub ? `${c.name} ${c.sub}` : c.name
 export async function getCareer(): Promise<Career> {
   let xp = 0;
   // resposta certa mas lenta (nota "difícil" = 2) vale metade
-  await db.reviews.each((r) => { if (r.correct) xp += xpFor(r.type, r.rating === 2); }).catch(() => {});
+  await db.reviews.where('at').belowOrEqual(Date.now()).each((r) => { if (r.correct) xp += xpFor(r.type, r.rating === 2); }).catch(() => {});
   return careerFor(xp);
 }
 
@@ -42,7 +42,7 @@ export async function sessionPoints(s: Pick<SessionState, 'items' | 'results'>) 
   const reviews = await db.reviews.bulkGet(hits.map(r => r.reviewId ?? -1));
   const gained = hits.reduce((sum, hit, i) => {
     const review = reviews[i];
-    if (review?.correct && review.cardId === hit.key) return sum + xpFor(review.type, review.rating === 2);
+    if (review?.correct && review.cardId === hit.key && review.at <= Date.now()) return sum + xpFor(review.type, review.rating === 2);
     // Sessões de versões anteriores não registravam o identificador da revisão.
     return sum + (hit.reviewId == null ? xpFor(s.items.find(it => it.key === hit.key)?.kind ?? '') : 0);
   }, 0);

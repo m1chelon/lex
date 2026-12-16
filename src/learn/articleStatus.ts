@@ -31,8 +31,9 @@ export async function historyArticleStatus(articleIds: string[]): Promise<Map<st
   const latest = new Map<string, Map<string, { at: number; correct: boolean }>>();
   try {
     const rows = await db.reviews.where('articleId').anyOf(articleIds).toArray();
+    const now = Date.now();
     for (const r of rows) {
-      if (!r.articleId) continue;
+      if (!r.articleId || r.at > now) continue;
       const byCard = latest.get(r.articleId) ?? new Map();
       const prev = byCard.get(r.cardId);
       if (!prev || prev.at <= r.at) byCard.set(r.cardId, { at: r.at, correct: r.correct });
