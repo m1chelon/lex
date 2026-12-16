@@ -4,7 +4,7 @@ import { TjmsContent } from "./TjmsContent";
 import { liveQuery } from 'dexie';
 import { CatalogCard, CatalogSearch, Library } from '../ui/Catalog';
 import { fold } from '../learn/text';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { areaLaws, getArea } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getManifest } from '../data/corpus';
@@ -21,11 +21,11 @@ import { PageHeader, SectionHeader, toast, useAsync } from '../ui/primitives';
 import { haptic, setSettings } from '../ui/settings';
 import { IStudy, IBrain, IColumns, IClipboard, IProgressChart, ICalendar, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
 import { useCorpusVersion } from '../App';
-import { StudyMetrics } from '../ui/StudyMetrics';
+import { coveragePercent, StudyMetrics } from '../ui/StudyMetrics';
 import { editalSubject } from '../content/editalBasico';
 import { EditalSubjectCard } from './EditalSubject';
 
-export function ConcursosScreen() {
+export function ConcursosScreen({ active }: { active: boolean }) {
   const version = useCorpusVersion();
   const plan = usePlan();
   const [query, setQuery] = useState('');
@@ -37,9 +37,10 @@ export function ConcursosScreen() {
   const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms' | 'tjdft', { seen: number; total: number }>>>({});
   useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms'), ...areaLaws('tjdft')])]); }, []);
   useEffect(() => {
+    if (!active) return;
     const sub = liveQuery(loadExamCoverage).subscribe({ next: setCoverage, error: () => {} });
     return () => sub.unsubscribe();
-  }, [version]);
+  }, [active, version]);
   return (
     <div className="stack tab-content">
       <SectionHeader title="Concursos" description="Escolha o edital do seu concurso: o treino segue as leis que ele cobra." icon={<span className="section-icon contests"><ModeArt mode="hammer" /></span>}
@@ -52,8 +53,8 @@ export function ConcursosScreen() {
             active={plan?.scope.kind === 'curso' && plan.scope.area === id}
             icon={<Flag area={id} width={26} rounded={4} wave />}
             seen={progress?.seen} total={progress?.total}
-            subtitle={progress?.total && progress.seen ? Math.round(progress.seen / progress.total * 100) + '% da legislação praticada' : courseTopics(id).length + ' disciplinas de legislação'}
-            onOpen={() => { void ensureLaws(areaLaws(id)); nav.push({ name: 'curso', id }); }} />;
+            subtitle={progress?.total ? coveragePercent(progress.seen, progress.total) + ' da legislação praticada' : courseTopics(id).length + ' disciplinas de legislação'}
+            onOpen={() => nav.push({ name: 'curso', id })} />;
         })}
         {showGeneral && <CatalogCard kind="geral" title="Sem edital" subtitle="Escolha uma lei ou matéria"
           icon={<Flag area="geral" width={26} rounded={4} wave />}
@@ -101,18 +102,34 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
     return () => { active = false; };
   }, [id]);
   useEffect(() => {
+    if (!active || trilha !== 'lei' || loading) return;
     const subscription = liveQuery(() => loadCourseProgress(id)).subscribe({
       next: (data) => { setProgress(data); setStatsError(false); },
       error: (error) => { console.error(error); setStatsError(true); },
     });
     return () => subscription.unsubscribe();
-  }, [id, version, Math.floor(now.getTime() / 60_000)]);
-  const stats = progress ? courseStats(progress, cov.required) : null;
-  const queues = {
+  }, [id, active, loading, trilha, version, Math.floor(now.getTime() / 60_000)]);
+  const stats = useMemo(() => progress ? courseStats(progress, cov.required) : null, [progress, cov]);
+  const queues = useMemo(() => ({
     review: practiceArticles(stats?.articles ?? [], 'review'),
     errors: practiceArticles(stats?.articles ?? [], 'errors'),
     memory: practiceArticles(stats?.articles ?? [], 'memory'),
-  };
+  }), [stats]);
+  // Filtrar a lista ou abrir um checklist não deve recalcular o edital inteiro.
+  const byTopic = useMemo(() => {
+    const groups = new Map<string, Set<string>>();
+    for (const item of cov.items) {
+      const ids = groups.get(item.req.topico) ?? new Set<string>();
+      item.articles.forEach(article => ids.add(article));
+      groups.set(item.req.topico, ids);
+    }
+    return new Map([...groups].map(([topic, ids]) => {
+      const subject = progress && courseStats(progress, ids);
+      const reviewCount = subject?.articles.reduce((count, entry) =>
+        count + Number(!!(entry.due.length || entry.errors.length)), 0) ?? 0;
+      return [topic, { total: ids.size, subject, reviewCount }];
+    }));
+  }, [cov, progress]);
   const activity = chosen ?? (queues.review.length ? 'review' : queues.errors.length ? 'errors' : 'memory');
   const selected = queues[activity];
   const train = (topico?: string, law?: string) => { haptic('ok'); nav.push({ name: 'jogar', scope: { kind: 'curso', area: id, topico, law }, mode: 'memorizar' }); };
@@ -135,7 +152,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
   const openLaw = async (law: string) => {
     if (!getLaw(law)) await ensureLaws([law]);
     if (!getLaw(law)) { toast('Norma indisponível neste aparelho'); return; }
-    nav.push({ name: 'law', id: law });
+    nav.push({ name: 'law', id: law, area: id });
   };
   const studied = stats?.seen ?? 0;
   const count = cov.required.size;
@@ -192,10 +209,10 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
               <div><strong>{stats.firm}</strong><span>Literalidade firme</span></div>
             </div>
             <div className="contest-coverage">
-              <label htmlFor="contest-coverage">{studied.toLocaleString('pt-BR')} de {count.toLocaleString('pt-BR')} artigos estudados</label>
+              <label htmlFor="contest-coverage"><strong>{coveragePercent(studied, count)}</strong> · {studied.toLocaleString('pt-BR')} de {count.toLocaleString('pt-BR')} artigos estudados</label>
               <progress id="contest-coverage" value={studied} max={Math.max(1, count)} />
               {available > 0 && <p className="xsmall muted">{available} {available === 1 ? 'norma indisponível no aparelho' : 'normas indisponíveis no aparelho'}</p>}
-              <p className="xsmall muted">Inclui seu histórico nos artigos disponíveis deste edital.</p>
+              <p className="xsmall muted">Só contam as leituras guiadas e as questões feitas neste concurso.</p>
             </div>
           </>
         )}
@@ -265,15 +282,14 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
         {!subjects.length && <p role="status">Nenhuma disciplina encontrada neste edital.</p>}
         {subjects.map((d, index) => {
           const title = topicoLabel(d.topico);
-          const articles = new Set(cov.items.filter((i) => i.req.topico === d.topico).flatMap((i) => i.articles));
           const hasPractice = d.laws.length > 0;
-          const subject = hasPractice && progress ? courseStats(progress, articles) : null;
-          const pct = articles.size ? (subject?.seen ?? 0) / articles.size : 0;
+          const { total = 0, subject, reviewCount = 0 } = byTopic.get(d.topico) ?? {};
+          const pct = total ? (subject?.seen ?? 0) / total : 0;
           const activeChecklist = checklist?.topico === d.topico ? checklist : undefined;
-          const pending = subject?.articles.filter((entry) => !entry.seen) ?? [];
-          const toReview = subject?.articles.filter((entry) => entry.due.length || entry.errors.length) ?? [];
-          const rows = activeChecklist?.filter === 'pending' ? pending
-            : activeChecklist?.filter === 'review' ? toReview : subject?.articles.filter((entry) => entry.seen) ?? [];
+          const pendingCount = total - (subject?.seen ?? 0);
+          const rows = activeChecklist && subject ? subject.articles.filter(entry =>
+            activeChecklist.filter === 'pending' ? !entry.seen
+              : activeChecklist.filter === 'review' ? entry.due.length || entry.errors.length : entry.seen) : [];
           const openChecklist = (filter: NonNullable<typeof checklist>['filter']) => setChecklist(
             activeChecklist?.filter === filter ? undefined : { topico: d.topico, filter, limit: 8 },
           );
@@ -281,7 +297,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
           if (linked) return (
             <Fragment key={d.topico}>
               {subjects[index - 1]?.bloco !== d.bloco && <h3 className="contest-block-title">{COURSE_BLOCKS[d.bloco] ?? d.bloco}</h3>}
-              <EditalSubjectCard area={id} subject={linked} />
+              <EditalSubjectCard active={active} area={id} subject={linked} />
             </Fragment>
           );
           return (
@@ -292,18 +308,18 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
                 <SubjectGlyph title={title} law={d.laws[0]} />
                 <div className="grow">
                   <h4 className="title-s">{title}</h4>
-                  <p className="xsmall muted">{hasPractice ? `${subject?.seen ?? 0} de ${articles.size.toLocaleString('pt-BR')} artigos estudados` : 'Ainda sem exercícios no LEX'}</p>
+                  <p className="xsmall muted">{hasPractice ? `${subject?.seen ?? 0} de ${total.toLocaleString('pt-BR')} artigos estudados` : 'Ainda sem exercícios no LEX'}</p>
                   {d.topico === 'Atualidades — item 2' && <p className="xsmall muted">Estatuto da Pessoa com Deficiência. Notícias ainda sem treino.</p>}
                 </div>
-                {hasPractice && <button className="btn btn-sm btn-primary" aria-label={`Treinar ${title}`} disabled={!articles.size} onClick={() => train(d.topico)}><IPlay size={14} /> Treinar</button>}
+                {hasPractice && <button className="btn btn-sm btn-primary" aria-label={`Treinar ${title}`} disabled={!total} onClick={() => train(d.topico)}><IPlay size={14} /> Treinar</button>}
               </div>
               {hasPractice && <progress aria-label={`Cobertura de ${title}`} value={pct} />}
               {subject && <>
-                {subject.seen > 0 && <StudyMetrics seen={subject.seen} total={articles.size} correct={subject.firstCorrect} attempts={subject.firstTotal} label="Cobertura da disciplina" />}
+                <StudyMetrics seen={subject.seen} total={total} correct={subject.firstCorrect} attempts={subject.firstTotal} label="Cobertura da disciplina" />
                 <div className="chips" role="group" aria-label={`Checklist de ${topicoLabel(d.topico)}`}>
-                  <button className="chip" aria-pressed={activeChecklist?.filter === 'pending'} onClick={() => openChecklist('pending')}>{subject.seen ? `Pendentes ${pending.length}` : `Ver ${pending.length} artigos`}</button>
+                  <button className="chip" aria-pressed={activeChecklist?.filter === 'pending'} onClick={() => openChecklist('pending')}>{subject.seen ? `Pendentes ${pendingCount}` : `Ver ${pendingCount} artigos`}</button>
                   {subject.seen > 0 && <button className="chip" aria-pressed={activeChecklist?.filter === 'seen'} onClick={() => openChecklist('seen')}>Praticados {subject.seen}</button>}
-                  {toReview.length > 0 && <button className="chip" aria-pressed={activeChecklist?.filter === 'review'} onClick={() => openChecklist('review')}>A revisar {toReview.length}</button>}
+                  {reviewCount > 0 && <button className="chip" aria-pressed={activeChecklist?.filter === 'review'} onClick={() => openChecklist('review')}>A revisar {reviewCount}</button>}
                 </div>
                 {activeChecklist && <div className="stack contest-checklist">
                   {rows.length ? <>
@@ -315,7 +331,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
                     } })}><IPlay size={16} /> {activeChecklist.filter === 'pending' ? 'Treinar artigos pendentes' : 'Revisar esta disciplina'}</button>}
                     <div className="list">{rows.slice(0, activeChecklist.limit).map((entry) => {
                       const hit = getArticle(entry.id);
-                      return <button className="list-item" key={entry.id} onClick={() => nav.push({ name: 'article', id: entry.id })}>
+                      return <button className="list-item" key={entry.id} onClick={() => nav.push({ name: 'article', id: entry.id, area: id })}>
                         <span className="grow">{hit ? articleTitle(hit.law.id, hit.art) : entry.id}</span><IChevR size={16} />
                       </button>;
                     })}</div>

@@ -305,7 +305,7 @@ function SimuladoResult({ s }: { s: Simulado }) {
   const review = (items: typeof errors, title: string, focus = 'auto') => {
     if (!items.length) return;
     nav.push({ name: 'session', retryItems: items, config: {
-      area: s.area, focus, mode: 'memorizar', minutes: 0, activity: 'retry', title,
+      area: s.edital ?? s.area ?? 'geral', focus, mode: 'memorizar', minutes: 0, activity: 'retry', title,
     } });
   };
   const practiceSubject = (topic: string) => {

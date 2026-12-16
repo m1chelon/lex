@@ -35,6 +35,7 @@ export interface CardRow {
 export interface ReviewRow {
   id?: number;
   cardId: string;
+  conceptId?: string;
   articleId?: string;
   unitId?: string;
   dim: Dim;
@@ -88,6 +89,10 @@ class LexDB extends Dexie {
       await kv.filter(row => isStudyHistory(row.key)).delete();
       const planner = await kv.get('studyPlanner');
       if (planner) await kv.put({...planner,value:freshPlanner(planner.value)});
+    });
+    // Índices aditivos. Os registros sem origem continuam no histórico geral.
+    this.version(3).stores({
+      reviews: '++id, cardId, articleId, unitId, dim, at, [exam+at], [exam+cardId]',
     });
   }
 }

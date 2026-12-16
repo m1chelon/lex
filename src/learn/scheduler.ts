@@ -39,19 +39,26 @@ export function gradeFor(correct: boolean, ms: number, expectedMs: number, stage
   return Rating.Good;
 }
 
-export async function ensureCard(id: string, base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>): Promise<CardRow> {
+type CardBase = Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>;
+
+function emptyRow(id: string, base: CardBase, now = new Date()): CardRow {
+  return { id, ...base, fsrs: newCard(now), createdAt: +now, correct: 0, wrong: 0, stage: 0 };
+}
+
+export async function ensureCard(id: string, base: CardBase): Promise<CardRow> {
   const have = await db.cards.get(id);
   if (have) return have;
-  const row: CardRow = { id, ...base, fsrs: newCard(), createdAt: Date.now(), correct: 0, wrong: 0, stage: 0 };
+  const row = emptyRow(id, base);
   await db.cards.put(row);
   return row;
 }
 
 /** Registra resposta: atualiza FSRS, degrau de progressão, histórico e calibração. */
-export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'tjdft'|'geral'; subject?:string; cardId: string; base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; alternatives?: string[]; stageDelta?: number }) {
+export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'tjdft'|'geral'; subject?:string; cardId: string; base: CardBase; correct: boolean; ms: number; expectedMs: number; mode: string; type: string; given?: string; expected?: string; target?: string; alternatives?: string[]; stageDelta?: number }) {
   return db.transaction('rw', db.cards, db.reviews, db.kv, async () => {
     const now = new Date();
-    const row = await ensureCard(opts.cardId, opts.base);
+    // O primeiro registro já pode ser gravado com o resultado da tentativa.
+    const row = await db.cards.get(opts.cardId) ?? emptyRow(opts.cardId, opts.base, now);
     const predicted = retrievability(row.fsrs, now);
     const grade = gradeFor(opts.correct, opts.ms, opts.expectedMs, row.stage);
     const next = engine.next(row.fsrs, now, grade);
@@ -62,7 +69,13 @@ export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'tjdft'|'geral';
       updated.lastBlanks = opts.correct ? answers?.split(' | ').filter(text => text.length <= 40).slice(0, 3) : undefined;
     }
     await db.cards.put(updated);
-    const reviewId = await db.reviews.add({ exam:opts.exam, subject:opts.subject, repeated:row.correct+row.wrong>0, cardId: row.id, articleId: row.articleId, unitId: row.unitId, dim: row.dim, type: opts.type, correct: opts.correct, rating: grade, at: now.getTime(), ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected, target: opts.target, alternatives: opts.alternatives });
+    const reviewId = await db.reviews.add({
+      exam: opts.exam, subject: opts.subject, cardId: row.id, conceptId: opts.base.conceptId ?? row.conceptId,
+      articleId: opts.base.articleId ?? row.articleId, unitId: opts.base.unitId ?? row.unitId,
+      dim: opts.base.dim, type: opts.type, correct: opts.correct, rating: grade, at: +now,
+      ms: opts.ms, mode: opts.mode, given: opts.given, expected: opts.expected,
+      target: opts.target, alternatives: opts.alternatives,
+    });
     // calibração: compara retenção prevista e acerto real nas revisões
     if (row.fsrs.state !== State.New) {
       const previous = readCalibration((await db.kv.get('calib'))?.value);
@@ -79,7 +92,26 @@ export async function recordAnswer(opts: { exam?: 'tjms'|'tjsp'|'tjdft'|'geral';
   });
 }
 
-export async function markSeen(id: string, base: Omit<CardRow, 'id' | 'fsrs' | 'createdAt' | 'correct' | 'wrong' | 'stage'>) {
+// Uma leitura longa pode abranger centenas de dispositivos. Uma consulta e
+// uma escrita em lote mantêm a transação curta e preservam os cartões antigos.
+export async function markReading(cards: { id: string; articleId: string; unitId: string; dim: Dim }[]) {
+  if (!cards.length) return;
+  await db.transaction('rw', db.cards, async () => {
+    const stored = await db.cards.bulkGet(cards.map(card => card.id));
+    const changes: CardRow[] = [];
+    const now = new Date();
+    cards.forEach((base, index) => {
+      const previous = stored[index];
+      if (previous && previous.stage >= 1) return;
+      changes.push(previous ? { ...previous, stage: 1 } : {
+        ...base, type: 'read', fsrs: newCard(now), createdAt: +now, correct: 0, wrong: 0, stage: 1,
+      });
+    });
+    if (changes.length) await db.cards.bulkPut(changes);
+  });
+}
+
+export async function markSeen(id: string, base: CardBase) {
   await ensureCard(id, base);
 }
 

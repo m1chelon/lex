@@ -2,6 +2,8 @@
 // Cada regra monta, a cada vez, uma frase nova a partir de bancos de palavras, com lacuna ou
 // alternativas e a explicação da regra. A chave do cartão (G:regra:semente) permite reproduzir o
 // mesmo exercício na revisão espaçada; o desempenho por regra decide o que volta com mais frequência.
+import type { AreaId } from '../core/areas';
+import { isExam, examCards } from './examHistory';
 import { db } from '../data/db';
 import type { Exercise } from './generators';
 import { isDue } from './scheduler';
@@ -476,8 +478,10 @@ export function grammarExercise(key: string): Exercise | null {
 export const isGrammarKey = (key: string) => key.startsWith('G:');
 
 /** Desempenho por regra: base da escolha das próximas questões e do painel por tema. */
-export async function grammarStats() {
-  const reviews = await db.reviews.where('cardId').startsWith('G:').toArray();
+export async function grammarStats(area?: AreaId) {
+  const reviews = isExam(area)
+    ? await db.reviews.where('[exam+cardId]').between([area, 'G:'], [area, 'G:\uffff']).toArray()
+    : await db.reviews.where('cardId').startsWith('G:').toArray();
   const now = Date.now();
   const byRule = new Map<string, { right: number; wrong: number; last?: boolean }>();
   for (const row of reviews.sort((a, b) => a.at - b.at)) {
@@ -494,7 +498,7 @@ export async function grammarStats() {
     const wrong = rules.reduce((n, rule) => n + (byRule.get(rule.id)?.wrong ?? 0), 0);
     return { ...topic, rules: rules.length, right, wrong, weakest: rules.filter((rule) => byRule.get(rule.id)?.last === false).map((rule) => rule.title) };
   });
-  return { byRule, topics };
+  return { byRule, topics, reviews };
 }
 
 export const GRAMMAR_BATCH = 12;
@@ -503,11 +507,12 @@ export const GRAMMAR_BATCH = 12;
  * Monta uma rodada: primeiro as revisões vencidas e os erros recentes (mesma frase, para fixar),
  * depois regras novas ou com pior desempenho, alternando os temas.
  */
-export async function buildGrammarSession(topic: GramTopic | undefined, seed: string, size = GRAMMAR_BATCH, recent: Exercise[] = []): Promise<Exercise[]> {
+export async function buildGrammarSession(topic: GramTopic | undefined, seed: string, size = GRAMMAR_BATCH, recent: Exercise[] = [], area?: AreaId): Promise<Exercise[]> {
   const random = rng(`gramatica:${seed}`);
   const rules = GRAM_RULES.filter((rule) => !topic || rule.topic === topic);
   const allowed = new Set(rules.map(({ id }) => id));
-  const [cards, { byRule }] = await Promise.all([db.cards.where('id').startsWith('G:').toArray(), grammarStats()]);
+  const { byRule, reviews } = await grammarStats(area);
+  const cards = isExam(area) ? [...examCards(reviews.filter(r => r.at <= Date.now())).values()] : await db.cards.where('id').startsWith('G:').toArray();
   const now = new Date();
   const items: Exercise[] = [];
   const used = new Set<string>();
@@ -525,7 +530,7 @@ export async function buildGrammarSession(topic: GramTopic | undefined, seed: st
   };
   // Revisões vencidas e erros mais recentes (até metade da rodada).
   const latest = new Map<string, boolean>();
-  for (const row of await db.reviews.where('cardId').startsWith('G:').sortBy('at')) {
+  for (const row of reviews) {
     if (row.at <= +now) latest.set(row.cardId, row.correct);
   }
   const retry = [...cards.filter((card) => isDue(card.fsrs, now)).map(({ id }) => id), ...[...latest].filter(([, ok]) => !ok).map(([id]) => id)];

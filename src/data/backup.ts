@@ -37,7 +37,7 @@ function parseBackup(value: unknown) {
     if (typeof row.cardId !== 'string' || typeof row.correct !== 'boolean' || typeof row.type !== 'string' || ![row.at, row.ms, row.rating].every(Number.isFinite)) throw new Error('Revisão inválida');
     if ((row.exam != null && !['tjms','tjsp','tjdft','geral'].includes(String(row.exam)))
       || (row.alternatives != null && (!Array.isArray(row.alternatives) || !row.alternatives.every(value => typeof value === 'string')))
-      || [row.exam, row.articleId, row.subject, row.unitId, row.given, row.expected, row.target, row.mode].some(v => v != null && typeof v !== 'string')
+      || [row.exam, row.articleId, row.conceptId, row.subject, row.unitId, row.given, row.expected, row.target, row.mode].some(v => v != null && typeof v !== 'string')
       || Number(row.ms) < 0 || !Number.isFinite(+new Date(Number(row.at)))) throw new Error('Revisão inválida');
     return row as unknown as ReviewRow;
   });
@@ -66,7 +66,7 @@ function parseBackup(value: unknown) {
     plan: isPlan(value.plan) ? value.plan : null, settings: object(value.settings) ? value.settings as Partial<Settings> : {} };
 }
 
-const reviewFingerprint = (r: ReviewRow) => JSON.stringify([r.cardId, r.at, r.correct, r.mode, r.type, r.ms, r.given, r.expected]);
+const reviewFingerprint = (r: ReviewRow) => JSON.stringify([r.exam ?? 'geral', r.cardId, r.at, r.correct, r.mode, r.type, r.ms, r.given, r.expected]);
 
 /** Mantém o histórico dos dois aparelhos e escolhe o cartão mais recente em caso de conflito. */
 export async function importBackup(f: Pick<File, 'text'>, source: 'file' | 'cloud' = 'file') {

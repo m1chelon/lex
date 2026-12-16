@@ -38,17 +38,19 @@ async function history(){
   const records=(await db.kv.where('key').startsWith('calendar.activity.').toArray()).map(r=>readActivity(r.key,r.value)).filter((r):r is Activity=>r!==null);
   const grouped=new Map<string,Activity>();
   const seen=new Set<string>();
+  const topics = new Map(exams.map(exam => [exam, courseTopics(exam)]));
   for(const r of await db.reviews.where('at').belowOrEqual(Date.now()).toArray()){
     const exam=r.exam ?? 'geral', law=r.articleId?.split('.')[0];
-    const topic=exam==='geral'?undefined:courseTopics(exam).find(t=>law && t.laws.includes(law));
+    const topic=exam==='geral'?undefined:topics.get(exam)?.find(t=>law && t.laws.includes(law));
     const course = r.cardId.startsWith('G:') ? 'Língua Portuguesa' : r.cardId.startsWith('D:') ? doctrineLabel(r.cardId.split(':')[1]) : undefined;
     const subject=topicoLabel(r.subject || course || topic?.topico || SOURCES.find(s=>s.id===law)?.ramo || 'Estudo geral');
     const day=dayKey(new Date(r.at)),track=r.mode==='simulado'?'Simulado':course || r.type==='doctrine'?'Conteúdo':'Lei seca';
     const key=JSON.stringify([day,exam,subject,track]);
     const item=grouped.get(key) ?? {day,exam,subject,title:subject,track,attempts:0,hits:0,retries:0,recovered:0,pages:[]};
-    if(r.repeated ?? seen.has(r.cardId)){item.retries++;item.recovered+=Number(r.correct);}
+    const attemptKey = exam + ':' + r.cardId;
+    if(seen.has(attemptKey)){item.retries++;item.recovered+=Number(r.correct);}
     else {item.attempts++;item.hits+=Number(r.correct);}
-    seen.add(r.cardId);grouped.set(key,item);
+    seen.add(attemptKey);grouped.set(key,item);
   }
   return records.concat([...grouped.values()]);
 }

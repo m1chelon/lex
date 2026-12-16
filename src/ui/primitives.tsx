@@ -135,11 +135,12 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): T | undefine
 }
 
 /** Atualiza as consultas de progresso quando o IndexedDB muda, inclusive em outra aba. */
-export function useLiveAsync<T>(fn: () => Promise<T>, deps: unknown[]): T | undefined {
+export function useLiveAsync<T>(fn: () => Promise<T>, deps: unknown[], active = true): T | undefined {
   const [value, setValue] = useState<T>();
   useEffect(() => {
+    if (!active) return;
     const subscription = liveQuery(fn).subscribe({ next: setValue, error: () => setValue(undefined) });
     return () => subscription.unsubscribe();
-  }, deps);
+  }, [...deps, active]);
   return value;
 }

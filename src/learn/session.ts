@@ -1,3 +1,4 @@
+import { timeSlice } from './yield';
 import { historyKey, saveScore, type Score } from './highlights';
 // Montagem de sessões: escopo (área/edital/lei/ramo), ordem, modo e modo infinito.
 import { scheduleSync } from '../data/cloudSync';
@@ -17,7 +18,8 @@ import type { Concept, Ref } from '../content/types';
 import type { Ramo } from '../core/sources';
 import { getSettings } from '../ui/settings';
 import { buildPairDrill } from './pairDrills';
-import { latestReviews, reviewQueue } from './reviewQueue';
+import { isExam, readArticlesFor, studyCards } from './examHistory';
+import { latestReviews, reviewHistory, reviewQueue } from './reviewQueue';
 import { buildGrammarSession, grammarExercise, type GramTopic } from './gramatica';
 import { buildDoctrineSession, doctrineExercise, doctrinePlannerGroups, isCurrentDoctrineQuestion, type DoctrineScope } from './doctrineCourses';
 import { dayKey } from './mood';
@@ -232,11 +234,15 @@ function caseItems(artId: string, seed: string, recent: RecentTopics): Exercise[
     });
 }
 
-export async function practiceHistory(cards: CardRow[]) {
+export async function practiceHistory(cards: CardRow[], area?: AreaId) {
   const recent = new RecentTopics(cards);
   try {
     const now = Date.now();
-    const rows = await db.reviews.where('at').between(now - 84 * 86400000, now, false, true).reverse().limit(1600).toArray();
+    const since = now - 84 * 86400000;
+    const history = isExam(area)
+      ? db.reviews.where('[exam+at]').between([area, since], [area, now], false, true)
+      : db.reviews.where('at').between(since, now, false, true);
+    const rows = await history.reverse().limit(1600).toArray();
     recent.learn(rows);
   } catch { /* A rodada ainda pode usar os cartões disponíveis. */ }
   return recent;
@@ -249,15 +255,15 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
   const linear = (cfg.order ?? DEFAULT_ARTICLE_ORDER) === 'linear';
   const mix = cfg.mode === 'provar' ? (cfg.mix ?? getSettings().provarMix) : cfg.mode === 'casos' ? 'casos' : 'literal';
   let all: CardRow[] = [];
-  try { all = await db.cards.toArray(); } catch { all = []; }
+  try { all = await studyCards(cfg.area); } catch { all = []; }
   const byKey = new Map(all.map((c) => [c.id, c]));
   const seed = `${state.seed}:${state.cursor}`;
   const items: Exercise[] = [];
-  const recent = await practiceHistory(all);
+  const recent = await practiceHistory(all, cfg.area);
   state.items.slice(-8).forEach(item => recent.remember(item));
   const practiced = new Set(cfg.sequenceSkip);
   const backfillEnd = cfg.backfillThrough ? articles.indexOf(cfg.backfillThrough) : -1;
-  const covered = backfillEnd >= 0 ? await practicedUnits(cfg.mode, articles.slice(0, backfillEnd + 1)) : new Set<string>();
+  const covered = backfillEnd >= 0 ? await practicedUnits(cfg, articles.slice(0, backfillEnd + 1)) : new Set<string>();
   const excluded = new Set(state.items.slice(Math.max(0, state.index - (repeat ? 0 : 2))).map((item) => item.key));
   let spent = 0, cursor = state.cursor ?? 0;
   const push = (e: Exercise) => {
@@ -273,11 +279,11 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
   const articlesInScope = new Set(articles);
   const conceptsInScope = cfg.mode === 'aprender' ? [] : (cfg.mode === 'casos' ? CASE_BANK : CONCEPTS).filter((c) => conceptInScope(c, cfg, lawsInScope, articlesInScope));
   const conceptIds = new Set(conceptsInScope.map((c) => c.id));
-  const readArts = new Set(await kvGet<string[]>('readArticles', []));
-  const termsSeen = new Set(await kvGet<string[]>('termsIntroduced', []));
+  const readArts = cfg.mode === 'aprender' ? await readArticlesFor(cfg.area) : new Set<string>();
+  const termsSeen = new Set(cfg.mode === 'aprender' ? await kvGet<string[]>('termsIntroduced', []) : []);
 
   if (cursor === 0 && cfg.practiceCardIds?.length) {
-    const latest = cfg.revenge ? await latestReviews() : null;
+    const latest = cfg.revenge ? await latestReviews(cfg.area) : null;
     for (const id of cfg.practiceCardIds) {
       const card = byKey.get(id);
       const review = latest?.get(id);
@@ -310,18 +316,23 @@ async function nextBatch(state: SessionState, budgetSec: number, repeat = false)
     }
   }
 
+  const yieldIfBusy = timeSlice();
   while (cursor < articles.length) {
     if (spent >= budgetSec) break;
+    await yieldIfBusy();
     const artId = articles[cursor++];
     if (cfg.mode === 'aprender') {
       const hit = getArticle(artId);
-      if (!hit || !provisionUnits(hit.art).length) continue;
+      if (!hit) continue;
       const units = provisionUnits(hit.art);
-      const checks = units.map(u => {
-        const question = buildMemory(hit.law, hit.art, u, 1, seed, true, recent);
+      if (!units.length) continue;
+      const checks = [];
+      for (const unit of units) {
+        if (units.length > 8) await yieldIfBusy();
+        const question = buildMemory(hit.law, hit.art, unit, 1, seed, true, recent);
         if (question) recent.remember(question);
-        return question;
-      });
+        checks.push(question);
+      }
       if (!readArts.has(artId)) push(buildGuidedRead(hit.law, hit.art, checks.flatMap(q => q ?? [])));
       for (const [i, u] of units.entries()) {
         const check = checks[i];
@@ -423,9 +434,9 @@ export async function buildDaily(cfg: SessionConfig, now = new Date()): Promise<
   const seed = `${dayKey(now)}:${cfg.area}:${cfg.focus}`;
   const ids = await scopeArticles(cfg, hashStr(seed));
   const scoped = new Set(ids);
-  const [cards, reviews] = await Promise.all([db.cards.toArray(), latestReviews()]);
+  const { cards, latest: reviews } = await reviewHistory(cfg.area);
   const eligible = cards.filter((card) => card.articleId && scoped.has(card.articleId) && ['L', 'O', 'W', 'S', 'P'].includes(card.id.split(':')[0]));
-  const recent = await practiceHistory(eligible);
+  const recent = await practiceHistory(eligible, cfg.area);
   const wrong = eligible.filter((card) => reviews.get(card.id)?.correct === false)
     .sort((a, b) => reviews.get(b.id)!.at - reviews.get(a.id)!.at);
   const due = eligible.filter((card) => isDue(card.fsrs, now) && reviews.get(card.id)?.correct !== false)
@@ -472,17 +483,22 @@ export const blitzDeadline = (shownAt: number) => shownAt + BLITZ_SECONDS * 1000
 async function buildBlitz(config: SessionConfig, state: SessionState) {
   const r = rng(String(state.seed));
   const ids = await scopeArticles({ ...config, order: 'misturado' }, state.seed ?? 1);
-  const cards = await db.cards.toArray();
+  const cards = await studyCards(config.area);
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
-  const recent = await practiceHistory(cards);
-  const pool = ids.flatMap((id) => {
+  const recent = await practiceHistory(cards, config.area);
+  const yieldIfBusy = timeSlice();
+  const pool = [];
+  for (const [index, id] of ids.entries()) {
+    if (index % 128 === 0) await yieldIfBusy();
     const hit = getArticle(id);
-    // Penas entram no sorteio: espécie e limites da sanção são cobrados com frequência pela VUNESP.
-    return hit ? provisionUnits(hit.art).map((unit) => ({ ...hit, unit })) : [];
-  });
-  for (const { law, art, unit } of shuffle(pool, r).sort((a, b) =>
-    Number(studied.has(a.unit.id)) - Number(studied.has(b.unit.id)))) {
-    if (state.items.length >= BLITZ_COUNT) break;
+    if (hit) for (const unit of provisionUnits(hit.art)) pool.push({ law: hit.law, art: hit.art, unit });
+  }
+  // Mantém a preferência por inéditas sem ordenar dezenas de milhares de itens.
+  const shuffled = shuffle(pool, r);
+  for (const seen of [false, true]) for (const { law, art, unit } of shuffled) {
+    if (state.items.length >= BLITZ_COUNT) return;
+    if (studied.has(unit.id) !== seen) continue;
+    await yieldIfBusy();
     // No máximo um quarto da rodada com penas, para o Relâmpago continuar centrado no texto do preceito.
     if (unit.k === 'pena' && state.items.filter(({ dim }) => dim === 'penas').length >= BLITZ_COUNT / 4) continue;
     const exercise = buildMemory(law, art, unit, 1, String(state.seed), true, recent);
@@ -498,8 +514,8 @@ async function buildPlannedStudy(state: SessionState, planner: NonNullable<Sessi
   const saved = await getPlannerTask(taskId);
   const completed = new Set(saved?.done);
   const seed = String(state.seed);
-  const cards = new Map((await db.cards.toArray()).map((card) => [card.id, card]));
-  const recent = await practiceHistory([...cards.values()]);
+  const cards = new Map((await studyCards(state.config.area)).map((card) => [card.id, card]));
+  const recent = await practiceHistory([...cards.values()], state.config.area);
   const getArticleItems = (id: string) => {
     const hit = getArticle(id);
     if (!hit || !canTrainArticle(hit.art) || !hit.art.units.some((unit) => unit.t && !unit.rev)) return [];
@@ -521,7 +537,7 @@ async function buildPlannedStudy(state: SessionState, planner: NonNullable<Sessi
     const ids = await scopeArticles(scopeConfig, 0);
     const articleIndex = ids.indexOf(sequence?.articleId ?? '');
     const articles = articleIndex > 0 ? ids.slice(articleIndex) : ids;
-    const read = new Set(await kvGet<string[]>('readArticles', []));
+    const read = await readArticlesFor(scope.area);
     groups = refreshGroups((id) => getLaw(lawIdOf(id)) ? new Set(getArticleItems(id).map(({ key }) => key)) : undefined);
     const selected = new Set(groups.map(({ id }) => id));
     for (const id of articles) {
@@ -602,9 +618,9 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
     if (cfg.activity === 'planner' && cfg.planner) {
       await buildPlannedStudy(state, cfg.planner);
     } else if (cfg.activity === 'doctrine' && cfg.doctrine) {
-      state.items = await buildDoctrineSession(cfg.doctrine, String(state.seed));
+      state.items = await buildDoctrineSession(cfg.doctrine, String(state.seed), area);
     } else if (cfg.activity === 'gramatica') {
-      state.items = await buildGrammarSession(cfg.gramatica?.topic, String(state.seed));
+      state.items = await buildGrammarSession(cfg.gramatica?.topic, String(state.seed), undefined, [], area);
       state.startedAt = Date.now();
       if (persist && state.items.length) await saveSession(state);
       return state;
@@ -612,8 +628,8 @@ export async function buildSession(cfg: SessionConfig, persist = true, retryItem
       state.items = (retryItems ?? []).filter(isStudyQuestion).map((item, index) => retryExercise(item, `${state.seed}:${index}`));
       state.config.infinite = false;
     } else if (cfg.activity === 'review') {
-      const [cards, latest] = await Promise.all([db.cards.bulkGet(cfg.practiceCardIds ?? []), latestReviews()]);
-      const recent = await practiceHistory(cards.filter((c): c is CardRow => !!c));
+      const { cards, latest } = await reviewHistory(area, cfg.practiceCardIds ?? []);
+      const recent = await practiceHistory(cards, area);
       await ensureLaws([...new Set(cards.flatMap((card) => card?.articleId ? [card.articleId.split('.')[0]] : []))]);
       for (const card of cards) {
         if (!card) continue;
@@ -658,8 +674,8 @@ export async function extendSession(state: SessionState): Promise<SessionState> 
     const topic = state.config.gramatica?.topic;
     const seed = `${state.seed}:${state.items.length}`;
     const recent = state.items.slice(-8);
-    let more = await buildGrammarSession(topic, seed, undefined, recent);
-    if (!more.length && state.index >= state.items.length) more = await buildGrammarSession(topic, seed, undefined, recent.slice(-1));
+    let more = await buildGrammarSession(topic, seed, undefined, recent, state.config.area);
+    if (!more.length && state.index >= state.items.length) more = await buildGrammarSession(topic, seed, undefined, recent.slice(-1), state.config.area);
     return more.length ? { ...state, items: [...state.items, ...more] } : state;
   }
   const batch = await nextBatch(state, 6 * 60);
@@ -678,16 +694,16 @@ export async function extendSession(state: SessionState): Promise<SessionState> 
 
 interface SequencePosition { articleId: string; practiced: string[]; config?: SessionConfig; updatedAt?: number; provisionCoverage?: true }
 
-async function practicedUnits(mode: Mode, articles: string[]) {
+async function practicedUnits(cfg: SessionConfig, articles: string[]) {
   const practiced = new Set<string>();
   if (articles.length) await db.reviews.where('articleId').anyOf(articles).each((review) => {
-    if (review.mode === mode && review.unitId) practiced.add(review.unitId);
+    if ((!isExam(cfg.area) || review.exam === cfg.area) && review.mode === cfg.mode && review.unitId) practiced.add(review.unitId);
   });
   return practiced;
 }
 
-async function firstUnpracticedArticle(mode: Mode, articles: string[]) {
-  const covered = await practicedUnits(mode, articles);
+async function firstUnpracticedArticle(cfg: SessionConfig, articles: string[]) {
+  const covered = await practicedUnits(cfg, articles);
   return articles.find((id) => {
     const hit = getArticle(id);
     return hit && provisionUnits(hit.art).some((unit) => !covered.has(unit.id));
@@ -717,7 +733,7 @@ export async function loadSequence(cfg: SessionConfig): Promise<SequencePosition
   const end = articles.indexOf(saved.articleId);
   if (end < 0) return null;
   if (saved.provisionCoverage || !isMemoryMode(cfg.mode)) return saved;
-  const first = await firstUnpracticedArticle(cfg.mode, articles.slice(0, end + 1));
+  const first = await firstUnpracticedArticle(cfg, articles.slice(0, end + 1));
   const articleId = first ?? saved.articleId;
   return {
     ...saved, articleId, practiced: articleId === saved.articleId ? saved.practiced : [],
@@ -756,7 +772,7 @@ async function finishSessionInner(s: SessionState, timedOut = false, options?: {
     if (old && !old.provisionCoverage) {
       const fullScope = await scopeArticles(config, s.seed ?? 0);
       const through = articleId ?? fullScope.at(-1);
-      const first = await firstUnpracticedArticle(config.mode, fullScope.slice(0, fullScope.indexOf(through ?? '') + 1));
+      const first = await firstUnpracticedArticle(config, fullScope.slice(0, fullScope.indexOf(through ?? '') + 1));
       if (first && first !== articleId) {
         position = { articleId: first, practiced: [], config: { ...config, backfillThrough: through }, updatedAt: Date.now(), provisionCoverage: true };
       }

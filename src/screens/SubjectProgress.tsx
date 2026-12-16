@@ -21,7 +21,7 @@ const countFormat = new Intl.NumberFormat('pt-BR');
 
 async function subjectProgress(area: AreaId) {
   const required = area === 'geral' ? undefined : coverage(area).required;
-  const [progress, queue] = await Promise.all([loadArticleProgress(required), reviewQueue()]);
+  const [progress, queue] = await Promise.all([loadArticleProgress(required, area === 'geral' ? undefined : area), reviewQueue(area)]);
   const articles = [...progress.keys()];
   const manifest = getManifest()?.laws ?? [];
   return RAMOS.flatMap((ramo) => {

@@ -56,7 +56,7 @@ it('alterna depois do acerto e preserva o alvo do erro na revanche', async () =>
   const unit = art.units.find(u => u.id === 'cf.37.i7')!;
   const first = buildMemory(law, art, unit, 1, 'prova', true)!;
   const base = { unitId: unit.id, articleId: art.id, dim: first.dim, type: 'law' };
-  const review = { cardId: first.key, base, expected: first.answer, target: first.answer,
+  const review = { exam: 'tjsp' as const, cardId: first.key, base, expected: first.answer, target: first.answer,
     ms: 1000, expectedMs: 10000, mode: 'memorizar', type: first.kind };
   const { updated } = await recordAnswer({ ...review, correct: true });
   const next = buildMemory(law, art, unit, 1, 'prova', true, new RecentTopics([updated]))!;

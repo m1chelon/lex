@@ -3,7 +3,7 @@ import { TucaLoading } from '../ui/TucaLoading';
 import { useMemo, useState } from 'react';
 import { coverage, getArticle, articleTitle, getManifest } from '../data/corpus';
 import { expectedNumbers } from '../core/edital';
-import { getArea, areaLaws } from '../core/areas';
+import { getArea, areaLaws, type AreaId } from '../core/areas';
 import { getStats } from '../learn/stats';
 import { getCareer, careerLabel, RANKS } from '../learn/career';
 import { Mascot } from '../ui/Mascot';
@@ -27,7 +27,7 @@ import { useCorpusVersion } from '../App';
 import { courseStats, loadArticleProgress } from '../learn/courseProgress';
 import { StudyMetrics } from '../ui/StudyMetrics';
 import { SubjectProgress } from './SubjectProgress';
-import { historyArticleStatus } from '../learn/articleStatus';
+import { historyArticleStatus, statusOf, type ArtStatus } from '../learn/articleStatus';
 import { STATUS_LABEL, StatusLegend } from '../ui/LawStatusMap';
 
 type View = 'acertos' | 'geral' | Dim;
@@ -54,7 +54,7 @@ export function MapScreen() {
       <Segmented label="Ver progresso de" value={area} options={[{ id: 'geral', label: 'Todas as leis' }, { id: 'tjsp', label: 'TJSP' }, { id: 'tjms', label: 'TJMS' }, { id: 'tjdft', label: 'TJDFT' }]} onChange={(v) => setSettings({ area: v })} />
       <SubjectProgress key={area} area={area} />
       <Segmented label="Visão" value={tab} options={[{ id: 'mapa', label: area === 'geral' ? 'Mapa da lei' : 'Mapa do edital' }, { id: 'floresta', label: 'Floresta' }]} onChange={setTab} />
-      {tab === 'floresta' ? <ForestGrid lawIds={areaLaws(area)} /> : area === 'geral' ? <LawMap /> : <EditalMap />}
+      {tab === 'floresta' ? <ForestGrid key={area} area={area} lawIds={areaLaws(area)} /> : area === 'geral' ? <LawMap /> : <EditalMap key={area} area={area} />}
     </div>
   );
 }
@@ -110,17 +110,28 @@ function LawMap() {
   );
 }
 
-function EditalMap() {
+function EditalMap({ area }: { area: Exclude<AreaId, 'geral'> }) {
   const v = useCorpusVersion();
-  const { area } = useSettings();
   const cov = coverage(area);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string, law: string) => { const next = new Set(open); if (next.has(id)) next.delete(id); else { void ensureLaws([law]); next.add(id); } setOpen(next); };
   const ids = useMemo(() => [...cov.required], [v, area]); // eslint-disable-line
-  const mastery = useLiveAsync(() => masteryFor(ids), [ids]);
-  const progress = useLiveAsync(async () => courseStats(await loadArticleProgress(cov.required), cov.required), [cov]);
+  // Uma leitura do histórico atende aos indicadores, às cores e à jornada.
+  const snapshot = useLiveAsync(async () => {
+    const entries = await loadArticleProgress(cov.required, area);
+    const mastery = new Map<string, ArticleMastery>();
+    const results = new Map<string, ArtStatus>();
+    for (const entry of entries.values()) {
+      if (!entry.seen) continue;
+      mastery.set(entry.id, entry.mastery ?? { articleId: entry.id, level: 1, dims: {}, seen: true, due: 0, errors: 0 });
+      const latest = new Map<string, boolean>();
+      for (const answer of entry.answers) latest.set(answer.cardId, answer.correct);
+      results.set(entry.id, statusOf(latest.values()));
+    }
+    return { mastery, results, progress: courseStats(entries, cov.required) };
+  }, [cov, area]);
+  const { mastery, results, progress } = snapshot ?? {};
   const [view, setView] = useState<View>('acertos');
-  const results = useLiveAsync(() => historyArticleStatus(ids), [ids]);
   const [sel, setSel] = useState<string | null>(null);
   const manifest = getManifest();
 
@@ -199,12 +210,12 @@ function EditalMap() {
         );
       })}
 
-      <ArticleSheet id={sel} mastery={m} onClose={() => setSel(null)} />
+      <ArticleSheet area={area} id={sel} mastery={m} onClose={() => setSel(null)} />
     </div>
   );
 }
 
-function ArticleSheet({ id, mastery: m, onClose }: { id: string | null; mastery?: ArticleMastery; onClose: () => void }) {
+function ArticleSheet({ id, area = 'geral', mastery: m, onClose }: { area?: AreaId; id: string | null; mastery?: ArticleMastery; onClose: () => void }) {
   const hit = id ? getArticle(id) : undefined;
   return (
     <Sheet open={!!id} onClose={onClose} label="Detalhe do artigo">
@@ -220,8 +231,8 @@ function ArticleSheet({ id, mastery: m, onClose }: { id: string | null; mastery?
             {DIMS.map((d) => { const x = m?.dims[d.id]; if (!x || (!x.applicable && !x.cards)) return null; return <div key={d.id} className="dimbar"><span className="muted">{d.label}</span><div className="progress-track"><div className="progress-fill" style={{ width: `${Math.round(x.score * 100)}%` }} /></div><span className="xsmall muted" style={{ textAlign: 'right' }}>{Math.round(x.score * 100)}%</span></div>; })}
           </div>
           <div className="row" style={{ gap: 10 }}>
-            <button className="btn btn-quiet grow" onClick={() => { onClose(); nav.push({ name: 'article', id: hit.art.id }); }}><IBook size={17} /> Ler</button>
-            <button className="btn btn-primary grow" onClick={() => { onClose(); nav.push({ name: 'session', config: { minutes: 10, mode: 'memorizar', focus: `law:${hit.law.id}`, articleIds: [hit.art.id], order: 'linear' } }); }}><IPlay size={16} /> Treinar</button>
+            <button className="btn btn-quiet grow" onClick={() => { onClose(); nav.push({ name: 'article', id: hit.art.id, area }); }}><IBook size={17} /> Ler</button>
+            <button className="btn btn-primary grow" onClick={() => { onClose(); nav.push({ name: 'session', config: { area, minutes: 10, mode: 'memorizar', focus: `law:${hit.law.id}`, articleIds: [hit.art.id], order: 'linear' } }); }}><IPlay size={16} /> Treinar</button>
           </div>
         </div>
       )}

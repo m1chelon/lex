@@ -1,7 +1,7 @@
-import { findLawConcept } from '../content/lawCases';
 import { SOURCES, type Ramo } from '../core/sources';
 import { coverage, getArticle, getLaw, getManifest, lawIdOf } from '../data/corpus';
-import { db, kvGet, type CardRow, type ReviewRow } from '../data/db';
+import { db, type CardRow, type ReviewRow } from '../data/db';
+import { cardArticleIds, examCards, examReadings, examReviews, readArticlesFor, reviewConcept, type Exam } from './examHistory';
 import { computeMastery } from './mastery';
 import { isDue } from './scheduler';
 
@@ -12,18 +12,14 @@ type ArticleProgress = {
   firm: boolean;
   due: CardRow[];
   errors: CardRow[];
-  answers: Set<ReviewRow>;
+  answers: ReadonlySet<ReviewRow>;
+  mastery?: ReturnType<typeof computeMastery>;
 };
 
 export type CourseProgress = Awaited<ReturnType<typeof loadCourseProgress>>;
 
 export function loadCourseProgress(area: 'tjsp' | 'tjms' | 'tjdft') {
-  return loadArticleProgress(coverage(area).required);
-}
-
-function cardArticleIds({ articleId, conceptId }: CardRow) {
-  if (articleId) return [articleId];
-  return findLawConcept(conceptId ?? '')?.refs.map(({ law, art }) => `${law}.${art}`) ?? [];
+  return loadArticleProgress(coverage(area).required, area);
 }
 
 async function seenArticleIds() {
@@ -38,14 +34,20 @@ async function seenArticleIds() {
 // As capas mostram somente a quantidade estudada. Não é preciso reconstruir
 // o histórico de repetições de cada artigo para abrir a aba de concursos.
 export async function loadExamCoverage() {
-  const articles = await seenArticleIds();
-  const count = (area: 'tjsp' | 'tjms' | 'tjdft') => {
+  const readings = await examReadings();
+  const now = Date.now();
+  const count = async (area: Exam) => {
     const { required } = coverage(area);
+    const articles = readings[area];
+    for (const row of await examReviews(area, now)) {
+      for (const id of cardArticleIds({ articleId: row.articleId, conceptId: reviewConcept(row) })) articles.add(id);
+    }
     let seen = 0;
     for (const id of articles) if (required.has(id)) seen++;
     return { seen, total: required.size };
   };
-  return { tjsp: count('tjsp'), tjms: count('tjms'), tjdft: count('tjdft') };
+  const [tjsp, tjms, tjdft] = await Promise.all([count('tjsp'), count('tjms'), count('tjdft')]);
+  return { tjsp, tjms, tjdft };
 }
 
 export async function loadBranchCoverage() {
@@ -77,14 +79,14 @@ export async function loadBranchCoverage() {
   return branches;
 }
 
-export async function loadArticleProgress(required?: ReadonlySet<string>) {
-  const [cards, reviews, read] = await Promise.all([
-    db.cards.toArray(),
-    db.reviews.where('at').belowOrEqual(Date.now()).toArray(),
-    kvGet<string[]>('readArticles', []),
-  ]);
+export async function loadArticleProgress(required?: ReadonlySet<string>, exam?: Exam) {
   const now = new Date();
-  const seen = new Set(read);
+  const [globalCards, reviews, seen] = await Promise.all([
+    exam ? undefined : db.cards.toArray(),
+    exam ? examReviews(exam, +now) : db.reviews.where('at').belowOrEqual(+now).toArray(),
+    readArticlesFor(exam),
+  ]);
+  const cards = globalCards ?? examCards(reviews.filter(r => r.articleId || reviewConcept(r))).values();
   const latest = new Map<string, ReviewRow>();
   const byCard = new Map<string, ReviewRow[]>();
   const byArticle = new Map<string, CardRow[]>();
@@ -103,13 +105,19 @@ export async function loadArticleProgress(required?: ReadonlySet<string>) {
     }
   }
   const articles = new Map<string, ArticleProgress>();
+  const noAnswers = new Set<ReviewRow>();
+  const empty: CardRow[] = [];
   for (const id of required ?? new Set([...seen, ...byArticle.keys()])) {
-    const scoped = byArticle.get(id) ?? [];
-    const progress = scoped.length ? computeMastery(id, scoped, now) : null;
+    const scoped = byArticle.get(id);
+    if (!scoped) {
+      articles.set(id, { id, seen: seen.has(id), firm: false, due: empty, errors: empty, answers: noAnswers });
+      continue;
+    }
+    const progress = computeMastery(id, scoped, now);
     articles.set(id, {
       id,
-      seen: seen.has(id) || scoped.length > 0,
-      firm: (progress?.level ?? 0) >= 3,
+      seen: true, mastery: progress,
+      firm: progress.level >= 3,
       due: scoped.filter((c) => isDue(c.fsrs, now)),
       errors: scoped.filter((c) => latest.get(c.id)?.correct === false),
       answers: new Set(scoped.flatMap((c) => byCard.get(c.id) ?? [])),

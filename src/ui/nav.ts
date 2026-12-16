@@ -1,11 +1,12 @@
+import type { AreaId } from '../core/areas';
 import { useSyncExternalStore } from 'react';
 
 export type Tab = 'home' | 'direito' | 'cursos' | 'formacao' | 'calendar' | 'map' | 'me';
 export type Route =
-  | { name: 'law'; id: string; headingId?: string }
+  | { name: 'law'; area?: AreaId; id: string; headingId?: string }
   | { name: 'ramo'; ramo: import('../core/sources').Ramo }
   | { name: 'biblioteca' }
-  | { name: 'article'; id: string; unitId?: string }
+  | { name: 'article'; area?: AreaId; id: string; unitId?: string }
   | { name: 'session'; resume?: boolean; config?: import('../learn/session').SessionConfig; plan?: import('../learn/plan').Plan; reenter?: string; retryItems?: readonly import('../learn/generators').Exercise[] }
   | { name: 'lesson'; id: string }
   | { name: 'compare'; id: string }
@@ -16,7 +17,7 @@ export type Route =
   | { name: 'favorites' }
   | { name: 'simulado'; area?: import('../core/areas').AreaId; focus?: string }
   | { name: 'jogar'; scope?: import('../learn/plan').PlanScope; mode?: import('../learn/plan').PlanMode; adjust?: boolean }
-  | { name: 'doutrina-curso'; id: string; moduleId?: string }
+  | { name: 'doutrina-curso'; area?: AreaId; id: string; moduleId?: string }
   | { name:'planned-lesson'; exam:'tjms'|'tjsp'|'tjdft'; lesson:string; action:'Leitura'|'Questões'|'Revisão' }
   | { name:'calendar'; exam?:'tjms'|'tjsp'|'tjdft'; view?:'month'|'plan'|'stats' }
   | { name: 'planner' }

@@ -1,3 +1,5 @@
+import { timeSlice } from './yield';
+import { examCards, examReviews, isExam } from './examHistory';
 import { validOptions } from './validExercise';
 // Simulados: lei seca (5 alternativas), Certo/Errado (estilo CEBRASPE) e casos (estilo FGV).
 import type { Article, LawDoc, Unit } from '../core/types';
@@ -152,16 +154,23 @@ function qCebraspe(law: LawDoc, art: Article, u: Unit, seed: string, recent: Rec
   };
 }
 
-async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, seed: number, excluded = new Set<string>(), fiveChoices = false) {
-  const r = rng(seed);
-  const [arts, cards] = await Promise.all([
-    scopeArticles({ ...cfg, order: 'misturado' }, seed),
-    db.cards.where('type').equals('simulado').toArray(),
-  ]);
+async function simulationHistory(area?: AreaId) {
+  const cards = isExam(area)
+    ? [...examCards((await examReviews(area)).filter(row => row.mode === 'simulado')).values()]
+    : await db.cards.where('type').equals('simulado').toArray();
   const studied = new Set(cards.flatMap(({ unitId, fsrs }) => unitId && fsrs.reps ? [unitId] : []));
+  return { studied, recent: await practiceHistory(cards, area) };
+}
+
+async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, seed: number, excluded = new Set<string>(), fiveChoices = false,
+  history?: Awaited<ReturnType<typeof simulationHistory>>) {
+  const r = rng(seed);
+  const [arts, { studied, recent }] = await Promise.all([
+    scopeArticles({ ...cfg, order: 'misturado' }, seed),
+    history ?? simulationHistory(cfg.area),
+  ]);
   const qs: Questao[] = [];
   const used = new Set(excluded);
-  const recent = await practiceHistory(cards);
   const add = (question: Questao) => {
     if (used.has(question.id) || (fiveChoices && question.options?.length !== 5)) return false;
     used.add(question.id);
@@ -178,10 +187,13 @@ async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, s
       if (article && !casesByArt.has(article)) casesByArt.set(article, c);
     }
   }
-  const groups = arts.flatMap((id) => {
+  const yieldIfBusy = timeSlice();
+  const groups: { law: LawDoc; art: Article; units: Unit[] }[] = [];
+  for (const id of arts) {
+    if (groups.length % 128 === 0) await yieldIfBusy();
     const hit = getArticle(id);
-    return hit ? [{ ...hit, units: shuffle(provisionUnits(hit.art), r) }] : [];
-  });
+    if (hit) groups.push({ ...hit, units: shuffle(provisionUnits(hit.art), r) });
+  }
   for (const seen of [false, true]) {
     let round = groups.flatMap(({ law, art, units }) => {
       const eligible = units.filter(({ id }) => studied.has(id) === seen);
@@ -191,6 +203,7 @@ async function collectQuestions(cfg: SessionConfig, estilo: Estilo, n: number, s
       const next = [] as typeof round;
       for (const group of round) {
         if (qs.length >= n) break;
+        await yieldIfBusy();
         const { law, art } = group;
         if (!group.ordered) {
           group.units = [...group.units].map((unit) => ({
@@ -273,10 +286,11 @@ export async function gerarSimuladoEdital(area: 'tjsp' | 'tjms' | 'tjdft', tempo
   const used = new Set<string>();
   const cov = coverage(area);
   const questoes: Questao[] = [];
+  const history = await simulationHistory(area);
   for (const block of EDITAL_SIMULADO[area].blocks) {
     if ('course' in block && block.course) {
       const disciplina = block.course === 'portugues' ? 'Língua Portuguesa' : 'Informática';
-      const items = await doctrineExamQuestions(block.course, block.n, String(seed));
+      const items = await doctrineExamQuestions(block.course, block.n, String(seed), undefined, area);
       questoes.push(...items.map((item): Questao => ({
         id: `S:${item.key}`, estilo: 'leiseca', enunciado: item.prompt, options: item.options,
         doctrineKey: item.key, doctrineCourse: block.course, disciplina, bloco: block.id, where: item.module,
@@ -301,8 +315,8 @@ export async function gerarSimuladoEdital(area: 'tjsp' | 'tjms' | 'tjdft', tempo
         blockQuestions.push({ ...q, disciplina, bloco: block.id });
       });
       const before = blockQuestions.length;
-      if (cases && n >= 3) save(await collectQuestions(cfg, 'fgv', Math.floor(n / 3), scopeSeed, used, true));
-      save(await collectQuestions(cfg, 'leiseca', n - (blockQuestions.length - before), scopeSeed, used, true));
+      if (cases && n >= 3) save(await collectQuestions(cfg, 'fgv', Math.floor(n / 3), scopeSeed, used, true, history));
+      save(await collectQuestions(cfg, 'leiseca', n - (blockQuestions.length - before), scopeSeed, used, true, history));
     };
     for (const [idx, [topic, ids]] of shuffledTopics.entries()) {
       const n = Math.floor(block.n / topics.size) + (idx < block.n % topics.size ? 1 : 0);

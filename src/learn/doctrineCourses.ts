@@ -1,3 +1,5 @@
+import type { AreaId } from '../core/areas';
+import { isExam, examCards } from './examHistory';
 import { COURSE_BOOKS, DOCTRINE_COURSES, type CourseBookId } from '../content/courseBank';
 import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { db, type ReviewRow } from '../data/db';
@@ -107,13 +109,18 @@ export function doctrineExercise(key: string, seed: string): Exercise | null {
   };
 }
 
-async function readProgress({ courseId, moduleId, book }: Omit<DoctrineScope, 'filter'>) {
+async function readProgress({ courseId, moduleId, book }: Omit<DoctrineScope, 'filter'>, area?: AreaId) {
   const candidates = currentCards.filter((card) => card.course.id === courseId
     && (!moduleId || card.module.id === moduleId) && (!book || card.book === book));
-  const keys = candidates.map(({ key }) => key);
-  const [reviews, schedules] = keys.length
-    ? await Promise.all([db.reviews.where('cardId').anyOf(keys).toArray(), db.cards.bulkGet(keys)])
-    : [[], []];
+  const keys = new Set(candidates.map(({ key }) => key));
+  const prefix = 'D:' + courseId + ':';
+  const now = Date.now();
+  const rows = isExam(area)
+    ? await db.reviews.where('[exam+cardId]').between([area, prefix], [area, prefix + '\uffff']).toArray()
+    : await db.reviews.where('cardId').startsWith(prefix).toArray();
+  const reviews = rows.filter(row => keys.has(row.cardId) && row.at <= now).sort((a, b) => a.at - b.at);
+  const schedules = isExam(area) ? examCards(reviews)
+    : new Map((await db.cards.where('id').startsWith(prefix).toArray()).map(card => [card.id, card]));
   const latest = new Map<string, ReviewRow>();
   const first = new Map<string, ReviewRow>();
   const at = new Date();
@@ -122,15 +129,15 @@ async function readProgress({ courseId, moduleId, book }: Omit<DoctrineScope, 'f
     if ((latest.get(row.cardId)?.at ?? -1) <= row.at) latest.set(row.cardId, row);
     if ((first.get(row.cardId)?.at ?? Infinity) > row.at) first.set(row.cardId, row);
   }
-  return candidates.map((candidate, index) => {
+  return candidates.map((candidate) => {
     const last = latest.get(candidate.key);
-    const schedule = schedules[index];
+    const schedule = schedules.get(candidate.key);
     return { ...candidate, last, first: first.get(candidate.key), due: !!schedule && isDue(schedule.fsrs, at) };
   });
 }
 
-export async function doctrineProgress(courseId: string) {
-  const entries = await readProgress({ courseId });
+export async function doctrineProgress(courseId: string, area?: AreaId) {
+  const entries = await readProgress({ courseId }, area);
   return entries.map(({ key, module, last, first, due }) => ({ key, moduleId: module.id, answered: !!last, correct: last?.correct, firstCorrect: first?.correct, due }));
 }
 
@@ -150,9 +157,9 @@ export async function doctrineCatalogCounts() {
   return counts;
 }
 
-export async function buildDoctrineSession(scope: DoctrineScope, seed: string) {
+export async function buildDoctrineSession(scope: DoctrineScope, seed: string, area?: AreaId) {
   const { filter } = scope;
-  const entries = await readProgress(scope);
+  const entries = await readProgress(scope, area);
   const filtered = entries.filter(({ last, due }) => filter === 'study' || (filter === 'errors' ? last?.correct === false : due));
   const unanswered = filter === 'study' ? filtered.filter(({ last }) => !last) : [];
   const batch = unanswered.length ? unanswered : filtered.sort((a, b) => (a.last?.at ?? 0) - (b.last?.at ?? 0));
@@ -171,12 +178,12 @@ export interface DoctrineExamItem {
  * Questões de múltipla escolha de um curso para o simulado do edital (5 alternativas, como na VUNESP).
  * Distribui as questões entre os blocos indicados e prefere as ainda não respondidas.
  */
-export async function doctrineExamQuestions(courseId: string, n: number, seed: string, chapterIds?: string[]): Promise<DoctrineExamItem[]> {
+export async function doctrineExamQuestions(courseId: string, n: number, seed: string, chapterIds?: string[], area?: AreaId): Promise<DoctrineExamItem[]> {
   const random = rng(`exame:${courseId}:${seed}`);
   const cards = currentCards.filter((card) => card.course.id === courseId && card.question.distractors?.length === 4
     && (!chapterIds || chapterIds.includes(card.module.id)));
   const now = Date.now();
-  const answered = new Set(cards.length ? (await db.reviews.where('cardId').anyOf(cards.map(({ key }) => key)).and(r => r.at <= now).toArray()).map(({ cardId }) => cardId) : []);
+  const answered = new Set(cards.length ? (await db.reviews.where('cardId').anyOf(cards.map(({ key }) => key)).and(r => r.at <= now && (!isExam(area) || r.exam === area)).toArray()).map(({ cardId }) => cardId) : []);
   const groups = new Map<string, typeof cards>();
   for (const card of shuffle(cards, random).sort((a, b) => Number(answered.has(a.key)) - Number(answered.has(b.key)))) {
     groups.set(card.module.id, [...groups.get(card.module.id) ?? [], card]);

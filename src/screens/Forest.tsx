@@ -2,9 +2,10 @@
 import { TucaLoading } from '../ui/TucaLoading';
 import { motion } from 'motion/react';
 import { useMemo } from 'react';
-import { db, type CardRow } from '../data/db';
+import type { CardRow } from '../data/db';
+import { studyCards } from '../learn/examHistory';
 import { getLaw } from '../data/corpus';
-import { areaLaws } from '../core/areas';
+import { areaLaws, type AreaId } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { retrievability } from '../learn/scheduler';
 import { rng } from '../learn/text';
@@ -17,11 +18,11 @@ import { useCorpusVersion } from '../App';
 export interface Growth { lawId: string; units: number; learned: number; strength: number; stage: number; pct: number }
 export const STAGES = ['Semente', 'Broto', 'Muda', 'Arvoreta', 'Árvore', 'Árvore adulta', 'Árvore dourada'];
 
-export async function forestGrowth(lawIds: string[]): Promise<Growth[]> {
+export async function forestGrowth(lawIds: string[], area?: AreaId): Promise<Growth[]> {
   let cards: CardRow[] = [];
-  try { cards = await db.cards.toArray(); } catch { cards = []; }
+  try { cards = await studyCards(area); } catch { cards = []; }
   const by = new Map<string, CardRow[]>();
-  for (const c of cards) { const l = (c.articleId || c.unitId || '').split('.')[0]; if (l) by.set(l, [...(by.get(l) || []), c]); }
+  for (const c of cards) { const l = (c.articleId || c.unitId || '').split('.')[0]; if (l) { const cards = by.get(l) ?? []; cards.push(c); by.set(l, cards); } }
   return lawIds.map((id) => {
     const law = getLaw(id);
     const units = law ? law.articles.reduce((n, a) => n + a.units.filter((u) => u.t && !u.rev).length, 0) : 0;
@@ -67,9 +68,9 @@ export function Tree({ seed, stage, size = 120 }: { seed: string; stage: number;
   );
 }
 
-export function ForestGrid({ lawIds }: { lawIds: string[] }) {
+export function ForestGrid({ lawIds, area }: { lawIds: string[]; area: AreaId }) {
   const v = useCorpusVersion();
-  const growth = useAsync(() => forestGrowth(lawIds), [lawIds.join(','), v]);
+  const growth = useAsync(() => forestGrowth(lawIds, area), [lawIds.join(','), v, area]);
   if (!growth) return <TucaLoading msg="Regando a floresta" />;
   const adults = growth.filter((g) => g.stage >= 5).length;
   return (
@@ -82,7 +83,7 @@ export function ForestGrid({ lawIds }: { lawIds: string[] }) {
         {growth.map((g) => {
           const s = SOURCES.find((x) => x.id === g.lawId);
           return (
-            <button key={g.lawId} className="card tap" style={{ padding: 8, textAlign: 'center' }} onClick={() => nav.push({ name: 'law', id: g.lawId })}>
+            <button key={g.lawId} className="card tap" style={{ padding: 8, textAlign: 'center' }} onClick={() => nav.push({ name: 'law', id: g.lawId, area })}>
               <Tree seed={g.lawId} stage={g.stage} size={96} />
               <div className="xsmall" style={{ fontWeight: 650, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s?.short ?? g.lawId}</div>
               <div className="xsmall muted">{STAGES[g.stage]} · {Math.round(g.pct * 100)}%</div>
@@ -99,7 +100,7 @@ export function ForestScreen() {
   return (
     <div className="stack" style={{ gap: 14 }}>
       <PageHeader title="Floresta" sub="Uma árvore por lei — cresce com o seu domínio" />
-      <ForestGrid lawIds={areaLaws(area)} />
+      <ForestGrid area={area} lawIds={areaLaws(area)} />
     </div>
   );
 }

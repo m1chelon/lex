@@ -6,7 +6,7 @@ import { motion, type PanInfo } from 'motion/react';
 import { TucaLoading } from '../ui/TucaLoading';
 import { useEffect, useMemo, useState } from 'react';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getLaws, getManifest, lawIdOf } from '../data/corpus';
-import { RAMOS, lawsByRamo } from '../core/areas';
+import { RAMOS, lawsByRamo, type AreaId } from '../core/areas';
 import { Study } from './Study';
 import { RAMO_STYLE } from '../ui/ramo';
 import type { Ramo } from '../core/sources';
@@ -54,9 +54,9 @@ const MAIN_CODES: Partial<Record<Ramo, { id: string; name: string }>> = {
   Eleitoral: { id: 'ce', name: 'Código Eleitoral' },
 };
 
-export function VadeHome() {
+export function VadeHome({ active }: { active: boolean }) {
   const version = useCorpusVersion();
-  const branchCoverage = useLiveAsync(() => loadBranchCoverage().catch(() => null), [version]);
+  const branchCoverage = useLiveAsync(() => loadBranchCoverage().catch(() => null), [version], active);
   const coverageStatus = branchCoverage === undefined ? 'Calculando progresso…' : 'Progresso indisponível';
   const [q, setQ] = useState('');
   return (
@@ -145,8 +145,8 @@ function articleOrigin(button: HTMLElement) {
   document.documentElement.style.setProperty('--article-origin', (box.top + box.height/2) + 'px');
 }
 
-function HeadingTree({ law, roots, onPick }: { law: LawDoc; roots?: string[]; onPick: (a: Article) => void }) {
-  const cov = coverage();
+function HeadingTree({ law, roots, onPick, area }: { area: AreaId; law: LawDoc; roots?: string[]; onPick: (a: Article) => void }) {
+  const cov = coverage(area);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const byParent = useMemo(() => {
     const m = new Map<string | undefined, Heading[]>();
@@ -205,11 +205,11 @@ function useLawDownload(id: string, available: boolean) {
   return { complete, retry: () => { setComplete(false); setAttempt(attempt + 1); } };
 }
 
-export function LawScreen({ id, headingId }: { id: string; headingId?: string }) {
+export function LawScreen({ id, headingId, area = 'geral' }: { id: string; headingId?: string; area?: AreaId }) {
   useCorpusVersion();
   const settings = useSettings();
   const law = getLaw(id);
-  const cov = coverage();
+  const cov = coverage(area);
   const [onlyReq, setOnlyReq] = useState<boolean>();
   const download = useLawDownload(id, !!law);
   if (!law) return <div className="stack"><PageHeader title="Lei indisponível" />
@@ -224,10 +224,10 @@ export function LawScreen({ id, headingId }: { id: string; headingId?: string })
       <PageHeader title={section?.title ?? law.short} sub={law.title} right={<button className="icon-btn glass" aria-label="Buscar nesta lei" onClick={() => nav.push({ name: 'search', lawId: id })}><ISearch /></button>} />
       {section ? <div className="row branch-actions">
         <button className="btn btn-primary" disabled={!sectionArticles.length} onClick={() => nav.push({ name: 'session', config: {
-          area: 'geral', focus: 'law:' + id, title: section.title, mode: 'memorizar', order: 'linear', minutes: settings.dailyMinutes, articleIds: sectionArticles,
+          area, focus: 'law:' + id, title: section.title, mode: 'memorizar', order: 'linear', minutes: settings.dailyMinutes, articleIds: sectionArticles,
         } })}><IPlay size={17} /> Treinar esta parte</button>
-        <button className="btn btn-quiet" onClick={() => { setOnlyReq(false); nav.replace({ name: 'law', id }); }}>Ler na íntegra</button>
-      </div> : <button className="btn btn-primary btn-block" style={{ minHeight: 52 }} onClick={() => { haptic('ok'); const src = SOURCES.find((x) => x.id === id); nav.push({ name: 'jogar', scope: { kind: 'geral', ramo: src?.ramo ?? 'Constitucional', law: id } }); }}><IPlay size={17} /> Treinar esta lei</button>}
+        <button className="btn btn-quiet" onClick={() => { setOnlyReq(false); nav.replace({ name: 'law', id, area }); }}>Ler na íntegra</button>
+      </div> : <button className="btn btn-primary btn-block" style={{ minHeight: 52 }} onClick={() => { haptic('ok'); const src = SOURCES.find((x) => x.id === id); nav.push({ name: 'jogar', scope: area === 'geral' ? { kind: 'geral', ramo: src?.ramo ?? 'Constitucional', law: id } : { kind: 'curso', area, law: id } }); }}><IPlay size={17} /> Treinar esta lei</button>}
       <div className="card">
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><CType k="oficial" /><span className="badge badge-muted">{law.provenance.method === 'manual' ? 'importação manual' : 'importação automática'}</span></div>
         <p className="xsmall muted" style={{ marginTop: 8, lineHeight: 1.5 }}>{law.provenance.sourceName}<br />{law.provenance.versionLabel}<br />Importado em {new Date(law.provenance.retrievedAt).toLocaleDateString('pt-BR')} · SHA-256 {law.provenance.sha256.slice(0, 12)}…</p>
@@ -244,7 +244,7 @@ export function LawScreen({ id, headingId }: { id: string; headingId?: string })
           {reqArts.map((a) => {
             const path = headingPath(law, a).map((h) => h.label).join(' › ');
             return (
-              <button key={a.id} className="list-item turn-page" onClick={e => { articleOrigin(e.currentTarget); nav.push({ name:'article', id:a.id }); }}>
+              <button key={a.id} className="list-item turn-page" onClick={e => { articleOrigin(e.currentTarget); nav.push({ name:'article', id:a.id, area }); }}>
                 <div className="grow small"><strong>{a.lab}</strong>{a.rub ? <span className="gold"> · {a.rub}</span> : null}<div className="xsmall muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{path}</div></div>
                 <IChevR className="chev" />
               </button>
@@ -252,7 +252,7 @@ export function LawScreen({ id, headingId }: { id: string; headingId?: string })
           })}
           {!reqArts.length && <div className="empty small">Nenhum artigo desta lei é exigido no edital — ela integra a biblioteca auxiliar.</div>}
         </div>
-      ) : <HeadingTree key={headingId} law={law} roots={section?.roots} onPick={(a) => nav.push({ name: 'article', id: a.id })} />}
+      ) : <HeadingTree area={area} key={headingId} law={law} roots={section?.roots} onPick={(a) => nav.push({ name: 'article', id: a.id, area })} />}
     </div>
   );
 }
@@ -267,7 +267,7 @@ function crossRefs(law: LawDoc, art: Article): Article[] {
   return [...nums].map((n) => law.articles.find((a) => a.n === n)).filter((a): a is Article => !!a && a.id !== art.id).slice(0, 8);
 }
 
-export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
+export function ArticleScreen({ id, unitId, area = 'geral' }: { id: string; unitId?: string; area?: AreaId }) {
   useCorpusVersion();
   const hit = getArticle(id);
   const download = useLawDownload(lawIdOf(id), !!hit || !!getLaw(lawIdOf(id)));
@@ -277,11 +277,11 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
   const [noteText, setNoteText] = useState('');
   const [versions, setVersions] = useState(false);
   const [history, setHistory] = useState<ReviewRow[]>([]);
-  const mastery = useAsync(() => masteryFor([id]), [id]);
-  const cov = coverage();
+  const mastery = useAsync(() => masteryFor([id], area), [id, area]);
+  const cov = coverage(area);
 
   const reload = () => db.marks.where('articleId').equals(id).toArray().then(setMarks).catch(() => {});
-  useEffect(() => { void reload(); db.reviews.where('articleId').equals(id).reverse().sortBy('at').then(setHistory).catch(() => {}); }, [id]); // eslint-disable-line
+  useEffect(() => { void reload(); db.reviews.where('articleId').equals(id).and(r => area === 'geral' || r.exam === area).reverse().sortBy('at').then(setHistory).catch(() => {}); }, [id, area]); // eslint-disable-line
   useEffect(() => {
     if (!unitId || !hit) return;
     const timer = setTimeout(() => document.getElementById(`u-${unitId}`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }), 350);
@@ -329,11 +329,11 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
     else await db.marks.delete(k);
     setNoteFor(null); setNoteText(''); void reload(); toast('Anotação salva');
   };
-  const train = () => { haptic('ok'); nav.push({ name: 'session', config: { minutes: 10, mode: 'memorizar', focus: law.id, articleIds: [art.id], title: articleTitle(law.id, art) } }); };
+  const train = () => { haptic('ok'); nav.push({ name: 'session', config: { area, minutes: 10, mode: 'memorizar', focus: 'law:' + law.id, articleIds: [art.id], title: articleTitle(law.id, art) } }); };
 
   return (
     <motion.div className="stack" style={{ gap: 14 }}
-      onPanEnd={(_e: unknown, i: PanInfo) => { if (i.offset.x < -110 && Math.abs(i.offset.y) < 60 && next) { haptic('soft'); nav.replace({ name: 'article', id: next.id }); } }}>
+      onPanEnd={(_e: unknown, i: PanInfo) => { if (i.offset.x < -110 && Math.abs(i.offset.y) < 60 && next) { haptic('soft'); nav.replace({ name: 'article', id: next.id, area }); } }}>
       <PageHeader title={articleTitle(law.id, art)} sub={headingPath(law, art).map((h) => `${h.label} ${h.title}`).join(' › ')}
         right={<button className="icon-btn glass" aria-label={fav ? 'Remover dos favoritos' : 'Favoritar artigo'} onClick={toggleFav} style={{ color: fav ? 'var(--gold)' : undefined }}><IStar filled={fav} /></button>} />
 
@@ -413,7 +413,7 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
         <section>
           <div className="caps" style={{ margin: '8px 4px' }}>Relacionados</div>
           <div className="list">
-            {related.map((a) => <button key={a.id} className="list-item" onClick={() => nav.push({ name: 'article', id: a.id })}><ILink size={18} style={{ color: 'var(--text-3)' }} /><div className="grow small"><strong>{a.lab}</strong> <span className="muted">— citado no texto</span></div><IChevR className="chev" /></button>)}
+            {related.map((a) => <button key={a.id} className="list-item" onClick={() => nav.push({ name: 'article', id: a.id, area })}><ILink size={18} style={{ color: 'var(--text-3)' }} /><div className="grow small"><strong>{a.lab}</strong> <span className="muted">— citado no texto</span></div><IChevR className="chev" /></button>)}
             {lessons.map((l) => <button key={l.id} className="list-item" onClick={() => nav.push({ name: 'lesson', id: l.id })}><span className="badge badge-gold">Microaula</span><div className="grow small">{l.titulo}</div><IChevR className="chev" /></button>)}
             {comps.map((c) => <button key={c.id} className="list-item" onClick={() => nav.push({ name: 'compare', id: c.id })}><span className="badge badge-muted">Comparativo</span><div className="grow small">{c.titulo}</div><IChevR className="chev" /></button>)}
             {concepts.length > 0 && <button className="list-item" onClick={() => nav.push({ name: 'concepts', topic: concepts[0].topico })}><span className="badge badge-muted">Interpretação</span><div className="grow small">{concepts.length} exercício(s) conceitual(is)</div><IChevR className="chev" /></button>}
@@ -424,8 +424,8 @@ export function ArticleScreen({ id, unitId }: { id: string; unitId?: string }) {
       {reqs.length > 0 && <div className="card"><div className="caps" style={{ marginBottom: 6 }}>Previsão no edital</div>{reqs.map((r) => <p key={r.id} className="small" style={{ lineHeight: 1.45 }}>{r.texto}</p>)}</div>}
 
       <div className="row" style={{ gap: 10 }}>
-        {prev && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: prev.id })}><IChevL size={16} /> {prev.lab}</button>}
-        {next && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: next.id })}>{next.lab} <IChevR size={16} /></button>}
+        {prev && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: prev.id, area })}><IChevL size={16} /> {prev.lab}</button>}
+        {next && <button className="btn btn-quiet grow btn-sm turn-page" onClick={() => nav.replace({ name: 'article', id: next.id, area })}>{next.lab} <IChevR size={16} /></button>}
       </div>
 
       <Sheet open={!!noteFor} onClose={() => setNoteFor(null)} label="Anotação">

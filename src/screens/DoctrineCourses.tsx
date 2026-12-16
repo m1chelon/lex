@@ -1,3 +1,4 @@
+import type { AreaId } from '../core/areas';
 import { ModeArt } from '../ui/GameArt';
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'react';
@@ -31,14 +32,15 @@ const courseCatalog = PUBLISHED_DOCTRINE_COURSES.map((course) => {
 
 const quantity = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
 
-export function DoctrineCatalog() {
+export function DoctrineCatalog({ active }: { active: boolean }) {
   const [query, setQuery] = useState('');
   const [started, setStarted] = useState(false);
   const [progress, setProgress] = useState(new Map<string, number>());
   useEffect(() => {
+    if (!active) return;
     const sub = liveQuery(doctrineCatalogCounts).subscribe({ next: setProgress, error: () => {} });
     return () => sub.unsubscribe();
-  }, []);
+  }, [active]);
   const term = fold(query.trim());
   const visible = courseCatalog.filter(course => (!started || progress.get(course.id)) && course.search.includes(term));
   return (
@@ -66,28 +68,29 @@ export function DoctrineCatalog() {
   );
 }
 
-export function DoctrineCourseScreen({ id, moduleId }: { id: string; moduleId?: string }) {
+export function DoctrineCourseScreen({ id, moduleId, area = 'geral', active }: { id: string; moduleId?: string; area?: AreaId; active: boolean }) {
   const course = courseCatalog.find((item) => item.id === id);
-  return course ? <DoctrineCourseDetail key={id} course={course} initialModule={moduleId} /> : <PageHeader title="Curso em reformulação" />;
+  return course ? <DoctrineCourseDetail area={area} active={active} key={id} course={course} initialModule={moduleId} /> : <PageHeader title="Curso em reformulação" />;
 }
 
-function DoctrineCourseDetail({ course, initialModule }: { course: (typeof courseCatalog)[number]; initialModule?: string }) {
+function DoctrineCourseDetail({ course, initialModule, area, active }: { area: AreaId; active: boolean; course: (typeof courseCatalog)[number]; initialModule?: string }) {
   const { id, total, bookTotals, chapterCount } = course;
   const [progress, setProgress] = useState<Awaited<ReturnType<typeof doctrineProgress>>>();
   const [progressError, setProgressError] = useState(false);
   const [bookIndex, setBookIndex] = useState(() => Math.max(0, course.books.findIndex((book) => book.chapters.some((chapter) => chapter.id === initialModule))));
   const [query, setQuery] = useState('');
   const [pending, setPending] = useState<SessionState | null>(null);
-  const canResume = pending?.config.doctrine?.courseId === id && !pending.finishedAt && pending.index < pending.items.length
+  const canResume = pending?.config.doctrine?.courseId === id && (pending.config.area ?? 'geral') === area && !pending.finishedAt && pending.index < pending.items.length
     && isCurrentDoctrineQuestion(pending.items[pending.index].key);
   const resumableModule = canResume && pending.config.doctrine?.filter === 'study' ? pending.config.doctrine.moduleId : undefined;
   useEffect(() => {
-    const subscription = liveQuery(() => Promise.all([doctrineProgress(id), loadSession()])).subscribe({
+    if (!active) return;
+    const subscription = liveQuery(() => Promise.all([doctrineProgress(id, area), loadSession()])).subscribe({
       next: ([data, session]) => { setProgress(data); setPending(session); setProgressError(false); },
       error: () => setProgressError(true),
     });
     return () => subscription.unsubscribe();
-  }, [id]);
+  }, [id, area, active]);
   const answered = progress?.filter((question) => question.answered).length ?? 0;
   const correct = progress?.filter((question) => question.correct).length ?? 0;
   const wrong = progress?.filter((question) => question.correct === false).length ?? 0;
@@ -111,7 +114,7 @@ function DoctrineCourseDetail({ course, initialModule }: { course: (typeof cours
       return;
     }
     nav.push({ name: 'session', config: {
-      area: 'geral', focus: 'auto', mode: 'memorizar', minutes: 7, title: course.title,
+      area, focus: 'auto', mode: 'memorizar', minutes: 7, title: course.title,
       activity: 'doctrine', doctrine: { courseId: id, ...scope },
     } });
   };
@@ -137,7 +140,7 @@ function DoctrineCourseDetail({ course, initialModule }: { course: (typeof cours
           </button>
         </div>
       </section>
-      {id === 'portugues' && <GrammarPanel />}
+      {id === 'portugues' && <GrammarPanel area={area} active={active} />}
       {progressError && <p className="small muted" role="status">O histórico do curso está indisponível neste aparelho.</p>}
       {progress && answered > 0 && <section className="contest-panel">
         <h2 className="title-m">Seu desempenho</h2>

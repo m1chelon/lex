@@ -174,7 +174,7 @@ export function Home() {
     if (unfinished || !items.length) return;
     haptic('ok');
     setShelf(undefined);
-    nav.push({ name: 'session', config: { area: settings.area, focus: 'auto', minutes: 7, mode: 'memorizar', activity: 'review',
+    nav.push({ name: 'session', config: { area: 'geral', focus: 'auto', minutes: 7, mode: 'memorizar', activity: 'review',
       practiceCardIds: items.slice(0, 8).map(({ card }) => card.id), title: 'Minha revisão' } });
   };
   const startSequence = (entry: typeof recentPlans[number]) => {

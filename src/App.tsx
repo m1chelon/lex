@@ -60,13 +60,13 @@ const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Elemen
   { id: 'formacao', label: 'Cursos', Icon: IBook },
 ];
 
-const TabScreen = memo(function TabScreen({ tab }: { tab: Tab }) {
+const TabScreen = memo(function TabScreen({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab) {
     case 'calendar': return <StudyCalendar root/>;
     case 'home': return <Home />;
-    case 'direito': return <VadeHome />;
-    case 'cursos': return <ConcursosScreen />;
-    case 'formacao': return <DoctrineCatalog />;
+    case 'direito': return <VadeHome active={active} />;
+    case 'cursos': return <ConcursosScreen active={active} />;
+    case 'formacao': return <DoctrineCatalog active={active} />;
     case 'map': return <StudyCalendar root initialView="progress"/>;
     case 'me': return <Me />;
   }
@@ -78,10 +78,10 @@ function RouteScreen({ r, active }: { r: Route; active: boolean }) {
   const present = useIsPresent();
   if (!present && (r.name === 'session' || r.name === 'simulado-run' || r.name === 'jogar')) return null;
   switch (r.name) {
-    case 'law': return <LawScreen id={r.id} headingId={r.headingId} />;
+    case 'law': return <LawScreen area={r.area} id={r.id} headingId={r.headingId} />;
     case 'ramo': return <RamoScreen ramo={r.ramo} />;
     case 'biblioteca': return <LawLibraryScreen />;
-    case 'article': return <ArticleScreen id={r.id} unitId={r.unitId} />;
+    case 'article': return <ArticleScreen area={r.area} id={r.id} unitId={r.unitId} />;
     case 'session': return <SessionScreen active={active} resume={r.resume} config={r.config} plan={r.plan} retryItems={r.retryItems} />;
     case 'lesson': return <LessonScreen id={r.id} />;
     case 'compare': return <CompareScreen id={r.id} />;
@@ -92,7 +92,7 @@ function RouteScreen({ r, active }: { r: Route; active: boolean }) {
     case 'favorites': return <FavoritesScreen />;
     case 'simulado': return <SimuladoConfig area={r.area} focus={r.focus} />;
     case 'jogar': return <JogarScreen scope={r.scope} mode={r.mode} adjust={r.adjust} />;
-    case 'doutrina-curso': return <DoctrineCourseScreen id={r.id} moduleId={r.moduleId} />;
+    case 'doutrina-curso': return <DoctrineCourseScreen area={r.area} active={active} id={r.id} moduleId={r.moduleId} />;
     case 'planned-lesson': return <TjmsContent exam={r.exam} launch={r}/>;
     case 'calendar': return <StudyCalendar initialExam={r.exam} initialView={r.view}/>;
     case 'planner': return <PlannerRoute active={active} />;
@@ -144,7 +144,7 @@ function TabPanels({ tab, covered, quiet, dir, variants }: {
       onAnimationComplete={phase => {
         if (phase === 'exit' && id !== tab) setPages(prev => prev.length > 1 && prev[0] === id ? prev.slice(1) : prev);
       }}>
-      <div className="wrap"><ErrorBoundary onBack={() => nav.tab('home')}><TabScreen tab={id} /></ErrorBoundary></div>
+      <div className="wrap"><ErrorBoundary onBack={() => nav.tab('home')}><TabScreen tab={id} active={!covered && id === tab} /></ErrorBoundary></div>
     </Screen>
   ));
 }

@@ -17,7 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { BLITZ_SECONDS, blitzDeadline, buildSession, canConsultStudySource, extendSession, finishSession, isStudyQuestion, loadSequence, loadSession, pendingSessionErrors, questionCheckpoint, requireCurrentSession, resumeSession, saveSession, saveSessionDraft, SessionConflict, sessionDeadline, sessionInProgress, type SessionConfig, type SessionState } from '../learn/session';
 import { contextChain, findTargets, shuffledOrderItems, type Exercise, type Seg } from '../learn/generators';
 import { GUIDED_MEMORY_SECONDS, savePlan, type Plan } from '../learn/plan';
-import { recordAnswer, markSeen } from '../learn/scheduler';
+import { recordAnswer, markReading } from '../learn/scheduler';
 import { checkTyped, fold } from '../learn/text';
 import { db, kvGet, type CardRow } from '../data/db';
 import { getArticle, getLaw, getUnit, articleTitle } from '../data/corpus';
@@ -766,12 +766,10 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
                 ? focus.split(':').slice(2).join(':') : SOURCES.find(l=>l.id===hit.law.id)?.ramo ?? hit.law.id;
               await recordReading(area ?? 'geral', ex.articleId, subject.replace(/^\d+\.\s*/,''), articleTitle(hit.law.id,hit.art));
             }
-            for (const unit of hit?.art.units ?? []) for (const dim of new Set(findTargets(unit).map((target) => target.dim))) {
-              const key = `L:${unit.id}:${dim}`;
-              await markSeen(key, { articleId: ex.articleId, unitId: unit.id, dim, type: 'read' });
-              const card = await db.cards.get(key);
-              if (card && card.stage < 1) await db.cards.update(key, { stage: 1 });
-            }
+            const articleId = ex.articleId;
+            await markReading((hit?.art.units ?? []).flatMap(unit =>
+              [...new Set(findTargets(unit).map(target => target.dim))].map(dim =>
+                ({ id: `L:${unit.id}:${dim}`, articleId, unitId: unit.id, dim }))));
           }
           if (ex.kind === 'term' && ex.termId) {
             const seen = await kvGet<string[]>('termsIntroduced', []);
@@ -872,7 +870,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
     const law = mapLawId ? getLaw(mapLawId) : undefined;
     return law ? law.articles.filter((a) => !a.rev).map((a) => a.id) : [];
   }, [mapLawId]);
-  const lawStatus = useAsync(() => mapSheet && mapScope === 'lei' ? historyArticleStatus(lawIds) : Promise.resolve(undefined), [mapSheet, mapScope, lawIds, s?.results.length]);
+  const lawStatus = useAsync(() => mapSheet && mapScope === 'lei' ? historyArticleStatus(lawIds, s?.config.area) : Promise.resolve(undefined), [mapSheet, mapScope, lawIds, s?.results.length, s?.config.area]);
   if (err) return <div className="stack" style={{ paddingTop: 40 }}>
     <div className="empty" role="status">{err}</div>
     {config?.activity === 'daily' && <button className="btn btn-primary" onClick={() => nav.replace({ name: 'jogar', adjust: true })}>Escolher outro treino</button>}

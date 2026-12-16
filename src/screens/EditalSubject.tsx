@@ -13,14 +13,15 @@ import { startGrammar } from './GrammarPanel';
 
 type Progress = Awaited<ReturnType<typeof doctrineProgress>>;
 
-export function EditalSubjectCard({ area, subject }: { area: 'tjsp' | 'tjms' | 'tjdft'; subject: EditalSubject }) {
+export function EditalSubjectCard({ area, subject, active }: { active: boolean; area: 'tjsp' | 'tjms' | 'tjdft'; subject: EditalSubject }) {
   const course = PUBLISHED_DOCTRINE_COURSES.find(({ id }) => id === subject.courseId);
   const [progress, setProgress] = useState<Progress>();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const sub = liveQuery(() => doctrineProgress(subject.courseId)).subscribe({ next: setProgress, error: () => setProgress([]) });
+    if (!active) return;
+    const sub = liveQuery(() => doctrineProgress(subject.courseId, area)).subscribe({ next: setProgress, error: () => setProgress([]) });
     return () => sub.unsubscribe();
-  }, [subject.courseId]);
+  }, [subject.courseId, area, active]);
   if (!course) return null;
   const chapters = course.books.flatMap((book) => book.chapters);
   const total = chapters.reduce((sum, chapter) => sum + chapter.questions.length, 0);
@@ -60,7 +61,7 @@ export function EditalSubjectCard({ area, subject }: { area: 'tjsp' | 'tjms' | '
         <button className="chip" aria-expanded={open} onClick={() => setOpen(!open)}>Tópicos do edital</button>
         {wrong > 0 && <button className="chip" onClick={() => start('errors')}><IX size={12} /> Refazer erros ({wrong})</button>}
         {course.id === 'portugues' && <button className="chip" onClick={() => startGrammar(undefined, area)}><IPlay size={12} /> Treino gramatical</button>}
-        <button className="chip" onClick={() => nav.push({ name: 'doutrina-curso', id: course.id })}><IBook size={12} /> Abrir curso</button>
+        <button className="chip" onClick={() => nav.push({ name: 'doutrina-curso', id: course.id, area })}><IBook size={12} /> Abrir curso</button>
       </div>
       {open && <div className="list">
         {subject.topics.map((topic) => {

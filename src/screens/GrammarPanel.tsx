@@ -18,12 +18,13 @@ export function startGrammar(topic?: GramTopic, area: AreaId = 'geral') {
   } });
 }
 
-export function GrammarPanel({ area = 'geral' }: { area?: AreaId }) {
+export function GrammarPanel({ area = 'geral', active = true }: { area?: AreaId; active?: boolean }) {
   const [stats, setStats] = useState<Stats>();
   useEffect(() => {
-    const sub = liveQuery(grammarStats).subscribe({ next: setStats, error: () => {} });
+    if (!active) return;
+    const sub = liveQuery(() => grammarStats(area)).subscribe({ next: setStats, error: () => {} });
     return () => sub.unsubscribe();
-  }, []);
+  }, [active, area]);
   return (
     <section className="contest-panel stack" aria-labelledby="grammar-title">
       <div className="row between" style={{ gap: 10, flexWrap: 'wrap' }}>

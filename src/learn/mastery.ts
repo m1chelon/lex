@@ -1,6 +1,8 @@
 // Inteligência de aprendizagem: domínio por artigo em 6 dimensões.
 // Um artigo NÃO é considerado dominado só pela literalidade: níveis altos
 // exigem também as dimensões aplicáveis (conceitos, prazos, penas, exceções).
+import type { AreaId } from '../core/areas';
+import { isExam, studyCards, cardArticleIds } from './examHistory';
 import { db, DIMS, type CardRow, type Dim } from '../data/db';
 import { retrievability } from './scheduler';
 import { getArticle } from '../data/corpus';
@@ -59,12 +61,30 @@ export function computeMastery(articleId: string, cards: CardRow[], now = new Da
   return { articleId, level, dims, due, seen, errors };
 }
 
-export async function masteryFor(articleIds: string[]): Promise<Map<string, ArticleMastery>> {
+export async function masteryFor(articleIds: string[], area?: AreaId): Promise<Map<string, ArticleMastery>> {
   const out = new Map<string, ArticleMastery>();
+  if (isExam(area)) {
+    const ids = new Set(articleIds);
+    const groups = new Map<string, CardRow[]>();
+    for (const card of await studyCards(area)) {
+      for (const id of cardArticleIds(card)) {
+        if (!ids.has(id)) continue;
+        const list = groups.get(id) ?? [];
+        list.push(card);
+        groups.set(id, list);
+      }
+    }
+    for (const id of ids) out.set(id, computeMastery(id, groups.get(id) ?? []));
+    return out;
+  }
   let all: CardRow[] = [];
   try { all = await db.cards.where('articleId').anyOf(articleIds).toArray(); } catch { all = []; }
   const by = new Map<string, CardRow[]>();
-  for (const c of all) if (c.articleId) by.set(c.articleId, [...(by.get(c.articleId) || []), c]);
+  for (const c of all) if (c.articleId) {
+    const list = by.get(c.articleId) ?? [];
+    list.push(c);
+    by.set(c.articleId, list);
+  }
   // exercícios conceituais contam para todos os artigos referenciados
   let concept: CardRow[] = [];
   try { concept = await db.cards.where('dim').anyOf(['conceitual', 'aplicacao']).filter((c) => !!c.conceptId).toArray(); } catch { concept = []; }
