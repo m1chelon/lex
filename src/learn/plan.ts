@@ -30,7 +30,7 @@ export function isPlanScope(value: unknown): value is PlanScope {
   const scope = value as PlanScope;
   if (scope.law !== undefined && !SOURCES.some((source) => source.id === scope.law)) return false;
   if (scope.kind === 'geral') return RAMOS.includes(scope.ramo);
-  return scope.kind === 'curso' && (scope.area === 'tjsp' || scope.area === 'tjms') && (scope.topico === undefined || typeof scope.topico === 'string');
+  return scope.kind === 'curso' && (scope.area === 'tjsp' || scope.area === 'tjms' || scope.area === 'tjdft') && (scope.topico === undefined || typeof scope.topico === 'string');
 }
 
 export function isPlan(value: unknown): value is Plan {
@@ -57,7 +57,7 @@ export function savePlan(p: Plan) {
 export function clearPlan() { state = null; try { localStorage.removeItem(KEY); } catch { /* ok */ } subs.forEach((f) => f()); }
 export const usePlan = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state, () => state);
 
-export const COURSE_NAME: Record<Exclude<AreaId, 'geral'>, string> = { tjsp: 'TJSP · Escrevente', tjms: 'TJMS · Analista' };
+export const COURSE_NAME: Record<Exclude<AreaId, 'geral'>, string> = { tjsp: 'TJSP · Escrevente', tjms: 'TJMS · Analista', tjdft: 'TJDFT · Analista Judiciário' };
 const shortOf = (id: string) => SOURCES.find((s) => s.id === id)?.short ?? id;
 export const topicoLabel = (t: string) => t.replace(/^\d+\.\s*/, '');
 

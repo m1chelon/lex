@@ -72,7 +72,7 @@ function normalizedSettings(value: Partial<Settings>): Settings {
     library: value.library === 'grade' || value.library === 'lista' ? value.library : 'estante',
     haptics: typeof value.haptics === 'boolean' ? value.haptics : DEFAULTS.haptics,
     underlineAll: value.underlineAll === true,
-    area: value.area === 'tjsp' || value.area === 'tjms' ? value.area : DEFAULTS.area,
+    area: value.area === 'tjsp' || value.area === 'tjms' || value.area === 'tjdft' ? value.area : DEFAULTS.area,
     provarMix: value.provarMix === 'literal' || value.provarMix === 'casos' ? value.provarMix : DEFAULTS.provarMix,
     theme: 'aura',
     name: typeof value.name === 'string' ? value.name.slice(0, 24) : '',

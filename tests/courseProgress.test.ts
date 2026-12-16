@@ -28,14 +28,14 @@ it('conta cada artigo estudado uma vez por matéria e inclui no total as leis ai
   expect(progress.get('Eleitoral')?.seen).toBe(0);
 });
 
-it('mostra o mesmo avanço nas capas e nos detalhes dos dois editais', async () => {
+it('mostra o mesmo avanço nas capas e nos detalhes dos três editais', async () => {
   vi.stubGlobal('fetch', async (url: string) => new Response(await readFile(new URL(`../public/${url}`, import.meta.url), 'utf8')));
   await ensureLaws(['cp', 'cf', 'cpp']);
   await db.kv.put({ key: 'readArticles', value: ['cp.293', 'cp.293', 'cp.312', 'cf.5'] });
   await markSeen('literal:cp.312', { articleId: 'cp.312', dim: 'literal', type: 'cloze-multi' });
   await markSeen('conceito:316', { conceptId: 'lex-caso-cp.316', dim: 'aplicacao', type: 'concept' });
   const cards = await loadExamCoverage();
-  for (const area of ['tjsp', 'tjms'] as const) {
+  for (const area of ['tjsp', 'tjms', 'tjdft'] as const) {
     const { required } = coverage(area);
     const stats = courseStats(await loadCourseProgress(area), required);
     expect(cards[area]).toEqual({ seen: stats.seen, total: required.size });

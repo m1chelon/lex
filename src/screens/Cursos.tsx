@@ -30,12 +30,12 @@ export function ConcursosScreen() {
   const plan = usePlan();
   const [query, setQuery] = useState('');
   const term = fold(query.trim());
-  const exams = (['tjsp', 'tjms'] as const).filter(id =>
-    fold([COURSE_NAME[id], getArea(id).subtitle, ...courseTopics(id).map(item => item.topico)].join(' ')).includes(term));
+  const exams = (['tjsp', 'tjms', 'tjdft'] as const).filter(id =>
+    fold([COURSE_NAME[id], getArea(id).title, getArea(id).edital?.orgao, getArea(id).subtitle, ...courseTopics(id).map(item => item.topico)].join(' ')).includes(term));
   const showGeneral = fold('Sem edital Direito em geral qualquer lei ou matéria').includes(term);
   const general = plan?.scope.kind === 'geral' ? plan.scope : { kind: 'geral' as const, ramo: 'Constitucional' as const };
-  const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms', { seen: number; total: number }>>>({});
-  useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms')])]); }, []);
+  const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms' | 'tjdft', { seen: number; total: number }>>>({});
+  useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms'), ...areaLaws('tjdft')])]); }, []);
   useEffect(() => {
     const sub = liveQuery(loadExamCoverage).subscribe({ next: setCoverage, error: () => {} });
     return () => sub.unsubscribe();
@@ -59,7 +59,7 @@ export function ConcursosScreen() {
           icon={<Flag area="geral" width={26} rounded={4} wave />}
           onOpen={() => nav.push({ name: 'jogar', scope: general, adjust: true })} />}
       </Library>
-      {!exams.length && !showGeneral && <p role="status">Nenhum concurso encontrado. Tente TJSP ou TJMS.</p>}
+      {!exams.length && !showGeneral && <p role="status">Nenhum concurso encontrado. Tente TJSP, TJMS ou TJDFT.</p>}
     </div>
   );
 }
@@ -76,7 +76,7 @@ const COURSE_BLOCKS: Record<string, string> = {
   III: 'Bloco III · Conhecimentos Gerais',
 };
 
-export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boolean }) {
+export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; active: boolean }) {
   const [query, setQuery] = useState('');
   const [trilha, setTrilha] = useState<'lei' | 'conteudo'>('lei');
   const version = useCorpusVersion();
@@ -214,6 +214,9 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms'; active: boole
               <p className="small muted">{a.edital.regra}</p>
               <p className="small muted">O Regimento Interno do app inclui os Assentos 597/2026 e 598/2026, posteriores ao edital. O Tomo I das Normas da Corregedoria usa a compilação de 22/10/2026.</p>
             </details>
+          </> : id === 'tjdft' ? <>
+            <p className="small muted">Referência: Edital 01/2022, com a 3ª retificação, cargo de Analista Judiciário – Área Judiciária, sem especialidade. A prova tinha 10 questões de Português, 10 de ética e normas internas e 40 de Direito.</p>
+            <p className="small muted">A trilha de lei seca utiliza a legislação disponível no LEX; normas ainda não importadas aparecem como lacunas. Os materiais privados, incluindo aulas antigas e atualizadas, são instalados separadamente. Este não é um edital novo.</p>
           </> : <>
             <p className="small muted">O treino de lei seca usa os textos integrais das normas associadas às disciplinas do Anexo I, conforme o edital com a 2ª retificação.</p>
             <p className="small muted">O programa da FGV também inclui doutrina e jurisprudência além da lei seca. Língua Portuguesa tem curso próprio de questões.</p>

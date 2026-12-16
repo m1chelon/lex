@@ -53,7 +53,7 @@ export function searchArticles(laws: LawDoc[], query: string, limit = 50) {
   return results;
 }
 
-const contests = (['tjsp', 'tjms'] as const).map((id) => ({
+const contests = (['tjsp', 'tjms', 'tjdft'] as const).map((id) => ({
   id, title: COURSE_NAME[id], index: normAnswer(COURSE_NAME[id] + ' ' + getArea(id).title + ' ' + getArea(id).subtitle + ' ' + getArea(id).edital?.title),
 }));
 let chapters: { id: string; moduleId: string; title: string; course: string; haystack: string }[] | undefined;

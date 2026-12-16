@@ -231,10 +231,10 @@ function PlannerLawFields({ goal, onChange }: { goal: Extract<StudyGoal, { kind:
     : scope.topico ? topics.find((topic) => topic.topico === scope.topico)?.laws ?? [] : areaLaws(scope.area)).filter(normAvailable);
   return <>
     <label>Origem<select value={area} onChange={(event) => {
-      const value = event.target.value as 'geral' | 'tjsp' | 'tjms';
+      const value = event.target.value as 'geral' | 'tjsp' | 'tjms' | 'tjdft';
       onChange({ ...goal, scope: value === 'geral' ? firstLaw.scope : { kind: 'curso', area: value } });
     }}>
-      <option value="geral">Legislação</option><option value="tjsp">{COURSE_NAME.tjsp}</option><option value="tjms">{COURSE_NAME.tjms}</option>
+      <option value="geral">Legislação</option><option value="tjsp">{COURSE_NAME.tjsp}</option><option value="tjms">{COURSE_NAME.tjms}</option><option value="tjdft">{COURSE_NAME.tjdft}</option>
     </select></label>
     {scope.kind === 'geral' ? <label>Matéria<select value={scope.ramo} onChange={(event) => onChange({ ...goal, scope: { kind: 'geral', ramo: event.target.value as Ramo } })}>
       {RAMOS.filter((ramo) => ramo === scope.ramo || lawsByRamo(ramo).some(normAvailable)).map((ramo) => <option key={ramo}>{ramo}</option>)}

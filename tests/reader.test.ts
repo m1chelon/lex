@@ -13,6 +13,9 @@ it('preserva a página antiga e permite avançar separadamente em cada edital', 
   });
   expect(readingPage('tjms', 'aula', 7)).toBe(7);
   expect(readingPage('tjsp', 'aula', 20)).toBe(9);
+  expect(readingPage('tjdft', 'aula', 20)).toBe(1);
+  saveReadingPage('tjdft', 'aula', 11);
+  expect(readingPage('tjdft', 'aula', 20)).toBe(11);
   saveReadingPage('tjsp', 'aula', 14);
   saveReadingPage('tjms', 'aula', 3);
   expect(readingPage('tjsp', 'aula', 20)).toBe(14);

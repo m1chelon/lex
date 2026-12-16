@@ -122,7 +122,7 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
   };
   useEffect(()=>{
     let active=true;
-    void separateLegacyMarks(id).catch(() => {
+    if (exam !== 'tjdft') void separateLegacyMarks(id).catch(() => {
       if (active) toast('Não foi possível recuperar destaques anteriores. Reabra a aula para tentar de novo.');
     });
     const task=getDocument({url,isEvalSupported:false});

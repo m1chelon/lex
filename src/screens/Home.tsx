@@ -215,7 +215,7 @@ export function Home() {
     const area = entry.config.area;
     return (
       <button className="catalog-tile" key={JSON.stringify([entry.config.area, entry.config.focus, entry.config.mode, entry.config.mix])} disabled={!!unfinished} onClick={() => startSequence(entry)}>
-        <span className="catalog-cover"><CourseCover kind={area === 'tjsp' || area === 'tjms' ? area : LAW_COVER[law] ?? 'geral'} /></span>
+        <span className="catalog-cover"><CourseCover kind={area === 'tjsp' || area === 'tjms' || area === 'tjdft' ? area : LAW_COVER[law] ?? 'geral'} /></span>
         <span className="catalog-tile-copy">
           <strong>{label}</strong>
           <small>{area && area !== 'geral' ? COURSE_NAME[area] : NICE[law] ?? 'Direito em geral'} · {entry.config.blitz ? MODE_INFO.relampago.label : MODE_INFO[entry.config.mode]?.label ?? 'Treino'}</small>
@@ -321,7 +321,7 @@ export function Home() {
           id: 'concursos', title: 'Concursos', heading: 'Treino por edital', description: 'Pratique os artigos do TJSP e do TJMS.',
           art: <div className="featured-cover">
             <CourseCover kind="tjsp" />
-            <div className="featured-flags" aria-hidden="true"><Flag area="tjsp" width={26} wave /><Flag area="tjms" width={26} wave /></div>
+            <div className="featured-flags" aria-hidden="true"><Flag area="tjsp" width={26} wave /><Flag area="tjms" width={26} wave /><Flag area="tjdft" width={26} wave /></div>
           </div>,
           action: <button className="featured-action" onClick={() => nav.tab('cursos')}><IClipboard size={16} /> Ver concursos</button>,
         },

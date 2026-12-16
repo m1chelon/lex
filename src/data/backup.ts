@@ -35,7 +35,7 @@ function parseBackup(value: unknown) {
   });
   const reviews = rows(value.reviews).map((row) => {
     if (typeof row.cardId !== 'string' || typeof row.correct !== 'boolean' || typeof row.type !== 'string' || ![row.at, row.ms, row.rating].every(Number.isFinite)) throw new Error('Revisão inválida');
-    if ((row.exam != null && !['tjms','tjsp','geral'].includes(String(row.exam)))
+    if ((row.exam != null && !['tjms','tjsp','tjdft','geral'].includes(String(row.exam)))
       || (row.alternatives != null && (!Array.isArray(row.alternatives) || !row.alternatives.every(value => typeof value === 'string')))
       || [row.exam, row.articleId, row.subject, row.unitId, row.given, row.expected, row.target, row.mode].some(v => v != null && typeof v !== 'string')
       || Number(row.ms) < 0 || !Number.isFinite(+new Date(Number(row.at)))) throw new Error('Revisão inválida');
@@ -211,8 +211,8 @@ export async function eraseProfileData() {
   try {
     const single = [PROFILE_SETTINGS_KEY, 'lex.weather', 'lex.pomodoro', 'lex.room.v1', 'calendar.hours',
       'calendar.blocks', 'tjms.pdf.theme', 'tjms.pdf.brightness'].map(key => profileStorageKey(key));
-    const prefixes = ['pdf.note.', 'tjms.pdf.v2.page.', 'tjms.pdf.v3.page.', 'tjsp.pdf.v3.page.'].map(key => profileStorageKey(key));
-    for (const exam of ['tjms','tjsp']) {
+    const prefixes = ['pdf.note.', 'tjms.pdf.v2.page.', 'tjms.pdf.v3.page.', 'tjsp.pdf.v3.page.', 'tjdft.pdf.v3.page.'].map(key => profileStorageKey(key));
+    for (const exam of ['tjms','tjsp','tjdft']) {
       single.push(`lex.${exam}.${activeProfile.id}.prefs`);
       prefixes.push(`lex.${exam}.v2.${activeProfile.id}.`);
     }

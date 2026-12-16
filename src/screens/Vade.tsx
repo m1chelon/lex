@@ -75,7 +75,7 @@ export function VadeHome() {
           const progress = branchCoverage?.get(ramo);
           const cover:Record<Ramo,CoverKind> = { Constitucional:'const', Administrativo:'administrativo', Civil:'civil',
             'Processual Civil':'processoCivil', Penal:'penal', 'Processual Penal':'processoPenal', Eleitoral:'eleit',
-            'Direitos sociais':'consumidor','Interna TJSP':'tjsp','Interna TJMS':'tjms' };
+            'Direitos sociais':'consumidor','Interna TJSP':'tjsp','Interna TJMS':'tjms','Interna TJDFT':'tjdft' };
           return <CatalogCard key={ramo} kind={cover[ramo]} title={branchTitle(ramo)} icon={RAMO_STYLE[ramo].icon(21)}
             seen={progress?.seen} total={progress?.total} subtitle={progress ? `${branchPercent.format(progress.seen / progress.total)} estudado · ${progress.total} artigos` : coverageStatus}
             onOpen={() => nav.push({ name:'ramo',ramo })} />;

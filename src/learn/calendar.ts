@@ -14,10 +14,10 @@ export function readActivity(key: string, value: unknown): Activity | null {
   // As leituras de artigos já eram salvas sem id de aula, inclusive em Estudo geral.
   if (item.track === 'Lei seca') {
     const prefix = readingPrefix(item.day, item.exam);
-    return ['tjms','tjsp','geral'].includes(item.exam) && key.startsWith(prefix) && key.length > prefix.length
+    return ['tjms','tjsp','tjdft','geral'].includes(item.exam) && key.startsWith(prefix) && key.length > prefix.length
       && item.id === undefined && !item.attempts && !item.retries && !item.pages.length ? item : null;
   }
-  return item.track === 'Conteúdo' && ['tjms','tjsp'].includes(item.exam) && typeof item.id === 'string'
+  return item.track === 'Conteúdo' && ['tjms','tjsp','tjdft'].includes(item.exam) && typeof item.id === 'string'
     && !!item.id && key === ['calendar.activity',item.day,item.exam,item.id].join('.') ? item : null;
 }
 

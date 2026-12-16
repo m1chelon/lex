@@ -1,8 +1,9 @@
 // Áreas de estudo: concursos (editais mapeados) e biblioteca geral.
+import { REQUIREMENTS_TJDFT } from './tjdft';
 import { REQUIREMENTS, type Requirement } from './edital';
 import { EDITAL, SOURCES, type Ramo } from './sources';
 
-export type AreaId = 'tjsp' | 'tjms' | 'geral';
+export type AreaId = 'tjsp' | 'tjms' | 'tjdft' | 'geral';
 
 export interface EditalInfo { id: string; title: string; orgao: string; publicacao: string; url: string; regra: string }
 
@@ -31,11 +32,20 @@ export const REQUIREMENTS_TJMS: Requirement[] = TJMS_DISC.flatMap((d) => d.leis.
   bloco: d.bloco, topico: d.topico, law, texto: d.texto, sel: [{ all: true as const }],
 })));
 
+export const EDITAL_TJDFT: EditalInfo = {
+  id: 'tjdft-2022', title: 'Analista Judiciário — Área Judiciária (sem especialidade)',
+  orgao: 'Tribunal de Justiça do Distrito Federal e dos Territórios — FGV',
+  publicacao: 'Edital nº 01/2022, 3ª retificação, Anexo I',
+  url: 'https://conhecimento.fgv.br/sites/default/files/concursos/tjdft_-_edital_07-10-2022_retificado_3.pdf',
+  regra: 'Edital histórico de referência. Leis do LEX podem conter alterações posteriores; confira a legislação aplicável ao próximo edital.',
+};
+
 export interface Area { id: AreaId; title: string; short: string; subtitle: string; requirements: Requirement[]; edital?: EditalInfo }
 
 export const AREAS: Area[] = [
   { id: 'tjsp', title: 'TJSP — Escrevente Técnico Judiciário', short: 'TJSP', subtitle: 'Edital 02/2026 · 2ª a 10ª RAJs', requirements: REQUIREMENTS, edital: EDITAL },
   { id: 'tjms', title: 'TJMS — Analista Judiciário (Área Fim)', short: 'TJMS', subtitle: 'Edital FGV 2025 · leis citadas no Anexo I, na íntegra', requirements: REQUIREMENTS_TJMS, edital: EDITAL_TJMS },
+  { id: 'tjdft', title: 'TJDFT — Analista Judiciário — Área Judiciária', short: 'TJDFT', subtitle: 'Área Judiciária · Edital FGV 01/2022 (referência)', requirements: REQUIREMENTS_TJDFT, edital: EDITAL_TJDFT },
   { id: 'geral', title: 'Direito em geral', short: 'Geral', subtitle: 'Toda a biblioteca, leis e códigos na íntegra', requirements: [] },
 ];
 export const getArea = (id: AreaId) => AREAS.find((a) => a.id === id)!;
@@ -46,5 +56,5 @@ export function areaLaws(id: AreaId): string[] {
   return [...new Set(getArea(id).requirements.map((r) => r.law))];
 }
 
-export const RAMOS: Ramo[] = ['Constitucional', 'Administrativo', 'Civil', 'Processual Civil', 'Penal', 'Processual Penal', 'Eleitoral', 'Direitos sociais', 'Interna TJSP', 'Interna TJMS'];
+export const RAMOS: Ramo[] = ['Constitucional', 'Administrativo', 'Civil', 'Processual Civil', 'Penal', 'Processual Penal', 'Eleitoral', 'Direitos sociais', 'Interna TJSP', 'Interna TJMS', 'Interna TJDFT'];
 export const lawsByRamo = (r: Ramo) => SOURCES.filter((s) => s.ramo === r).map((s) => s.id);

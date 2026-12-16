@@ -15,7 +15,7 @@ beforeEach(async () => {
   await Promise.all([db.kv.clear(),db.cards.clear(),db.reviews.clear(),db.marks.clear()]);
 });
 
-it.each(['tjms','tjsp','geral'])('reabre o backup de uma leitura de lei da versão anterior em %s', async exam => {
+it.each(['tjms','tjsp','tjdft','geral'])('reabre o backup de uma leitura de lei da versão anterior em %s', async exam => {
   const day='2026-02-09', article='cp.293';
   const key=['calendar.activity.read',day,exam,article].join('.');
   const value={day,exam,subject:'Direito Penal',title:'CP · Art. 293',track:'Lei seca',pages:[],attempts:0,hits:0,retries:0,recovered:0};

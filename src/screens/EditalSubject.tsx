@@ -13,7 +13,7 @@ import { startGrammar } from './GrammarPanel';
 
 type Progress = Awaited<ReturnType<typeof doctrineProgress>>;
 
-export function EditalSubjectCard({ area, subject }: { area: 'tjsp' | 'tjms'; subject: EditalSubject }) {
+export function EditalSubjectCard({ area, subject }: { area: 'tjsp' | 'tjms' | 'tjdft'; subject: EditalSubject }) {
   const course = PUBLISHED_DOCTRINE_COURSES.find(({ id }) => id === subject.courseId);
   const [progress, setProgress] = useState<Progress>();
   const [open, setOpen] = useState(false);

@@ -13,7 +13,7 @@ import processoPenal from '../assets/covers/processo-penal.webp';
 import tjms from '../assets/covers/tjms.webp';
 import tjsp from '../assets/covers/tjsp.webp';
 
-const PAINTINGS = { geral, tjsp, tjms, const: constitucional, penal, civil, processoCivil, processoPenal,
+const PAINTINGS = { geral, tjsp, tjms, tjdft: constitucional, const: constitucional, penal, civil, processoCivil, processoPenal,
   eleit: eleitoral, administrativo, consumidor, hermeneutica, portugues, informatica };
 
 export type CoverKind = keyof typeof PAINTINGS;

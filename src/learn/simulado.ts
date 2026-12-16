@@ -10,7 +10,7 @@ import { RecentTopics, pickProvisionTarget, questionTargets } from './lawQuestio
 import { provisionUnits } from './provisions';
 import type { Mutation } from './mutations';
 import { practiceHistory, scopeArticles, scopeLaws, conceptExercise, conceptInScope, type SessionConfig } from './session';
-import { areaLaws, EDITAL_TJMS, type AreaId } from '../core/areas';
+import { areaLaws, EDITAL_TJMS, EDITAL_TJDFT, type AreaId } from '../core/areas';
 import { EDITAL } from '../core/sources';
 import { topicoLabel } from './plan';
 import { loadCalibration, recordAnswer } from './scheduler';
@@ -29,7 +29,7 @@ export interface Questao {
   options?: SimOption[]; ce?: 'C' | 'E'; mutation?: Mutation; officialText?: string; target?: string; dim?: Dim;
 }
 export interface Simulado {
-  id: string; estilo: Estilo; area?: AreaId; edital?: 'tjsp' | 'tjms'; n: number; tempoMin: number | null; createdAt: number; title: string;
+  id: string; estilo: Estilo; area?: AreaId; edital?: 'tjsp' | 'tjms' | 'tjdft'; n: number; tempoMin: number | null; createdAt: number; title: string;
   scopeKey?: string;
   timeByQuestion?: Record<string, number>;
   position?: number; questoes: Questao[]; respostas: Record<string, string>; finishedAt?: number; startedAt: number;
@@ -46,6 +46,16 @@ export const EDITAL_SIMULADO = {
       { id: 'III', label: 'Conhecimentos Gerais · Informática', n: 9, minimum: null, course: 'informatica' },
     ],
   },
+  tjdft: {
+    title: 'TJDFT · Analista — treino por blocos',
+    detail: '10 de Português, 10 de legislação básica e 40 de Direito; questões próprias do LEX, não uma reprodução da prova de 2022. A discursiva e as normas ainda não importadas ficam fora.',
+    url: EDITAL_TJDFT.url,
+    blocks: [
+      { id: 'Português', label: 'Língua Portuguesa', n: 10, minimum: null, course: 'portugues' },
+      { id: 'Conhecimentos Básicos', label: 'Ética e normas internas disponíveis', n: 10, minimum: null },
+      { id: 'Conhecimentos Específicos', label: 'Conhecimentos Específicos', n: 40, minimum: 20 },
+    ],
+  },
   tjms: {
     title: 'TJMS · Blocos jurídicos',
     detail: '5 de Noções de Legislação e 40 de Conhecimentos Específicos. Português e conteúdos sem banco próprio ficam fora.',
@@ -57,7 +67,7 @@ export const EDITAL_SIMULADO = {
   },
 } as const;
 
-export const editalQuestionCount = (area: 'tjsp' | 'tjms') => EDITAL_SIMULADO[area].blocks.reduce((total, block) => total + block.n, 0);
+export const editalQuestionCount = (area: 'tjsp' | 'tjms' | 'tjdft') => EDITAL_SIMULADO[area].blocks.reduce((total, block) => total + block.n, 0);
 
 const L = 'ABCDE';
 
@@ -257,7 +267,7 @@ export async function gerarSimulado(cfg: SessionConfig, estilo: Estilo, n: numbe
   return sim;
 }
 
-export async function gerarSimuladoEdital(area: 'tjsp' | 'tjms', tempoMin: number | null): Promise<Simulado> {
+export async function gerarSimuladoEdital(area: 'tjsp' | 'tjms' | 'tjdft', tempoMin: number | null): Promise<Simulado> {
   await ensureLaws(areaLaws(area));
   const seed = hashStr(`edital:${area}:${Date.now()}`);
   const used = new Set<string>();
@@ -296,7 +306,7 @@ export async function gerarSimuladoEdital(area: 'tjsp' | 'tjms', tempoMin: numbe
     };
     for (const [idx, [topic, ids]] of shuffledTopics.entries()) {
       const n = Math.floor(block.n / topics.size) + (idx < block.n % topics.size ? 1 : 0);
-      await practice(topic, ids, n, area === 'tjms' && block.id === 'Conhecimentos Específicos');
+      await practice(topic, ids, n, (area === 'tjms' || area === 'tjdft') && block.id === 'Conhecimentos Específicos');
     }
     for (const [topic, ids] of shuffledTopics) {
       if (blockQuestions.length >= block.n) break;
@@ -507,9 +517,9 @@ export function readSavedSimulado(value: unknown, id: string): Simulado | null {
     || (saved.scopeKey != null && typeof saved.scopeKey !== 'string')
     || Array.isArray(saved.respostas) || !Number.isFinite(saved.startedAt)
     || (saved.tempoMin != null && (!Number.isFinite(saved.tempoMin) || saved.tempoMin < 0))
-    || (saved.area !== undefined && !['tjsp','tjms','geral'].includes(saved.area))
+    || (saved.area !== undefined && !['tjsp','tjms','tjdft','geral'].includes(saved.area))
     || (saved.finishedAt != null && (!Number.isFinite(saved.finishedAt) || saved.finishedAt < saved.startedAt || saved.finishedAt <= 0))
-    || (saved.edital !== undefined && saved.edital !== 'tjsp' && saved.edital !== 'tjms')) return null;
+    || (saved.edital !== undefined && saved.edital !== 'tjsp' && saved.edital !== 'tjms' && saved.edital !== 'tjdft')) return null;
   const ids = new Set<string>();
   const respostas: [string, string][] = [];
   const times: [string, number][] = [];

@@ -17,7 +17,7 @@ type ArticleProgress = {
 
 export type CourseProgress = Awaited<ReturnType<typeof loadCourseProgress>>;
 
-export function loadCourseProgress(area: 'tjsp' | 'tjms') {
+export function loadCourseProgress(area: 'tjsp' | 'tjms' | 'tjdft') {
   return loadArticleProgress(coverage(area).required);
 }
 
@@ -39,13 +39,13 @@ async function seenArticleIds() {
 // o histórico de repetições de cada artigo para abrir a aba de concursos.
 export async function loadExamCoverage() {
   const articles = await seenArticleIds();
-  const count = (area: 'tjsp' | 'tjms') => {
+  const count = (area: 'tjsp' | 'tjms' | 'tjdft') => {
     const { required } = coverage(area);
     let seen = 0;
     for (const id of articles) if (required.has(id)) seen++;
     return { seen, total: required.size };
   };
-  return { tjsp: count('tjsp'), tjms: count('tjms') };
+  return { tjsp: count('tjsp'), tjms: count('tjms'), tjdft: count('tjdft') };
 }
 
 export async function loadBranchCoverage() {

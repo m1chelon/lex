@@ -61,7 +61,7 @@ function NewProfileForm({ onCreate, first = false, preserve = false }: {
         <select className="input" value={area} onChange={(event) => setArea(event.target.value as Settings['area'])}>
           <option value="geral">Direito em geral</option>
           <option value="tjsp">{COURSE_NAME.tjsp}</option>
-          <option value="tjms">{COURSE_NAME.tjms}</option>
+          <option value="tjms">{COURSE_NAME.tjms}</option><option value="tjdft">{COURSE_NAME.tjdft}</option>
         </select>
       </label>
       <div className="profile-form-fields">
