@@ -301,7 +301,7 @@ export function Home() {
           <h2 id="home-guide-title" className="title-s">O que você quer fazer?</h2>
           <div className="home-guide-grid">
             <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="scale" /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Estudar um edital</strong><small>TJSP, TJMS</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Estudar um edital</strong><small>TJSP, TJMS e TJDFT</small></button>
             <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><ModeArt mode="aprender" /><strong>Teoria e questões</strong><small>Doutrina, Português, Informática</small></button>
             <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Ver meu progresso</strong><small>Mapa de acertos</small></button>
           </div>

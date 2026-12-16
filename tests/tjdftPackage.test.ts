@@ -16,10 +16,11 @@ it.skipIf(!packagePath)('instala o pacote privado real e lê todas as 151 aulas'
   let total=0;
   for (const l of lessons) {
     const q=await getLesson(l.id,'tjdft');
+    expect(l.number).toBeGreaterThan(0);
     expect(l.number).toBe(q.questions.length);
     expect(await databases.tjdft.pdf.get(l.id)).toBeTruthy();
     total+=q.questions.length;
   }
-  expect(total).toBeGreaterThan(6500);
+  expect(total).toBeGreaterThan(7300);
   await expect(installContent(file,'tjsp')).rejects.toThrow('pacote do TJSP');
 }, 180000);

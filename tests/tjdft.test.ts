@@ -33,7 +33,10 @@ it('gera simulado com a distribuição 10/10/40 a partir das normas disponíveis
   await ensureLaws(areaLaws('tjdft'));
   const {required,items}=coverage('tjdft');
   expect(required.size).toBeGreaterThan(1000);
-  expect(items.find(i=>i.req.law==='l11697')?.missing.length).toBeGreaterThan(0);
+  expect(new Set(areaLaws('tjdft')).size).toBe(68);
+  expect(items.filter(i=>i.missing.length || !i.articles.length).map(i=>i.req.law)).toEqual([]);
+  expect(items.find(i=>i.req.law==='ritjdft')?.articles).toContain('ritjdft.463');
+  expect(items.find(i=>i.req.law==='tjdftpje')?.articles).toContain('tjdftpje.60');
   expect(areaLaws('tjdft').every(id=>getManifest()?.laws.some(m=>m.id===id))).toBe(true);
   const sim=await gerarSimuladoEdital('tjdft',null);
   expect(sim.questoes.length).toBe(60);

@@ -48,7 +48,7 @@ export const EDITAL_SIMULADO = {
   },
   tjdft: {
     title: 'TJDFT · Analista — treino por blocos',
-    detail: '10 de Português, 10 de legislação básica e 40 de Direito; questões próprias do LEX, não uma reprodução da prova de 2022. A discursiva e as normas ainda não importadas ficam fora.',
+    detail: '10 de Português, 10 de legislação básica e 40 de Direito; questões próprias do LEX, não uma reprodução da prova de 2022. O treino inclui normas históricas e exclui a discursiva.',
     url: EDITAL_TJDFT.url,
     blocks: [
       { id: 'Português', label: 'Língua Portuguesa', n: 10, minimum: null, course: 'portugues' },
