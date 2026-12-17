@@ -1,3 +1,4 @@
+import { orderLessons } from '../learn/lessonOrder';
 import { recordContent } from '../learn/calendar';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
@@ -93,7 +94,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   const [returnTo,setReturnTo]=useState<'summary'|'quiz'>();
   const [pdf,setPdf] = useState('');
   useEffect(() => {
-    const sub=liveQuery(()=>contentDB.catalog.toArray()).subscribe({next:setCatalog,error:()=>setMessage('Não foi possível abrir o armazenamento deste navegador.')});
+    const sub=liveQuery(()=>contentDB.catalog.toArray().then(orderLessons)).subscribe({next:setCatalog,error:()=>setMessage('Não foi possível abrir o armazenamento deste navegador.')});
     return ()=>sub.unsubscribe();
   },[contentDB]);
   useEffect(()=>{
@@ -203,7 +204,7 @@ export function TjmsContent({exam,launch}:{exam:Exam; launch?:{lesson:string;act
   const subjects=[...new Set(catalog.map(m=>m.subject))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   if(view==='map' || !lesson){
     const norm=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-    const lessons=catalog.filter(m=>(!subject || m.subject===subject) && norm(m.title+' '+m.subject).includes(norm(query.trim()))).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR',{numeric:true}));
+    const lessons=catalog.filter(m=>(!subject || m.subject===subject) && norm(m.title+' '+m.subject).includes(norm(query.trim())));
     return <section className="tjms-content tj-library stack">
       {subject && <button className="tj-back" onClick={()=>{setSubject('');setQuery('');}}><IChevL size={16}/> Todas as matérias</button>}
       <header className="tj-library-head"><div className="tj-heading-group"><TjmsHeadingIcon title={subject}/><div><p className="caps">{subject?'Matéria':'Trilha de conteúdo'}</p><h2 className="title-l">{subject || 'Minhas aulas'}</h2><p className="small muted">{subject?quantity(catalog.filter(m=>m.subject===subject).length,'aula','aulas'):quantity(subjects.length,'matéria','matérias')+' · '+quantity(catalog.length,'aula','aulas')}</p></div></div>

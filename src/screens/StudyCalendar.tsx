@@ -1,3 +1,4 @@
+import { orderLessons } from '../learn/lessonOrder';
 import { useEffect, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { db } from '../data/db';
@@ -78,7 +79,7 @@ export function StudyCalendar({root,initialExam,initialView='month'}:{root?:bool
   const [chosen,setChosen]=useState(''),[action,setAction]=useState<Action>('Questões'),[minutes,setMinutes]=useState(30);
   const [week,setWeek]=useState(weekStart(today));
   useEffect(()=>{const sub=liveQuery(history).subscribe({next:setRows,error:()=>toast('Falha ao carregar o histórico.')});return ()=>sub.unsubscribe();},[]);
-  useEffect(()=>{setLessons([]);const sub=liveQuery(()=>databases[exam].catalog.toArray()).subscribe(setLessons);return ()=>sub.unsubscribe();},[exam]);
+  useEffect(()=>{setLessons([]);const sub=liveQuery(()=>databases[exam].catalog.toArray().then(orderLessons)).subscribe(setLessons);return ()=>sub.unsubscribe();},[exam]);
   const topics=courseTopics(exam);
   const subjects=[...new Set([...topics.map(t=>topicoLabel(t.topico)),...lessons.map(l=>l.subject)])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const subject=subjects.includes(chosen)?chosen:subjects[0];
