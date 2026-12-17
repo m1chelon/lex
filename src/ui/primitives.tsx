@@ -82,9 +82,9 @@ export function Ring({ value, size = 64, stroke = 6, children, color = 'var(--go
 }
 
 /* ---------- Controle segmentado com “gota” de vidro deslizante ---------- */
-export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string>({ value, options, onChange, label, className = '' }: { className?: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="segmented glass" role="group" aria-label={label}>
+    <div className={(`segmented glass ${className}`).trim()} role="group" aria-label={label}>
       <SelectionPill className="seg-thumb" value={value} />
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => { haptic('soft'); onChange(o.id); }}>

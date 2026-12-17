@@ -45,6 +45,32 @@ async def read(page, exam):
     button = lambda label: desk.get_by_role('button', name=label, exact=True)
     await desk.locator('canvas[aria-label="Página 1"]').wait_for()
     await expect(desk.locator('.tj-folio strong')).to_have_text('1')
+    if exam == 'tjsp':
+        await page.set_viewport_size(dict(width=1912, height=935))
+        await button('Ajustes de leitura').click()
+        await page.locator('.tj-papers [data-tone=escuro]').click()
+        await page.keyboard.press('Escape')
+        window = desk.locator('.pdf-window')
+        await expect(window).to_have_attribute('data-theme', 'escuro')
+        for zoom in [125, 150, 200]:
+            await button('Aumentar zoom').click()
+            await expect(button('Ajustar à largura')).to_have_text(f'{zoom}%')
+            width, overflow = await window.evaluate('e => [e.clientWidth, e.scrollWidth - e.clientWidth]')
+            assert width >= 8 * zoom and overflow <= 1, (zoom, width, overflow)
+        await page.wait_for_function("""() => {
+          const c=document.querySelector('.pdf-sheet canvas');
+          if (!c || c.style.visibility !== 'visible') return false;
+          const pixels=c.getContext('2d').getImageData(0,0,c.width,Math.floor(c.height/6)).data;
+          let black=false, white=false;
+          for(let i=0;i<pixels.length;i+=4) {
+            if(pixels[i]!==pixels[i+1] || pixels[i]!==pixels[i+2]) return false;
+            if(pixels[i]===0) black=true;
+            if(pixels[i]===255) white=true;
+          }
+          return black && white;
+        }""")
+        await button('Ajustar à largura').click()
+        await expect(button('Ajustar à largura')).to_have_text('100%')
     await button('Próxima página').click()
     await desk.locator('canvas[aria-label="Página 2"]').wait_for()
     await expect(desk.locator('.tj-folio strong')).to_have_text('2')

@@ -20,8 +20,8 @@ const themes = [
 
 // Treat antialiased pixels as ink coverage and blend ink and paper in linear light.
 function recolor(canvas:HTMLCanvasElement,theme:string) {
-  const ink=theme==='escuro'?[241,240,234]:[52,36,23];
-  const paper=theme==='escuro'?[22,26,41]:[246,232,202];
+  const ink=theme==='escuro'?[255,255,255]:[52,36,23];
+  const paper=theme==='escuro'?[0,0,0]:[246,232,202];
   const ctx=canvas.getContext('2d')!;
   const linear=(v:number)=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
   const encode=(v:number)=>Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055));
@@ -40,6 +40,13 @@ function recolor(canvas:HTMLCanvasElement,theme:string) {
     }
     ctx.putImageData(image,0,y);
   }
+}
+// O zoom amplia também a janela até ocupar a coluna disponível.
+// Medir a largura de referência sem aplicar a ampliação duas vezes.
+const readerWidth = 850;
+function baseWidth(root: HTMLElement) {
+  const gutter = root.offsetWidth - root.clientWidth;
+  return Math.max(0, Math.min(root.offsetWidth, readerWidth) - gutter);
 }
 const zoomSteps = [1, 1.25, 1.5, 2, 3, 4];
 function Page({ doc, n, width, theme, measure }: { measure:(page:number,ratio:number)=>void; theme:string; doc: PDFDocumentProxy; n: number; width: number }) {
@@ -143,7 +150,7 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
   useEffect(()=>{
     const root=host.current;
     if(!root || !doc)return;
-    function measure(){setWidth(root!.clientWidth);}
+    function measure(){setWidth(baseWidth(root!));}
     measure();
     const resize=new ResizeObserver(measure);resize.observe(root);
     const near=new Set<number>();
@@ -194,10 +201,10 @@ export default function TjmsPdf({questions,exam,url,id,title,subject,count,resta
         event.preventDefault();
         go(current+(event.key === 'PageDown' ? 1 : -1));
       }
-    }} style={{'--pdf-brightness':brightness/100} as CSSProperties} ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
+    }} style={{maxWidth:readerWidth*zoom, '--pdf-brightness':brightness/100} as CSSProperties} ref={host} tabIndex={0} aria-label="Páginas do PDF" data-theme={theme} onScroll={e=>{
       const root=e.currentTarget;
       // Um scroll pendente da largura anterior pode chegar antes do ResizeObserver.
-      if (!width || root.clientWidth !== width) return;
+      if (!width || baseWidth(root) !== width) return;
       const line=root.scrollTop+Math.min(80,root.clientHeight/4);
       let low=0,high=root.children.length-1;
       while(low<high){const mid=Math.ceil((low+high)/2);if((root.children[mid] as HTMLElement).offsetTop<=line)low=mid;else high=mid-1;}

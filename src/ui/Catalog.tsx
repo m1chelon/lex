@@ -20,7 +20,7 @@ export function Library({children, extra = ''}: { children:ReactNode; extra?:str
     return () => reveal?.cancel();
   }, [library]);
   return <>
-    <Segmented label="Visualização da biblioteca" value={library} options={[{id:'estante',label:'Estante'}, {id:'grade',label:'Grade'}, {id:'lista',label:'Lista'}]} onChange={value => setSettings({ library:value })} />
+    <Segmented className="library-view" label="Visualização da biblioteca" value={library} options={[{id:'estante',label:'Estante'}, {id:'grade',label:'Grade'}, {id:'lista',label:'Lista'}]} onChange={value => setSettings({ library:value })} />
     <div ref={grid} className={'contest-catalog '+extra} data-view={library}>{children}</div>
   </>;
 }

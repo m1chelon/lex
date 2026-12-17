@@ -400,3 +400,31 @@ dialog.tj-session .study-layout {
     & .jg-mode[aria-pressed=true] .mode-art { transform: translateY(-2px) scale(1.06); }
   }
 }
+
+/* Seletor local da biblioteca, sem alterar os controles de treino. */
+#root .segmented.library-view {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px;
+  gap: 0;
+  background: #090f2538;
+  border: 1px solid #c9d7ff26;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#root .library-view button {
+  flex: 0 1 auto;
+  min-height: 32px;
+  padding: 4px 13px;
+  font-size: .8rem;
+  font-weight: 550;
+}
+#root .library-view .seg-thumb {
+  background: #c1d6ff24;
+  box-shadow: none;
+  border: 1px solid #d8e4ff26;
+}
+@media (any-pointer: coarse) {
+  #root .library-view button { min-height: 44px; }
+}
