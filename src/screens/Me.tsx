@@ -72,6 +72,7 @@ export function Me() {
         <h1 className="title-xl">Você</h1>
         <button className="btn btn-quiet" onClick={() => setHelp(true)}><IInfo size={19} /> Ajuda e contato</button>
       </div>
+      <div className="stack profile-column">
       <div className="local-profile-row glass profile-current">
         <span className="profile-avatar"><Mascot size={42} avatar decorative /></span>
         <span className="grow profile-name"><strong>{profileName}</strong><small>{profileKindLabel(activeProfile.kind)} · Perfil ativo</small></span>
@@ -110,6 +111,8 @@ export function Me() {
       </div>
       <MoodSheet open={moodOpen} onClose={() => setMoodOpen(false)} />
 
+      </div>
+      <div className="stack profile-column">
       <div className="caps" style={{ margin: '8px 4px 0' }}>Aparência</div>
       <div className="card stack" style={{ gap: 10 }}>
         <label className="stack" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 620 }}>Como a Capi te chama</span><input className="input" value={s.name} maxLength={24} placeholder="Seu nome ou apelido" onChange={(e) => setSettings({ name: e.target.value })} /></label>
@@ -140,6 +143,8 @@ export function Me() {
         {!installed && <button className="row small muted" style={{ gap: 8 }} onClick={installApp}><IUpload size={17} /> Instalar o LEX neste dispositivo</button>}
       </div>
 
+      </div>
+      <div className="stack profile-column">
       <div className="caps" style={{ margin: '8px 4px 0' }}>Doutrina (acervo pessoal)</div>
       <div className="card stack" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 12 }}>
@@ -174,6 +179,7 @@ export function Me() {
       </div>
       <p className="xsmall faint" style={{ padding: '0 4px' }}>Sincronize seu progresso com o Google ou exporte um backup. Os registros de humor, as anotações e os destaques dos PDFs ficam neste aparelho.</p>
 
+      </div>
       <Sheet open={help} onClose={() => setHelp(false)} label="Ajuda e contato">
         <div className="stack">
           <h2 className="title-m">Ajuda e contato</h2>

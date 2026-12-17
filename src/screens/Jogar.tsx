@@ -13,7 +13,7 @@ import { PomodoroSheet } from '../ui/Pomodoro';
 import { nav } from '../ui/nav';
 import { Segmented, toast, useAsync } from '../ui/primitives';
 import { SubjectGlyph } from '../ui/ramo';
-import { haptic, setSettings, useSettings } from '../ui/settings';
+import { haptic, reducedMotion, isLowPerformance, setSettings, useSettings } from '../ui/settings';
 import { IClock, ICheck, IColumns, IClose, IHistory, IPlay, ISliders, ITomato } from '../ui/icons';
 import { SimuladoFields, SimuladoHistory, useSimuladoSetup } from './Simulado';
 
@@ -124,7 +124,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
   const firstLaw = scope.law ?? (laws.length === 1 ? laws[0] : undefined);
   const jump = (id: string) => {
     setAdjusting(true);
-    requestAnimationFrame(() => document.getElementById(id)?.closest('section')?.scrollIntoView({ block: 'start' }));
+    requestAnimationFrame(() => document.getElementById(id)?.closest('section')?.scrollIntoView({ block: 'start', behavior: reducedMotion() || isLowPerformance() ? 'instant' : 'smooth' }));
   };
 
   return (
@@ -150,7 +150,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
                 {label.title}
               </p>
               <p className="small muted">{label.sub}</p>
-              <p className="small">{label.how}{timed && ` · ${order === 'linear' || mode === 'memorizar-guiada' ? 'Sequencial' : 'Aleatório'}`}</p>
+              <p key={mode} className="small jg-instruction">{label.how}{timed && ` · ${order === 'linear' || mode === 'memorizar-guiada' ? 'Sequencial' : 'Aleatório'}`}</p>
               {sequential && canStart && (
                 <div className="jg-start" role="group" aria-labelledby="jg-start">
                   <h3 id="jg-start" className="small muted">Começar</h3>

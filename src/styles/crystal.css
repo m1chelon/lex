@@ -27,8 +27,14 @@
   padding:10px 12px 12px; gap:4px;
 }
 .jg-mode .mode-art { margin:-4px 0 0 -3px; }
-#root .jg-mode[aria-pressed=true] {
+#root .jg-mode { isolation:isolate; }
+#root .jg-mode::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; z-index:-1;
+  pointer-events:none; opacity:0;
   background:var(--shine),radial-gradient(ellipse at 22% 0%,rgba(var(--tint),.48),transparent 80%),linear-gradient(153deg,#43527c,#1d2949);
+}
+#root .jg-mode[aria-pressed=true]::before { opacity:1; }
+#root .jg-mode[aria-pressed=true] {
   border-color:rgb(var(--tint));
   box-shadow:inset 0 1px 2px #fff7,0 0 0 1px rgba(var(--tint),.42),0 6px 19px -10px rgba(var(--tint),.68);
 }

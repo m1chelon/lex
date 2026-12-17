@@ -1,15 +1,27 @@
 import { Segmented } from './primitives';
 import { setSettings, useSettings } from './settings';
-import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { CourseCover, type CoverKind } from './CourseCover';
 import { ICheck, IChevR, IClose, ISearch } from './icons';
 import { haptic, isLowPerformance, reducedMotion } from './settings';
 
 export function Library({children, extra = ''}: { children:ReactNode; extra?:string }) {
   const { library } = useSettings();
+  const grid = useRef<HTMLDivElement>(null);
+  const previous = useRef(library);
+  useLayoutEffect(() => {
+    const changed = previous.current !== library;
+    previous.current = library;
+    if (!changed || reducedMotion() || isLowPerformance()) return;
+    const reveal = grid.current?.animate?.(
+      [{ opacity: .64, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 280, easing: 'cubic-bezier(.22,.61,.25,1)' },
+    );
+    return () => reveal?.cancel();
+  }, [library]);
   return <>
     <Segmented label="Visualização da biblioteca" value={library} options={[{id:'estante',label:'Estante'}, {id:'grade',label:'Grade'}, {id:'lista',label:'Lista'}]} onChange={value => setSettings({ library:value })} />
-    <div className={'contest-catalog '+extra} data-view={library}>{children}</div>
+    <div ref={grid} className={'contest-catalog '+extra} data-view={library}>{children}</div>
   </>;
 }
 

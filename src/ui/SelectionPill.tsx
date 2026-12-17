@@ -34,7 +34,7 @@ export function SelectionPill({ value, className }: { value: string; className: 
       const dx = from.left - to.left, dy = from.top - to.top;
       const transform = `translate3d(${dx}px,${dy}px,0) scale(${from.width / to.width},${from.height / to.height})`;
       pill.animate([{ transform }, { transform: 'none' }], {
-        duration: 260, easing: 'cubic-bezier(.22,.74,.2,1)',
+        duration: 340, easing: 'cubic-bezier(.22,.61,.25,1)',
       });
     }
     align(true);

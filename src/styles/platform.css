@@ -284,14 +284,121 @@ dialog.tj-session .study-layout {
   .home-board .home-next-main { padding: 22px; }
 }
 
-/* A capa em modo automático conserva o cenário e reage à interação. */
+/* No modo automático, evitar movimento decorativo permanente nas telas. */
 .ambient[data-quiet] *,
 .ambient[data-quiet] .sky-sun::before,
-:root:not([data-motion=full]) .app:has(.ambient[data-quiet]) .tabbar .fab-btn,
-:root:not([data-motion=full]) .home .cover::before,
-:root:not([data-motion=full]) .home .cover-sky,
-:root:not([data-motion=full]) .home .desk-capi > svg,
-:root:not([data-motion=full]) .home :is(.capi-idle, .capi-head, .capi-gaze, .capi-ears, .capi-twitch, .capi-paw, .capi-sip, .capi-snack, .capi-sleep, .capi-steam, .capi-snowfall, .capi-shiver, .capi-breath, .capi-fog, .capi-cloud, .capi-sun, .capi-sweat, .capi-raindrops, .tuca-umbrella, .mode-art, .flag-wave, .capi-gear-carry, .capi-gear-ears, .capi-gear-watch, .capi-gear-glasses),
-:root:not([data-motion=full]) .home :is(.capi-window, .flag-wave)::after {
+:root:not([data-motion=full]) .app .tabbar .fab-btn,
+:root:not([data-motion=full]) .app .cover::before,
+:root:not([data-motion=full]) .app .cover-sky,
+:root:not([data-motion=full]) .app .desk-capi > svg,
+:root:not([data-motion=full]) .app :is(.capi-idle, .capi-head, .capi-gaze, .capi-ears, .capi-twitch, .capi-paw, .capi-sip, .capi-snack, .capi-sleep, .capi-steam, .capi-snowfall, .capi-shiver, .capi-breath, .capi-fog, .capi-cloud, .capi-sun, .capi-sweat, .capi-raindrops, .tuca-umbrella, .mode-art, .flag-wave, .capi-gear-carry, .capi-gear-ears, .capi-gear-watch, .capi-gear-glasses),
+:root:not([data-motion=full]) .app :is(.capi-window, .flag-wave)::after {
   animation: none !important;
+}
+
+/* Painéis largos para catálogos e planejamento. A leitura mantém sua medida. */
+.profile-settings > .profile-column,
+.cal-screen .cal-body > :is(.cal-period, .cal-agenda) { display: contents; }
+@media (min-width: 1200px) {
+  .app .screen:is([data-section]:not([data-section=home]), [data-route=calendar], [data-route=jogar], [data-route=ramo], [data-route=curso], [data-route=doutrina-curso], [data-route=room]) > .wrap {
+    width: 96%;
+    max-width: 1580px;
+  }
+  .app .screen:is([data-route=law], [data-route=search], [data-route=biblioteca], [data-route=favorites], [data-route=planner], [data-route=glossary], [data-route=simulado], [data-route=forest]) > .wrap {
+    max-width: 1120px;
+    width: 94%;
+  }
+  .app .screen:is([data-route=article], [data-route=lesson], [data-route=compare]) > .wrap { max-width: 880px; }
+  .app .screen .tab-content { gap: 20px; }
+  #root .tab-content .contest-catalog:not([data-view=lista]) {
+    grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+    column-gap: 18px;
+  }
+  #root [data-section=cursos] .contest-catalog:not([data-view=lista]),
+  #root .tab-content .law-library:not([data-view=lista]) {
+    grid-template-columns: repeat(4, minmax(0,1fr));
+  }
+  #root .tab-content .contest-catalog[data-view=lista],
+  .app .branch-code .branch-grid, .app .doctrine-books {
+    grid-template-columns: repeat(auto-fit,minmax(320px,1fr));
+    gap: 16px;
+  }
+  .app .tab-content .contest-catalog[data-view=lista] .course { min-width: 0; }
+  .app .wrap > .cal-screen { max-width: none; }
+  .app .cal-body:is([data-view=month],[data-view=stats]), .app .room-page,
+  .app .profile-settings, .app .cal-body[data-view=progress] > .tab-content {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 22px;
+    align-items: start;
+  }
+  .app .cal-body[data-view=month] { grid-template-columns: minmax(0,1.25fr) minmax(395px,1fr); }
+  .app .cal-body > :is(.cal-period,.cal-agenda), .app .profile-settings > .profile-column {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 16px;
+  }
+  .app .cal-body > .cal-scope, .app .cal-body[data-view=stats] > :not(.cal-report),
+  .app .profile-header, .app .room-page > .page-header { grid-column: 1/-1; }
+  .app .room-page > .room { grid-row: 2 / span 2; }
+  .app .cal-body[data-view=progress] > .tab-content > * { grid-column: 2; min-width: 0; }
+  .app .cal-body[data-view=progress] > .tab-content > :first-child { grid-area: 1 / 1 / span 6; }
+  .app .cal-body[data-view=plan] { max-width: 1120px; width: 100%; margin-inline: auto; }
+  .app .screen .jogar { max-width: 1580px; }
+  .app .jg-settings:has(#jg-mode) { grid-template-columns: minmax(325px,1fr) minmax(0,2fr); gap: 22px; }
+  .app .jg-settings .jg-modes { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+  .app .jg-settings .jg-mode { padding: 16px; min-height: 126px; gap: 9px; }
+  .app .jg-settings .jg-mode:last-child { min-height: 76px; padding-right: 40px; }
+  .app .jg-mode strong { font-size: 1rem; }
+  .app .jg-mode small { font-size: .88rem; }
+  .app .jg-panel { padding: 18px; }
+  .app .jg-brief { align-self: stretch; align-content: start; gap: 16px; }
+  .app .screen.modal .wrap:has(.study-layout), dialog.tj-session .study-layout { max-width: 1340px; }
+  .study-layout { grid-template-columns: clamp(344px,26vw,395px) minmax(0,1fr); }
+  .app .screen[data-route=curso] .contest-detail:has(#contest-progress),
+  .app .screen[data-route=doutrina-curso] .contest-detail {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 18px;
+    align-items: start;
+  }
+  .app .contest-detail > * { grid-column: 1/-1; min-width: 0; }
+  .app .contest-detail > .contest-panel:has(#contest-progress,#contest-edital) { grid-column: auto; }
+  .app .contest-detail > .contest-panel:has(#contest-progress):not(:has(~ .contest-panel #contest-edital)) { grid-column: 1/-1; }
+  .app .doctrine-syllabus .doctrine-chapters {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px;
+  }
+}
+@media (min-width: 1750px) {
+  .app .profile-settings { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #root .tab-content .doctrine-catalog:not([data-view=lista]) { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
+@media (min-width: 1200px) {
+  .ramo-screen .list:has(> .ramo-law), .app [aria-labelledby=contest-subjects] {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .app [aria-labelledby=contest-subjects] > :not(.contest-subject) { grid-column: 1/-1; }
+  .app .ramo-law { border-bottom: 1px solid #ffffff12; }
+  .app .ramo-law .grow { min-width: 0; overflow-wrap: anywhere; }
+}
+:root:not([data-motion=full]) .app .question-progress .progress-fill::after { content: none !important; }
+@keyframes option-enter {
+  from { opacity: .55; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=reduced],[data-perf=low]) .app:not(.focus-study) {
+    & :is(.jg-mode,.jg-area,.jg-time,.chip,.opt,.doctrine-book,.tj-path,.cal-grid button,.calendar-scale button,.segmented button,.cal-tabs button) {
+      transition: transform .18s ease-out, color .22s ease, background-color .26s ease, border-color .26s ease, box-shadow .24s ease;
+    }
+    & :is(.jg-instruction,.jg-mode-check,.jg-mix,.jg-options:not([hidden]),.jg-start,.doctrine-plan,.contest-checklist,.memory-choices) {
+      animation: option-enter .29s cubic-bezier(.22,.61,.25,1) backwards;
+    }
+    & :is(.cal-body,.featured-slide,.question-content:not([data-blitz])) { animation-duration: .3s; }
+    & .jg-mode::before { transition: opacity .26s ease; }
+    & .jg-mode .mode-art { transition: transform .28s ease; }
+    & .jg-mode[aria-pressed=true] .mode-art { transform: translateY(-2px) scale(1.06); }
+  }
 }

@@ -282,9 +282,9 @@ function StudyApp() {
   }, [studying]);
   const rm = reducedMotion() || isLowPerformance() || (studying && settings.studyFocus);
   const modal = (r?: Route) => !!r && (r.name === 'session' || r.name === 'lesson' || r.name === 'simulado-run' || r.name === 'jogar');
-  const ease = [.22, .74, .2, 1] as const;
-  const enter = rm ? { duration: 0 } : { duration: .26, ease, opacity: { duration: .18, ease: 'easeOut' as const } };
-  const leave = { duration: rm ? 0 : .14, ease: 'easeOut' as const };
+  const ease = [.22, .61, .25, 1] as const;
+  const enter = rm ? { duration: 0 } : { duration: .36, ease, opacity: { duration: .25, ease: 'easeOut' as const } };
+  const leave = { duration: rm ? 0 : .19, ease: 'easeOut' as const };
   const rail = matchMedia('(min-width: 900px), (min-width: 640px) and (max-height: 500px)').matches;
   const shift = (px: number) => ({ x: rail ? 0 : px, y: rail ? px : 0 });
   const tabV = {
@@ -303,7 +303,7 @@ function StudyApp() {
 
   return (
     <div className={`app${inSession ? '' : ' has-tabbar'}${studying ? ' study-ambient' : ''}${studying && settings.studyFocus ? ' focus-study' : ''}`} onScrollCapture={onScroll}>
-      <AmbientBackdrop ambientRef={ambient} quiet={!top && tab === 'home' && settings.motion !== 'full'} />
+      <AmbientBackdrop ambientRef={ambient} quiet={settings.motion !== 'full'} />
       <a href={`#${mainId}`} className="skip-link" onClick={(event) => {
         event.preventDefault();
         document.getElementById(mainId)?.focus({ preventScroll: true });
