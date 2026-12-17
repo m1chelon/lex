@@ -29,7 +29,7 @@ export function TucaLoading({ msg, full = false }: { msg: string; full?: boolean
             <rect x="6" y="6" width="108" height="80" rx="8" fill="#f4ecd6" />
             <rect x="2" y="2" width="116" height="10" rx="5" fill="#e3d6b2" />
             <rect x="2" y="80" width="116" height="10" rx="5" fill="#e3d6b2" />
-            <text x="16" y="28" fontSize="11" fontWeight="800" fill="#3a3355" fontFamily="Georgia, serif">Art.</text>
+            <text x="16" y="28" fontSize="11" fontWeight="700" fill="#3a3355" fontFamily="Google Sans">Art.</text>
             {lines.map((w, i) => (
               <path key={i} className="tl-line" pathLength={1} d={`M16 ${38 + i * 9} H${16 + w}`} stroke="#5d5680" strokeWidth="2.2" strokeLinecap="round" style={{ animationDelay: `${i * 0.55}s` }} />
             ))}

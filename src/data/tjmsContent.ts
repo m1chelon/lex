@@ -7,7 +7,7 @@ export const lessonStorageKey = (id: string, exam: Exam) =>
   'lex.' + exam + (id === 'prefs' ? '.' : '.v2.') + activeProfile.id + '.' + id;
 
 export function lessonPreferences(exam: Exam) {
-  const defaults = { target:80, size:19, font:'Georgia' };
+  const defaults = { target:80, size:19, font:'Google Sans' };
   try {
     const value = JSON.parse(localStorage.getItem(lessonStorageKey('prefs', exam)) ?? '{}');
     const target = Number(value?.target);

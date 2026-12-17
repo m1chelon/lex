@@ -44,6 +44,6 @@ export const TERMOS: LegalSection[] = [
 export const SOBRE: LegalSection[] = [
   { h: 'Fontes da legislação', p: ['Senado Federal (Normas/LexML), Portal da Legislação do Planalto, Assembleia Legislativa de SP, Assembleia Legislativa de MS, Tribunal de Justiça de SP e Tribunal de Justiça de MS. Cada lei mostra a fonte, a versão e a data da conferência.'] },
   { h: 'Clima e localização', p: ['Weather data by Open-Meteo.com, licença CC BY 4.0. Malhas estaduais do IBGE para associar a posição aproximada do dispositivo a uma unidade da federação. O cruzamento com a malha é feito no aparelho.'] },
-  { h: 'Tecnologia e licenças', p: ['React, Vite, Dexie, Motion e ts-fsrs (licença MIT). Fonte Open Sans (SIL Open Font License 1.1). Algoritmo de repetição espaçada FSRS.'] },
+  { h: 'Tecnologia e licenças', p: ['React, Vite, Dexie, Motion e ts-fsrs (licença MIT). Fonte Google Sans (SIL Open Font License 1.1). Algoritmo de repetição espaçada FSRS.'] },
   { h: 'Mascote', p: ['Capi, a capivara de toga, foi desenhada para o LEX.'] },
 ];
