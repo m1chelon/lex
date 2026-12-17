@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAmbient, wxOf, type WeatherNow } from './ambient';
-import { ICloud, ICloudMoon, ICloudSun, IFog, IMoon, IPin, IRain, ISnow, IStorm, ISun } from './icons';
+import { IChevR, ICloud, ICloudMoon, ICloudSun, IFog, IMoon, IPin, IRain, ISnow, IStorm, ISun } from './icons';
 import { locationLabel, ufOf, type UF } from './locations';
 import { Sheet, toast } from './primitives';
 import { haptic, isLowPerformance, reducedMotion, setSettings, useSettings } from './settings';
@@ -46,26 +46,44 @@ function WeatherIcon({ current, size }: { current?: WeatherNow | null; size: num
   </span>;
 }
 
-export function WeatherChip() {
+export function WeatherPanorama() {
   const { weather } = useSettings();
-  const now = useAmbient().weather;
+  const { weather: current, light } = useAmbient();
   const [open, setOpen] = useState(false);
-  if (!weather.on) return null;
   const place = locationLabel(weather);
+  const active = weather.on && !!place;
+  const city = weather.city?.split(' – ')[0] || (weather.uf ? place : 'Minha localização');
+  const condition = current && active ? weatherLabel(current.code) : null;
+  const caption = active ? condition ?? 'Sem dados do clima' : place ? 'Reativar clima' : 'Escolher cidade';
   return (
     <>
-      <button className="weather-chip" onClick={() => { haptic('soft'); setOpen(true); }}
-        aria-label={now ? `${now.t} graus, ${weatherLabel(now.code)} em ${place}. Alterar local do clima` : place ? 'Clima e localização' : 'Mostrar o clima'}>
-        <WeatherIcon current={now} size={19} />
-        {now ? <span className="weather-number" key={now.t}>{now.t}°</span>
-          : <span className="xsmall">{place ? 'Clima' : '+ clima'}</span>}
+      <button className="weather-chip weather-panorama" aria-haspopup="dialog"
+        onClick={() => { haptic('soft'); setOpen(true); }}>
+        <span className="weather-landscape" aria-hidden="true">
+          <span className="horizon-orb" />
+          <span className="horizon-cloud" />
+          <span className="horizon-rain" />
+          <svg viewBox="0 0 600 100" preserveAspectRatio="none">
+            <path fill="#273e65" opacity=".45" d="M0 81L78 60 108 65 132 61 207 78 293 51 325 59 336 57 397 73 489 56 516 65 573 42 600 50V100H0Z" />
+            <path fill="#152d4a" opacity=".73" d="M0 70L90 52 182 83 262 69 320 81 354 78 413 64 467 81 498 78 570 55 600 62V100H0Z" />
+            <path fill="#0d2035" d="M0 80Q100 67 200 90T358 84Q429 76 462 89T600 73V100H0Z" />
+          </svg>
+        </span>
+        <span className="weather-reading">
+          {active && current ? <><WeatherIcon current={current} size={34} /><b>{current.t}°C</b></>
+            : light === 'night' ? <ICloudMoon size={36} /> : <ICloudSun size={36} />}
+        </span>
+        <span className="weather-place">
+          <strong>{active ? city : 'Clima local'}</strong>
+          <span>{caption}<IChevR size={15} /></span>
+        </span>
+        <Clock />
       </button>
       <WeatherSheet open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-/** Relógio discreto ao lado do cumprimento. */
 export function Clock() {
   const { now, weather } = useAmbient();
   const time = localTime(now, weather?.timezone);
@@ -115,9 +133,12 @@ function WeatherSheet({ open, onClose }: { open: boolean; onClose: () => void })
     <Sheet open={open} onClose={onClose} label="Clima e localização">
       <div className="stack weather-settings">
         <h2 className="title-m">Clima e localização</h2>
-        <p className="small muted">O ambiente e o Capi acompanham o mesmo local.</p>
+        <p className="small muted">O céu e a Capi acompanham o clima da cidade escolhida.</p>
         {weather.lat !== undefined && <div className="weather-current">
-          {current ? <>
+          {!weather.on ? <>
+            <strong>{locationLabel(weather)}</strong>
+            <button className="btn btn-primary" onClick={() => { setSettings({ weather: { ...weather, on: true } }); onClose(); }}>Reativar clima</button>
+          </> : current ? <>
             <div className="weather-current-heading">
               <span className="weather-current-icon"><WeatherIcon current={current} size={36} /></span>
               <div className="weather-current-copy">
@@ -138,7 +159,7 @@ function WeatherSheet({ open, onClose }: { open: boolean; onClose: () => void })
         {results.length > 0 && <ul className="weather-places" aria-label="Cidades encontradas">{results.map((city) => <li key={city.id}>
           <button className="btn btn-quiet btn-block" onClick={() => save(city.latitude, city.longitude, cityLabel(city), city.country_code === 'BR' ? ufOf(city.admin1) : undefined)}>{cityLabel(city)}</button>
         </li>)}</ul>}
-        <button className="small muted weather-disable" onClick={() => { setSettings({ weather: { ...weather, on: false } }); onClose(); }}>Desativar clima e localização</button>
+        {weather.on && <button className="small muted weather-disable" onClick={() => { setSettings({ weather: { ...weather, on: false } }); onClose(); }}>Desativar clima e localização</button>}
       </div>
     </Sheet>
   );

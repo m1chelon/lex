@@ -3,7 +3,8 @@ import { highlight } from '../learn/highlights';
 import { Ring, toast } from './primitives';
 import { ModeArt } from './GameArt';
 
-function makeCard(label:string, pct:number, hits:number, total:number, best:number) {
+async function makeCard(label:string, pct:number, hits:number, total:number, best:number) {
+  await document.fonts.load('700 78px "Google Sans"');
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1080;
@@ -23,8 +24,8 @@ function makeCard(label:string, pct:number, hits:number, total:number, best:numb
     ctx.font=font;
     ctx.fillText(text,540,y,890);
   }
-  line('L E X',160,'bold 78px Georgia','#ffe1a1');
-  line(label,250,'42px Georgia');
+  line('L E X',160,'bold 78px "Google Sans"','#ffe1a1');
+  line(label,250,'42px "Google Sans"');
   for (const fraction of [1,pct/100]) {
     ctx.beginPath();
     ctx.strokeStyle=fraction===1 && pct!==100 ? '#ffffff28' : '#91f0d9';
@@ -33,10 +34,10 @@ function makeCard(label:string, pct:number, hits:number, total:number, best:numb
     ctx.arc(540,536,212,-Math.PI/2,(fraction*2-.5)*Math.PI);
     ctx.stroke();
   }
-  line(pct+'%',564,'bold 124px Georgia');
-  line(hits+' de '+total+' acertos',640,'32px sans-serif');
-  line('Melhor sequência · '+best,875,'46px Georgia');
-  line('m1chelon.github.io/lex',962,'30px sans-serif','#bdcff6');
+  line(pct+'%',564,'bold 124px "Google Sans"');
+  line(hits+' de '+total+' acertos',640,'32px "Google Sans"');
+  line('Melhor sequência · '+best,875,'46px "Google Sans"');
+  line('m1chelon.github.io/lex',962,'30px "Google Sans"','#bdcff6');
   return new Promise<Blob>((resolve,reject)=>{ canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error()),'image/png'); });
 }
 

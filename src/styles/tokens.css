@@ -51,9 +51,10 @@
   --r-lg: 28px;
   --r-pill: 999px;
 
-  --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-law: 'Open Sans Variable', var(--font);
-  --font-serif: 'Source Serif 4 Variable', 'New York', Georgia, serif;
+  --font: "Google Sans", sans-serif;
+  --font-law: var(--font);
+  --font-serif: var(--font);
+  --font-display: var(--font);
   --law-size: 1.0625rem;
   --law-leading: 1.68;
   --editorial: #f5f1e9;
@@ -115,7 +116,6 @@
 @media (prefers-reduced-transparency: reduce) { :root[data-theme='aura']:not([data-transparency='full']) { --glass-bg: #151938; --glass-bg-strong: #151938; } }
 :root[data-theme='aura'][data-perf='low'] { --glass-bg: rgba(21, 25, 56, 0.95); --glass-bg-strong: rgba(14, 17, 44, 0.97); }
 
-:root[data-lawfont='serif'] { --font-law: var(--font-serif); }
 :root[data-textsize='l'] { --law-size: 1.1875rem; }
 :root[data-textsize='xl'] { --law-size: 1.3125rem; }
 

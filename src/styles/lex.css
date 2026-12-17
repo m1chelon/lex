@@ -130,10 +130,6 @@
 #root .home-guide-grid small { font-size: .845rem; line-height: 1.4; color: var(--text-2); }
 #root .home-guide-grid :is(strong,small) { overflow-wrap: anywhere; }
 #root .room-link { align-self: start; min-height: 64px; }
-#root .home-board .featured-carousel { border-radius: 18px; border: var(--lex-line); background: #192536; }
-#root .home-board .featured-slide { min-height: 0; gap: 12px; padding: 16px; grid-template-columns: minmax(0,1fr) minmax(0,34%); }
-#root .featured-slide .featured-art > * { max-width: 150px; }
-#root .featured-slide .featured-copy h2 { font-size: 1.55rem; }
 #root .home-board .continue-list { grid-template-rows: auto auto; }
 #root .home-board .continue-list .list { align-items: stretch; padding: 4px 2px 8px; }
 #root .home-board .continue-item { transform: none; }
@@ -152,10 +148,7 @@
   #root .home-tools .home-search { height: 100%; }
   #root .home-board .room-link { grid-area: room; align-self: stretch; }
   #root .home-board .continue-list { grid-area: history; }
-  #root .home-board .featured-carousel { grid-area: featured; }
-  #root .home-board .featured-slide { grid-template-columns: minmax(0,1fr) 140px; padding: 16px 28px; }
-  #root .featured-copy { gap: 6px; }
-  #root .featured-slide .featured-art > * { max-width: 120px; }
+  #root .home-board .home-capi-note { grid-area: featured; }
 }
 @media (min-width: 1200px) {
   :root[data-theme] #root .app .home-next-links { grid-template-columns: repeat(4,minmax(0,1fr)); }
@@ -299,4 +292,101 @@
   #root .study-layout .law-art { padding: 12px 14px; }
   #root .study-layout .memory-choices { gap: 6px; }
   #root .study-layout .answer-dock { padding-top: 2px; }
+}
+
+/* Google Sans variável. Os títulos ganham contraste sem engrossar a leitura. */
+#root :is(h1,.editorial-title,.title-l,.page-title,.display,.home-next-copy h2,.title-m) {
+  font-weight: 700; font-variation-settings: "GRAD" 38;
+}
+#root :is(.title-s,h3,.home-guide-grid strong,.lex-goal b,.home-next-links button,.btn-quiet) { font-weight: 600; }
+#root :is(.btn-primary,.home-next-action,.lex-eyebrow,.caps,.tab[aria-current=page]) { font-weight: 700; }
+#root :is(.home-rank,.tab:not([aria-current]),.home-tools button) { font-weight: 500; }
+#root :is(.home-next-copy p,.home-guide-grid small,.law) { font-weight: 400; }
+#root .home-header-actions :is(.icon-btn,.home-streak) { min-width: 44px; min-height: 44px; }
+#root .home-capi-note {
+  display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; justify-content: space-between;
+  border-block: var(--lex-line); padding: 12px 4px; color: var(--text-2); font-size: .95rem;
+}
+.home-capi-note p { flex: 1 1 16rem; }
+.home-capi-note strong { color: var(--gold); margin-right: 8px; }
+.home-capi-note button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600;
+  color: var(--gold); padding-inline: 14px; border: 1px solid #f2cd8650; border-radius: 14px;
+}
+
+/* A paisagem acompanha o mesmo horário e clima da sala de estudos. */
+#root .app:has(.home):not(.study-ambient) .ambient::after {
+  background: linear-gradient(145deg,#101723bb,#121c2b61 47%,#101823bf);
+}
+#root .app:has(.home) .ambient :is(.sky-sun,.sky-moon) { opacity: .74; }
+#root .weather-panorama {
+  --top: var(--sky-top); --horizon: var(--sky-line);
+  display: flex; position: relative; isolation: isolate; overflow: hidden; width: 100%; min-height: 84px;
+  gap: clamp(10px,2vw,24px); padding: 14px clamp(14px,2.4vw,32px); text-align: left;
+  border: 1px solid #caeaff45; border-radius: 20px; color: white;
+  background: #1a3354; box-shadow: var(--lex-rim); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#root .weather-landscape, #root .weather-panorama::before {
+  position: absolute; inset: 0; z-index: -2; pointer-events: none;
+}
+#root .weather-landscape { background: linear-gradient(var(--top),var(--horizon) 93%); }
+#root .weather-panorama::before {
+  content: ""; z-index: -1; background: linear-gradient(90deg,#0c1c34eb,#0c1c34b5 min(58%,340px),transparent 81%);
+}
+.weather-landscape > svg, .horizon-rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.horizon-orb {
+  position: absolute; left: 70%; top: 18%; height: 40%; aspect-ratio: 1; border-radius: 50%;
+  background: #ffefbb; box-shadow: 0 0 22px 7px #ffd28d88,0 0 64px 36px #ffc87a44;
+}
+:root:is([data-sky=dawn],[data-sky=sunset]) .horizon-orb { top: 36%; }
+:root[data-sky=night] .horizon-orb { background: transparent; box-shadow: inset 10px -4px #fff1d8; transform: rotate(-25deg); }
+:root[data-sky=night] .weather-landscape::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at 38% 21%,#fff 1px,transparent 1.5px) 0 0/73px 107px,
+    radial-gradient(circle at 20% 39%,#fff9 .7px,transparent 1.3px) 0 0/39px 61px;
+}
+.horizon-cloud {
+  display: none; position: absolute; top: 30%; left: 65%; width: 124px; height: 18px; border-radius: 100px;
+  background: #dceaff; opacity: .72;
+}
+.horizon-cloud::before,.horizon-cloud::after {
+  content: ""; position: absolute; bottom: 0; left: 21%; width: 42px; height: 40px;
+  border-radius: 100%; background: inherit;
+}
+.horizon-cloud::after { left: 49%; height: 30px; }
+:root[data-wx]:not([data-wx=clear]) .horizon-cloud { display: block; }
+:root:is([data-wx=rain],[data-wx=storm],[data-wx=fog],[data-wx=snow]) .horizon-orb { display: none; }
+:root[data-wx=rain] #root .weather-panorama { --top:#274671; --horizon:#8db9d5; }
+:root[data-wx=storm] #root .weather-panorama { --top:#21274e; --horizon:#918cc1; }
+:root:is([data-wx=fog],[data-wx=snow]) #root .weather-panorama { --top:#5b7894; --horizon:#cddce7; }
+:root[data-wx=fog] .horizon-cloud { filter: blur(9px); width: 38%; }
+:root:is([data-wx=rain],[data-wx=storm]) .horizon-rain {
+  background: linear-gradient(110deg,transparent 46%,#e2f6ff80 47% 52%,transparent 53%) 0 0/18px 13px repeat;
+  mask-image: linear-gradient(transparent 32%,black 85%);
+}
+:root[data-wx=snow] .horizon-rain { background: radial-gradient(circle,white 1.2px,transparent 2px) 0 0/21px 17px; }
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-wx]:not([data-motion=reduced],[data-perf=low]) .horizon-rain { animation: lex-fall 2s linear infinite; }
+}
+@keyframes lex-fall { to { transform: translateY(13px); } }
+.weather-reading { display: flex; align-items: center; gap: 10px; flex: none; }
+.weather-reading b { font-size: clamp(1.65rem,3vw,2.3rem); line-height: 1.1; letter-spacing: -.045em; }
+.weather-place { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.weather-place strong { font-size: clamp(1.04rem,2vw,1.35rem); line-height: 1.22; }
+.weather-place > span { display: inline-flex; align-items: center; gap: 3px; font-size: .92rem; font-weight: 500; line-height: 1.28; }
+.weather-place > span::first-letter { text-transform: uppercase; }
+.weather-place svg { flex: none; }
+#root .weather-panorama .clock {
+  margin-left: auto; padding: 6px 10px; color: #fff; background: #0b192bd1;
+  border-radius: 11px; font-size: clamp(.95rem,1.7vw,1.24rem); font-weight: 600;
+}
+@media(max-width:560px) {
+  #root .weather-panorama { padding: 12px; gap: 10px; }
+  .weather-reading { flex-direction: column; gap: 1px; }
+  .weather-reading b { font-size: 1.2rem; }
+  .weather-place > span { font-size: .875rem; }
+  .horizon-orb { left: 66%; }
+  .horizon-cloud { left: 63%; width: 82px; }
+  #root .weather-panorama .clock { align-self: flex-end; font-size: .875rem; padding: 4px 7px; }
+  #root .weather-panorama::before { background: linear-gradient(90deg,#0b1b30ed,#0b1b30bf 60%,transparent 88%); }
 }

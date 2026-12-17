@@ -11,7 +11,7 @@ def capture(page, name):
     page.screenshot(path=out / f'{page.viewport_size["width"]}-{name}.png',
                     animations='disabled')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
-    for selector in ['.home-next', '.home-header', '.home-guide', '.tabbar', '.jg-settings', '.profile-form']:
+    for selector in ['.home-next', '.home-header', '.weather-panorama', '.home-guide', '.tabbar', '.jg-settings', '.profile-form']:
         for item in page.locator(selector + ':visible').all():
             geometry = item.evaluate("""e => [e.scrollWidth, e.clientWidth, ...[...e.querySelectorAll('button,input,select')].filter(
               b => b.getBoundingClientRect().right > e.getBoundingClientRect().right + 2).map(b=>b.className)]""")
@@ -31,6 +31,36 @@ def review(browser, width, height):
     start = page.locator('.home-next-action')
     expect(start).to_be_enabled(timeout=20000)
     capture(page, 'inicio')
+    expect(page.locator('.home .desk-capi')).to_have_count(1)
+    expect(page.locator('.home .capi-player-avatar, .home .capi-character')).to_have_count(0)
+    assert page.evaluate("""async () => {
+        await document.fonts.ready
+        const loaded = await document.fonts.load('italic 500 16px "Google Sans"')
+        return loaded.length > 0 && [...document.fonts].some(f=> f.style==='normal' && f.status==='loaded' && f.family.includes('Google Sans'))
+    }""")
+    sky = page.locator('.weather-panorama')
+    page.route('https://geocoding-api.open-meteo.com/**', lambda route: route.fulfill(json=dict(
+        results=[dict(id=1, name='Campo Grande', latitude=-20.47, longitude=-54.62,
+                      admin1='Mato Grosso do Sul', country_code='BR')])))
+    page.route('https://api.open-meteo.com/**', lambda route: route.fulfill(json=dict(
+        current=dict(temperature_2m=24, weather_code=63 if width in (390,1366) else 2, is_day=1,
+                     apparent_temperature=25, wind_speed_10m=12), timezone='America/Campo_Grande')))
+    expect(sky).to_contain_text('Escolher cidade')
+    sky.click()
+    page.get_by_role('textbox', name='Cidade').fill('Campo Grande')
+    page.locator('.weather-settings form button').click()
+    page.locator('.weather-places button').first.click()
+    expect(sky).to_contain_text('24°C')
+    expect(sky).to_contain_text('Campo Grande')
+    expect(sky).to_contain_text('chuva' if width in (390,1366) else 'parcialmente nublado')
+    capture(page, 'clima')
+    sky.click()
+    page.locator('.weather-disable').click()
+    expect(sky).to_contain_text('Reativar clima')
+    expect(sky).not_to_contain_text('24°C')
+    sky.click()
+    page.locator('.weather-current button').click()
+    expect(sky).to_contain_text('24°C')
     page.get_by_role('button', name='Guia rápido').click()
     expect(page.get_by_role('dialog', name='Guia rápido')).to_be_visible()
     expect(page.locator('.lex-guide video')).to_have_attribute('preload', 'none')
@@ -60,6 +90,10 @@ def review(browser, width, height):
     expect(page.locator('.result-stage')).to_be_visible()
     expect(page.locator('.lex-totals')).to_have_count(0)
     capture(page, 'resumo-sem-respostas')
+    page.get_by_role("button", name="Concluir", exact=True).click()
+    page.locator('[data-tour="tab-home"]').click()
+    page.locator('.home-capi-note button').click()
+    expect(page.locator('.capi-shop')).to_be_visible()
     assert not errors, errors
     page.close()
 

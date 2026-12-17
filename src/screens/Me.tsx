@@ -116,12 +116,11 @@ export function Me() {
       <div className="caps" style={{ margin: '8px 4px 0' }}>Aparência</div>
       <div className="card stack" style={{ gap: 10 }}>
         <label className="stack" style={{ gap: 6 }}><span className="small" style={{ fontWeight: 620 }}>Como a Capi te chama</span><input className="input" value={s.name} maxLength={24} placeholder="Seu nome ou apelido" onChange={(e) => setSettings({ name: e.target.value })} /></label>
-        <label className="row between small"><span>Clima e localização do Capi{s.weather.city ? ` (${s.weather.city})` : ''}</span><input type="checkbox" checked={s.weather.on} onChange={(e) => setSettings({ weather: { ...s.weather, on: e.target.checked } })} /></label>
+        <label className="row between small"><span>Clima e localização da Capi{s.weather.city ? ` (${s.weather.city})` : ''}</span><input type="checkbox" checked={s.weather.on} onChange={(e) => setSettings({ weather: { ...s.weather, on: e.target.checked } })} /></label>
       </div>
 
       <div className="caps" style={{ margin: '8px 4px 0' }}>Leitura</div>
       <div className="card stack" style={{ gap: 12 }}>
-        <Segmented label="Fonte da lei" value={s.lawFont} options={[{ id: 'sans', label: 'Sem serifa' }, { id: 'serif', label: 'Com serifa' }]} onChange={(v) => setSettings({ lawFont: v })} />
         <Segmented label="Tamanho do texto" value={s.textSize} options={[{ id: 'm', label: 'Padrão' }, { id: 'l', label: 'Grande' }, { id: 'xl', label: 'Maior' }]} onChange={(v) => setSettings({ textSize: v })} />
         <p className="law" style={{ fontSize: 'var(--law-size)' }}><span className="law-lab">Art. 46</span> Posse é o ato que investe o cidadão em cargo público.</p>
       </div>

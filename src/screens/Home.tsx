@@ -4,12 +4,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Ring, Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
 import { nav } from '../ui/nav';
 import { haptic, useSettings } from '../ui/settings';
-import { ICheck, IChevR, IClock, IFlame, IPlay, ILayers, IBell, ITrophy, ICompare, IBolt, ITomato, ISearch, IClipboard, IBook, ICart } from '../ui/icons';
+import { ICheck, IChevR, IClock, IFlame, IPlay, ILayers, IBell, ITrophy, ICompare, IBolt, ITomato, ISearch, IUser, ICart } from '../ui/icons';
 import { TILE } from '../ui/IconTile';
 import { CourseCover, type CoverKind } from '../ui/CourseCover';
 import { SubjectGlyph } from '../ui/ramo';
-import { Flag } from '../ui/Flags';
-import { WeatherChip, Clock } from '../ui/Weather';
+import { WeatherPanorama } from '../ui/Weather';
 import { ContinueList } from '../ui/ContinueList';
 import { getPending, updateAppBadge, type Pending } from '../learn/pending';
 import { MoodSheet } from '../ui/Wellbeing';
@@ -32,9 +31,8 @@ import { useCorpusVersion } from '../data/useCorpusVersion';
 import { RAMOS, getArea, lawsByRamo, type AreaId } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { useAmbient, type Period } from '../ui/ambient';
-import { Mascot } from '../ui/Mascot';
 import { mascotLine } from '../ui/capi';
-import { Carousel, FeaturedCarousel } from '../ui/Carousel';
+import { Carousel } from '../ui/Carousel';
 import { plannerConfig, plannerGoalOn, plannerProgress, plannerQuantity, plannerSubject, usePlanner } from '../learn/planner';
 
 
@@ -248,11 +246,11 @@ export function Home() {
             <button className="icon-btn glass bell" data-tour="bell" aria-label={todo.length ? `Avisos (${todo.length})` : 'Avisos'} onClick={() => { haptic('soft'); setNotif(true); }}>
               <IBell />{todo.filter((p) => p.id !== 'tour').length > 0 && <span className="dot">{Math.min(9, todo.filter((p) => p.id !== 'tour').length)}</span>}
             </button>
-            <button className="avatar capi-player-avatar" onClick={() => { haptic('soft'); nav.tab('me'); }} aria-label="Abrir seu perfil"><Mascot size={42} avatar decorative /></button>
+            <button className="icon-btn glass" onClick={() => { haptic('soft'); nav.tab('me'); }} aria-label="Abrir seu perfil"><IUser /></button>
           </div>
-          <div className="home-weather"><Clock /><WeatherChip /></div>
         </div>
       </header>
+      <WeatherPanorama />
 
       <div className="home-board">
         <section className="home-next" aria-labelledby="home-study-title" data-tour="today">
@@ -312,30 +310,10 @@ export function Home() {
         <ContinueList />
         <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Estude com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
 
-        <FeaturedCarousel slides={[
-        {
-          id: 'capi', title: 'Capi', heading: 'Capi', description: line.text,
-          action: <button className="featured-action" onClick={() => { haptic('soft'); nav.push({ name: 'capi-shop' }); }}><ICart size={16} /> Loja da Capi</button>,
-          art: <div className="capi-study-scene">
-            <div className="capi-window"><i /></div>
-            <div className="capi-table"><i className="capi-lamp" /></div>
-            <div className="capi-character"><Mascot mood={line.mood} size={180} scene decorative /></div>
-          </div>,
-        },
-        {
-          id: 'concursos', title: 'Concursos', heading: 'Treino por edital', description: 'Treine com o edital do TJSP, TJMS ou TJDFT.',
-          art: <div className="featured-cover">
-            <CourseCover kind="tjsp" />
-            <div className="featured-flags" aria-hidden="true"><Flag area="tjsp" width={26} wave /><Flag area="tjms" width={26} wave /><Flag area="tjdft" width={26} wave /></div>
-          </div>,
-          action: <button className="featured-action" onClick={() => nav.tab('cursos')}><IClipboard size={16} /> Ver concursos</button>,
-        },
-        {
-          id: 'cursos', title: 'Cursos', heading: 'Cursos de doutrina', description: 'Pratique com questões comentadas por tema.',
-          art: <div className="featured-cover"><CourseCover kind="civil" /></div>,
-          action: <button className="featured-action" onClick={() => nav.tab('formacao')}><IBook size={16} /> Ver cursos</button>,
-        },
-        ]} />
+        <aside className="home-capi-note">
+          <p><strong>Capi</strong> {line.text}</p>
+          <button onClick={() => { haptic('soft'); nav.push({ name: 'capi-shop' }); }}><ICart size={18} /> Loja da Capi</button>
+        </aside>
       </div>
 
       {recentPlans.length > 0 && <StudyShelf title="Artigos recentes" onAll={() => showShelf('continue')}>
