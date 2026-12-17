@@ -683,16 +683,12 @@
   pointer-events: none;
   background: radial-gradient(ellipse at 27% 6%, #fff0d42b, transparent 58%);
   opacity: .58;
-  animation: cover-glow 4.4s ease-in-out;
 }
-.cover[data-cover='civil'] .cover-painting { animation: civil-painting 4.4s ease-in-out; }
 .section-icon.legislation > svg { transform-origin: center 65%; animation: law-scale 4s ease-in-out; }
 .civil-glyph > svg, .section-icon.courses > svg, .doctrine-book[aria-pressed='true'] .doctrine-book-icon { animation: study-emblem 4.2s ease-in-out; }
 :is(.section-icon.legislation, .section-icon.courses, .civil-glyph) > svg, .doctrine-book[aria-pressed='true'] .doctrine-book-icon {
   filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 45%, transparent));
 }
-@keyframes cover-glow { 0%, 100% { opacity: .58; } 45% { opacity: 1; } }
-@keyframes civil-painting { 0%, 100% { transform: none; } 44% { transform: scale(1.047); } }
 @keyframes law-scale { 0%, 100% { transform: none; } 28% { transform: rotate(-5deg); } 65% { transform: rotate(3deg); } }
 @keyframes study-emblem { 0%, 100% { transform: none; } 45% { transform: translateY(-2px) scale(1.08); } }
 

@@ -56,7 +56,7 @@
 .contest-catalog .course .cover-painting { object-position:center 43%; }
 :is(.contest-catalog,.contest-cover-header) .cover-light {
   opacity:1;
-  background:radial-gradient(ellipse at calc(50% + var(--mx,0)*95%) calc(20% + var(--my,0)*65%),#fffbe84a,transparent 58%),linear-gradient(0deg,#08132cdd,transparent 62%);
+  background:linear-gradient(0deg,#08132cdd,transparent 62%);
 }
 :is(.contest-catalog .course,.contest-cover-header)::after {
   content:""; position:absolute; inset:0; pointer-events:none; z-index:2; border-radius:inherit;
@@ -89,7 +89,6 @@
 @media (max-width:354px) { .tab-content .contest-catalog { grid-template-columns:1fr; } }
 @media (min-width:1000px) { .tab-content .doctrine-catalog { grid-template-columns:repeat(auto-fit,minmax(211px,1fr)); } }
 @keyframes reflect { from {transform:translateX(-110%)} to {transform:translateX(110%)} }
-@keyframes approach { from {scale:1.075} to {scale:1} }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduced],[data-perf=low]) {
     & .contest-catalog .course {
@@ -99,13 +98,8 @@
     & .contest-catalog .course:is(:hover,:focus-visible) { box-shadow:0 18px 32px -12px #02051dcc; border-color:var(--glint); }
     & .contest-catalog .course:active { transform:perspective(850px) rotateX(3deg) scale(.966); }
     & :is(.contest-catalog,.contest-cover-header,.home-next-art) .cover-painting {
-      animation:approach 4.7s ease-out both;
       transform:translate(calc(var(--mx,0)*-3%),calc(var(--my,0)*-3%)) scale(1.04);
       transition:transform .36s ease-out;
-    }
-    & :is(.contest-catalog,.contest-cover-header) .cover::after {
-      content:""; position:absolute; inset:0; background:linear-gradient(112deg, transparent 32%,#fffffe36 45%,#fff1 47%,transparent 63%);
-      animation:reflect 2.4s ease-in-out both; pointer-events:none;
     }
     & :is(.btn,.icon-btn,.jg-mode,.home-guide-grid button,.calendar-scale button) { transition:transform .18s ease,box-shadow .2s; }
     & :is(.btn,.icon-btn,.jg-mode,.home-guide-grid button,.calendar-scale button):active { transform:scale(.967); }

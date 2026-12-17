@@ -9,8 +9,7 @@
   mix-blend-mode:screen; opacity:.28;
 }
 .cover-depth {
-  background:radial-gradient(ellipse at 48% 30%,transparent 42%,#08143675),
-    linear-gradient(115deg,transparent 30%,#fffffe16 44%,transparent 61%);
+  background:radial-gradient(ellipse at 48% 30%,transparent 42%,#08143675);
   box-shadow:inset 1px 2px 2px #ffffff54,inset 0 -6px 16px #030c2c4a;
 }
 :is(.course,.contest-cover-header,.home-next-art) .cover::before {
@@ -91,15 +90,11 @@
 .progress-report { background:radial-gradient(ellipse at top right,#397a803d,transparent 72%),#182340; }
 .progress-report svg { width:100%; max-height:160px; }
 .progress-report p { line-height:1.52; }
-@keyframes rays-moving { to { translate:3% -5%; opacity:.83; } }
-@keyframes window-light { from { scale:1; } to { scale:1.08; translate:2% -2%; } }
 @keyframes celebrate { 40% { rotate:-8deg; scale:1.13; } 72% { rotate:5deg; scale:1.06; } }
 @keyframes breathing { to { scale:1.015 1.035; } }
 @keyframes plot-score { from { stroke-dashoffset:1; } }
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=reduced],[data-perf=low]) .app:not(.focus-study) {
-    & :is(.course,.contest-cover-header,.home-next-art) .cover::before { animation:rays-moving 9s ease-in-out infinite alternate; }
-    & .cover-sky { animation:window-light 7s ease-in-out infinite alternate; }
     & .course .cover-sky { transform:translate(calc(var(--mx,0) * 20px),calc(var(--my,0) * 10px)); }
     & .course .cover-depth { transform:translate(calc(var(--mx,0) * -9px),calc(var(--my,0) * -5px)); }
     & .desk-capi > svg { transform-origin:center 85%; animation:breathing 2.6s ease-in-out infinite alternate; }

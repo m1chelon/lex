@@ -288,8 +288,6 @@ dialog.tj-session .study-layout {
 .ambient[data-quiet] *,
 .ambient[data-quiet] .sky-sun::before,
 :root:not([data-motion=full]) .app .tabbar .fab-btn,
-:root:not([data-motion=full]) .app .cover::before,
-:root:not([data-motion=full]) .app .cover-sky,
 :root:not([data-motion=full]) .app .desk-capi > svg,
 :root:not([data-motion=full]) .app :is(.capi-idle, .capi-head, .capi-gaze, .capi-ears, .capi-twitch, .capi-paw, .capi-sip, .capi-snack, .capi-sleep, .capi-steam, .capi-snowfall, .capi-shiver, .capi-breath, .capi-fog, .capi-cloud, .capi-sun, .capi-sweat, .capi-raindrops, .tuca-umbrella, .mode-art, .flag-wave, .capi-gear-carry, .capi-gear-ears, .capi-gear-watch, .capi-gear-glasses),
 :root:not([data-motion=full]) .app :is(.capi-window, .flag-wave)::after {
