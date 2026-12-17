@@ -1,3 +1,4 @@
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { ModeArt } from '../ui/GameArt';
 import { useMemo, useState } from 'react';
 import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
@@ -66,6 +67,7 @@ export function TodayPlanCard({ today, goal, task, carry, pending, onEdit, compa
 }
 
 export function PlannerScreen({ pending }: { pending?: SessionState | null }) {
+  useCorpusVersion();
   const today = dayKey(useAmbient().now);
   const state = usePlanner(today, true);
   const [view, setView] = useState<'today' | 'week'>('today');

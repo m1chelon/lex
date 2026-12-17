@@ -13,7 +13,7 @@ import { PageHeader, useAsync } from '../ui/primitives';
 import { reducedMotion, useSettings } from '../ui/settings';
 import { nav } from '../ui/nav';
 import { Mascot } from '../ui/Mascot';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 
 export interface Growth { lawId: string; units: number; learned: number; strength: number; stage: number; pct: number }
 export const STAGES = ['Semente', 'Broto', 'Muda', 'Arvoreta', 'Árvore', 'Árvore adulta', 'Árvore dourada'];

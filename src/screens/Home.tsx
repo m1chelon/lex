@@ -28,7 +28,7 @@ import { isGrammarKey, grammarExercise } from '../learn/gramatica';
 import { doctrineQuestion } from '../learn/doctrineCourses';
 import { REVIEW_REASON, reviewQueue, type ReviewItem } from '../learn/reviewQueue';
 import { CONCEPTS } from '../content/concepts';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { RAMOS, getArea, lawsByRamo, type AreaId } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { useAmbient, type Period } from '../ui/ambient';

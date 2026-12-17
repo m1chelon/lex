@@ -234,3 +234,9 @@ dialog.tj-session .study-layout {
   .jg-scroll { min-height: 0; }
   .jg-footer { border-top: 1px solid #c2d7ff3b; }
 }
+
+/* Renderização sob demanda de índices extensos, sem esconder os itens da busca
+   nativa, da navegação por teclado ou dos leitores de tela. */
+@supports (content-visibility:auto) {
+  .law-index > .list-item { content-visibility:auto; contain-intrinsic-size:auto 48px; }
+}

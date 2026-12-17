@@ -33,11 +33,20 @@ async function seenArticleIds() {
 
 // As capas mostram somente a quantidade estudada. Não é preciso reconstruir
 // o histórico de repetições de cada artigo para abrir a aba de concursos.
-export async function loadExamCoverage() {
+export async function loadExamCoverage(includeUnloaded = false) {
+  const examCoverageIndex = includeUnloaded ? (await import('../content/examCoverageIndex.generated')).examCoverageIndex : {};
+  const manifest = new Map(getManifest()?.laws.map(law => [law.id, law]));
   const readings = await examReadings();
   const now = Date.now();
   const count = async (area: Exam) => {
-    const { required } = coverage(area);
+    const required = new Set(coverage(area).required);
+    for (const [id, row] of Object.entries(examCoverageIndex)) {
+      if (getLaw(id)) continue; // inclui importações manuais e versões efetivamente instaladas
+      const entry = manifest.get(id);
+      if (entry?.status === 'ok' && entry.provenance?.sha256 === row.sha && entry.provenance.parserVersion === row.parser) {
+        for (const article of row.exams[area] ?? []) required.add(article);
+      }
+    }
     const articles = readings[area];
     for (const row of await examReviews(area, now)) {
       for (const id of cardArticleIds({ articleId: row.articleId, conceptId: reviewConcept(row) })) articles.add(id);

@@ -45,6 +45,15 @@ const answer = (exam: 'geral' | 'tjms' | 'tjsp' | 'tjdft' | undefined, correct: 
   correct, ms: 3500, expectedMs: 9000, mode: 'memorizar', type: 'cloze-multi',
 });
 
+it('calcula as capas completas sem baixar todas as normas', async () => {
+  const partial = await loadExamCoverage();
+  const full = await loadExamCoverage(true);
+  expect(getLaw('nscgj')).toBeUndefined();
+  expect(full.tjsp.total).toBeGreaterThan(partial.tjsp.total);
+  expect(full.tjms.total).toBeGreaterThan(partial.tjms.total);
+  expect(full.tjsp.seen).toBe(0);
+});
+
 it('não herda cartões, leituras antigas sem origem ou tentativas do estudo geral', async () => {
   await answer(undefined, true);
   await answer('geral', true);

@@ -23,9 +23,9 @@
 
 /* ---------- Fundo: céu noturno com orbes de luz ---------- */
 .ambient { background: var(--bg); overflow: hidden; }
-.ambient::before, .ambient::after { content: ''; position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
-.ambient::before { width: 120vw; height: 120vw; max-width: 760px; max-height: 760px; left: -35vw; top: -40vw; background: radial-gradient(circle, var(--orb-a), transparent 65%); animation: aura-drift-a 38s ease-in-out infinite alternate; }
-.ambient::after { width: 110vw; height: 110vw; max-width: 680px; max-height: 680px; right: -45vw; top: 34vh; background: radial-gradient(circle, var(--orb-b), transparent 65%); animation: aura-drift-b 46s ease-in-out infinite alternate; }
+.ambient::before, .ambient::after { content: ''; position: absolute; border-radius: 50%; filter: blur(70px); }
+.ambient::before { width: 120vw; height: 120vw; max-width: 760px; max-height: 760px; left: -35vw; top: -40vw; background: radial-gradient(circle, var(--orb-a), transparent 65%);  }
+.ambient::after { width: 110vw; height: 110vw; max-width: 680px; max-height: 680px; right: -45vw; top: 34vh; background: radial-gradient(circle, var(--orb-b), transparent 65%);  }
 .ambient .stars { position: absolute; inset: 0; opacity: calc(var(--stars) * 0.85); pointer-events: none;
   background-image:
     radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 42%, #dfe3ff, transparent),

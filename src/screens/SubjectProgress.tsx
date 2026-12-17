@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { CONCEPTS } from '../content/concepts';
 import { RAMOS, type AreaId } from '../core/areas';
 import { SOURCES, type Ramo } from '../core/sources';

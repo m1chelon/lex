@@ -10,14 +10,13 @@ import './styles/atmosphere.css';
 import './styles/capi-shop.css';
 import { prepareStudyProfiles } from './data/db';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { initCloud } from './data/cloudSync';
 
 try { if (window.self !== window.top) document.documentElement.dataset.framed = '1'; } catch { document.documentElement.dataset.framed = '1'; }
 
 async function start(){
   await prepareStudyProfiles();
   const { App }=await import('./App');
-  initCloud();
+  void import('./data/cloudSync').then(({ initCloud }) => initCloud()).catch(() => {});
   createRoot(document.getElementById('root')!).render(
     <StrictMode><ErrorBoundary full><App /></ErrorBoundary></StrictMode>,
   );

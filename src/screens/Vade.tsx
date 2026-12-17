@@ -4,7 +4,7 @@ import type { CoverKind } from '../ui/CourseCover';
 import { DoutrinaCard } from './DoutrinaCard';
 import { motion, type PanInfo } from 'motion/react';
 import { TucaLoading } from '../ui/TucaLoading';
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getLaws, getManifest, lawIdOf } from '../data/corpus';
 import { RAMOS, lawsByRamo, type AreaId } from '../core/areas';
 import { Study } from './Study';
@@ -27,7 +27,7 @@ import { CONCEPTS } from '../content/concepts';
 import { LESSONS } from '../content/lessons';
 import { COMPARISONS } from '../content/comparisons';
 import { masteryFor, LEVEL_LABEL } from '../learn/mastery';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { lawStyle } from '../ui/ramo';
 import { PUBLISHED_DOCTRINE_COURSES } from '../content/doctrineCatalog';
 import { TINT } from '../ui/IconTile';
@@ -150,15 +150,26 @@ function HeadingTree({ law, roots, onPick, area }: { area: AreaId; law: LawDoc; 
   const [open, setOpen] = useState<Set<string>>(new Set());
   const byParent = useMemo(() => {
     const m = new Map<string | undefined, Heading[]>();
-    for (const h of law.headings) m.set(h.parent, [...(m.get(h.parent) || []), h]);
+    for (const h of law.headings) { const group = m.get(h.parent); if (group) group.push(h); else m.set(h.parent, [h]); }
     return m;
   }, [law]);
   const artsBy = useMemo(() => {
     const m = new Map<string | undefined, Article[]>();
-    for (const a of law.articles) m.set(a.h, [...(m.get(a.h) || []), a]);
+    for (const a of law.articles) { const group = m.get(a.h); if (group) group.push(a); else m.set(a.h, [a]); }
     return m;
   }, [law]);
-  const countReq = (h: Heading): number => (artsBy.get(h.id) || []).filter((a) => cov.required.has(a.id)).length + (byParent.get(h.id) || []).reduce((s, c) => s + countReq(c), 0);
+  const reqCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const countReq = (h: Heading): number => {
+      const cached = counts.get(h.id);
+      if (cached !== undefined) return cached;
+      const n = (artsBy.get(h.id) || []).filter((a) => cov.required.has(a.id)).length + (byParent.get(h.id) || []).reduce((s, c) => s + countReq(c), 0);
+      counts.set(h.id, n);
+      return n;
+    };
+    law.headings.forEach(countReq);
+    return counts;
+  }, [law, cov, artsBy, byParent]);
   const render = (parent: string | undefined, depth: number, subset?: Set<string>): JSX.Element[] => {
     const out: JSX.Element[] = [];
     for (const a of subset ? [] : artsBy.get(parent) || []) {
@@ -174,7 +185,7 @@ function HeadingTree({ law, roots, onPick, area }: { area: AreaId; law: LawDoc; 
     }
     for (const h of (byParent.get(parent) || []).filter(({ id }) => !subset || subset.has(id))) {
       const isOpen = open.has(h.id);
-      const req = countReq(h);
+      const req = reqCounts.get(h.id) ?? 0;
       out.push(
         <button key={h.id} className="list-item" style={{ paddingLeft: 16 + depth * 12 }} aria-expanded={isOpen} onClick={() => { haptic('soft'); const n = new Set(open); if (isOpen) n.delete(h.id); else n.add(h.id); setOpen(n); }}>
           <IChevD size={16} style={{ transform: isOpen ? undefined : 'rotate(-90deg)', transition: 'transform 200ms', color: 'var(--text-3)', flex: 'none' }} />
@@ -189,7 +200,7 @@ function HeadingTree({ law, roots, onPick, area }: { area: AreaId; law: LawDoc; 
     }
     return out;
   };
-  return <div className="list">{roots?.length === 1 ? render(roots[0], 0) : render(undefined, 0, roots ? new Set(roots) : undefined)}</div>;
+  return <div className="list law-index">{roots?.length === 1 ? render(roots[0], 0) : render(undefined, 0, roots ? new Set(roots) : undefined)}</div>;
 }
 
 function useLawDownload(id: string, available: boolean) {
@@ -240,7 +251,7 @@ export function LawScreen({ id, headingId, area = 'geral' }: { id: string; headi
         </div>
       )}
       {showRequired && reqArts.length > 0 ? (
-        <div className="list">
+        <div className="list law-index">
           {reqArts.map((a) => {
             const path = headingPath(law, a).map((h) => h.label).join(' › ');
             return (
@@ -470,7 +481,9 @@ export function SearchScreen({ q: q0, lawId }: { q?: string; lawId?: string }) {
   const [facet, setFacet] = useState<'all' | 'laws' | 'courses' | 'contests'>('all');
   const [loading, setLoading] = useState(false);
   const [limit, setLimit] = useState(30);
-  const query = q.trim();
+  const inputQuery = q.trim();
+  const query = useDeferredValue(inputQuery);
+  const pendingQuery = inputQuery !== query;
   const wantsLaws = !!lawId || facet === 'all' || facet === 'laws';
   const exact = useMemo(() => parseArticleQuery(query), [query]);
   useEffect(() => {
@@ -518,8 +531,8 @@ export function SearchScreen({ q: q0, lawId }: { q?: string; lawId?: string }) {
           {snippet && <small className="muted search-result-sub">{snippet}</small>}</div><IChevR />
         </button>)}
       </div>{results.length >= limit && <button className="btn btn-quiet" onClick={() => setLimit(limit + 30)}>Mostrar mais artigos</button>}</section>}
-      {loading && <p className="small muted" role="status">Carregando a legislação disponível…</p>}
-      {!loading && query.length >= 2 && !hasResults && <p className="empty" role="status">Nenhum resultado para “{query}”.</p>}
+      {(loading || pendingQuery) && <p className="small muted" role="status">{pendingQuery ? 'Atualizando resultados…' : 'Carregando a legislação disponível…'}</p>}
+      {!loading && !pendingQuery && query.length >= 2 && !hasResults && <p className="empty" role="status">Nenhum resultado para “{query}”.</p>}
     </div>
   );
 }

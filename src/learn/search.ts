@@ -26,6 +26,15 @@ export function parseArticleQuery(query: string) {
   return { number, lawId: law?.id, unknownLaw: !!lawName && !law };
 }
 
+// A busca por palavra costuma repetir o mesmo trabalho a cada tecla. As unidades
+// são imutáveis; uma nova revisão tem novos objetos e descarta o cache antigo via GC.
+const normalizedUnit = new WeakMap<Unit, string>();
+function searchable(unit: Unit) {
+  let text = normalizedUnit.get(unit);
+  if (text === undefined) { text = fold(unit.t); normalizedUnit.set(unit, text); }
+  return text;
+}
+
 export function searchArticles(laws: LawDoc[], query: string, limit = 50) {
   const exact = parseArticleQuery(query);
   const terms = fold(query.trim()).split(/\s+/);
@@ -38,11 +47,11 @@ export function searchArticles(laws: LawDoc[], query: string, limit = 50) {
         if (art.n === exact.number) results.push({ law, art });
       } else {
         const unit = art.units.find((entry) => {
-          const text = fold(entry.t);
+          const text = searchable(entry);
           return terms.every((term) => text.includes(term));
         });
         if (unit) {
-          const start = fold(unit.t).indexOf(terms[0]);
+          const start = searchable(unit).indexOf(terms[0]);
           const snippet = (start > 40 ? '…' : '') + unit.t.slice(Math.max(0, start - 40), start + 120) + (unit.t.length > start + 120 ? '…' : '');
           results.push({ law, art, unit, snippet });
         }

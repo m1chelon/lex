@@ -1,3 +1,4 @@
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { scheduleSync } from '../data/cloudSync';
 import { ProgressReport } from '../ui/ProgressReport';
 import { ScoreCard } from '../ui/ScoreCard';
@@ -475,6 +476,7 @@ function BlitzClock({ deadline, onTimeout }: { deadline: number; onTimeout: () =
 export function SessionScreen({ active, resume, config, plan, retryItems }: {
   active: boolean; resume?: boolean; config?: SessionConfig; plan?: Plan; retryItems?: readonly Exercise[];
 }) {
+  useCorpusVersion();
   const [s, setS] = useState<SessionState | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [seconds, setSeconds] = useState(3);

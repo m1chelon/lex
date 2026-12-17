@@ -4,8 +4,6 @@
 // guarda uma cópia do backup do perfil, e cada sincronização junta as duas (importBackup) antes de
 // enviar a versão unificada.
 import { useSyncExternalStore } from 'react';
-import { createBackupBlob } from './profileBackup';
-import { importBackup } from './backup';
 import { withoutOldProgress } from './progressReset';
 import { activeProfile } from './profiles';
 
@@ -182,8 +180,10 @@ async function syncProfile(uid: string) {
     }).join('');
     const json = stripLocalOnly(await gunzip(encoded, remote.gz));
     assertUser();
+    const { importBackup } = await import('./backup');
     await importBackup({ text: async () => legacy ? withoutOldProgress(json) : json }, 'cloud');
   }
+  const { createBackupBlob } = await import('./profileBackup');
   const local = stripLocalOnly(await (await createBackupBlob()).text());
   const { data, gz } = await gzip(local);
   const chunks = Math.max(1, Math.ceil(data.length / CHUNK));

@@ -26,7 +26,13 @@ export async function reviewHistory(area?: AreaId, keys?: string[]) {
     const cards = keys ? keys.flatMap(key => byKey.get(key) ?? []) : [...byKey.values()];
     return { cards, latest: new Map(rows.map(r => [r.cardId, r])) };
   }
-  const [cards, latest] = await Promise.all([keys ? db.cards.bulkGet(keys) : db.cards.toArray(), latestReviews()]);
+  const latestForKeys = async () => {
+    if (!keys) return latestReviews();
+    const rows = await db.reviews.where('cardId').anyOf(keys).and(row => row.at <= Date.now()).toArray();
+    rows.sort((a, b) => a.at - b.at || (a.id ?? 0) - (b.id ?? 0));
+    return new Map(rows.map(row => [row.cardId, row]));
+  };
+  const [cards, latest] = await Promise.all([keys ? db.cards.bulkGet(keys) : db.cards.toArray(), latestForKeys()]);
   return { cards: cards.flatMap(card => card ?? []), latest };
 }
 

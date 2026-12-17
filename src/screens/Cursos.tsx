@@ -1,10 +1,10 @@
 import { ModeArt } from '../ui/GameArt';
-import { TjmsContent } from "./TjmsContent";
+import { TucaLoading } from "../ui/TucaLoading";
 // Treino por edital e acesso à legislação por matéria.
 import { liveQuery } from 'dexie';
 import { CatalogCard, CatalogSearch, Library } from '../ui/Catalog';
 import { fold } from '../learn/text';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { areaLaws, getArea } from '../core/areas';
 import { SOURCES } from '../core/sources';
 import { articleTitle, coverage, ensureLaws, getArticle, getLaw, getManifest } from '../data/corpus';
@@ -20,10 +20,12 @@ import { nav } from '../ui/nav';
 import { PageHeader, SectionHeader, toast, useAsync } from '../ui/primitives';
 import { haptic, setSettings } from '../ui/settings';
 import { IStudy, IBrain, IColumns, IClipboard, IProgressChart, ICalendar, IChevR, IExternal, IHistory, IMap, IPlay, ISearch, ITrophy, IX } from '../ui/icons';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { coveragePercent, StudyMetrics } from '../ui/StudyMetrics';
 import { editalSubject } from '../content/editalBasico';
 import { EditalSubjectCard } from './EditalSubject';
+
+const TjmsContent = lazy(() => import("./TjmsContent").then(m => ({ default: m.TjmsContent })));
 
 export function ConcursosScreen({ active }: { active: boolean }) {
   const version = useCorpusVersion();
@@ -35,10 +37,9 @@ export function ConcursosScreen({ active }: { active: boolean }) {
   const showGeneral = fold('Sem edital Direito em geral qualquer lei ou matéria').includes(term);
   const general = plan?.scope.kind === 'geral' ? plan.scope : { kind: 'geral' as const, ramo: 'Constitucional' as const };
   const [coverageByArea, setCoverage] = useState<Partial<Record<'tjsp' | 'tjms' | 'tjdft', { seen: number; total: number }>>>({});
-  useEffect(() => { void ensureLaws([...new Set([...areaLaws('tjsp'), ...areaLaws('tjms'), ...areaLaws('tjdft')])]); }, []);
   useEffect(() => {
     if (!active) return;
-    const sub = liveQuery(loadExamCoverage).subscribe({ next: setCoverage, error: () => {} });
+    const sub = liveQuery(() => loadExamCoverage(true)).subscribe({ next: setCoverage, error: () => {} });
     return () => sub.unsubscribe();
   }, [active, version]);
   return (
@@ -179,7 +180,7 @@ export function CursoScreen({ id, active }: { id: 'tjsp' | 'tjms' | 'tjdft'; act
         <button className="tj-path" aria-pressed={trilha === 'lei'} onClick={() => setTrilha('lei')}><span className="tj-path-icon"><IColumns size={24}/></span><span><strong>Trilha da Lei Seca</strong><small>Artigos e memorização</small></span></button>
         <button className="tj-path" aria-pressed={trilha === 'conteudo'} onClick={() => setTrilha('conteudo')}><span className="tj-path-icon"><IStudy size={24}/></span><span><strong>Trilha de Conteúdo</strong><small>Aulas e questões</small></span></button>
       </div>
-      {trilha === 'conteudo' ? <TjmsContent key={id} exam={id} /> : <>
+      {trilha === 'conteudo' ? <Suspense fallback={<TucaLoading msg="Abrindo conteúdo" />}><TjmsContent key={id} exam={id} /></Suspense> : <>
       <section className="contest-cover-header" aria-label="Seu próximo treino">
         <CourseCover kind={id} />
         <div className="contest-cover-copy">

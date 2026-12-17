@@ -23,7 +23,7 @@ import { useAmbient } from '../ui/ambient';
 import { nav } from '../ui/nav';
 import { haptic } from '../ui/settings';
 import { IPlay, IBook, IInfo } from '../ui/icons';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { courseStats, loadArticleProgress } from '../learn/courseProgress';
 import { StudyMetrics } from '../ui/StudyMetrics';
 import { SubjectProgress } from './SubjectProgress';

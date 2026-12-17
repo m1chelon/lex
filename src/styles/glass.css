@@ -74,7 +74,7 @@
    ===================================================================== */
 /* brilho que atravessa o cartão principal de tempos em tempos */
 .hero::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.22) 48%, transparent 60%); background-size: 260% 100%; background-position: 140% 0; animation: lg-sweep 9s ease-in-out infinite; mix-blend-mode: soft-light; }
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.22) 48%, transparent 60%); background-size: 260% 100%; background-position: 140% 0; mix-blend-mode: soft-light; }
 @keyframes lg-sweep { 0%, 70% { background-position: 140% 0; } 100% { background-position: -40% 0; } }
 
 /* paralaxe: o céu acompanha a rolagem bem devagar */

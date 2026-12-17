@@ -1,3 +1,4 @@
+import { useCorpusVersion } from '../data/useCorpusVersion';
 import { ModeArt } from '../ui/GameArt';
 import { ContinueList } from '../ui/ContinueList';
 import { useRef, useState } from 'react';
@@ -39,6 +40,7 @@ const isReady = (id: string) => getLaw(id) || getManifest()?.laws.some((law) => 
 const lawName = (id: string) => SOURCES.find((law) => law.id === id)?.short ?? id;
 
 export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope?: PlanScope; mode?: PlanMode; adjust?: boolean }) {
+  useCorpusVersion();
   const settings = useSettings();
   const previous = getPlan();
   const [scope, setScope] = useState<PlanScope>(() => preset ?? previous?.scope ?? (settings.area === 'geral' ? DEFAULT_SCOPE : { kind: 'curso', area: settings.area }));

@@ -235,13 +235,7 @@
   #root :is(.room-link,.score-card,.continue-item) { background:rgb(var(--reading)); }
 }
 :root:is([data-transparency=reduced],[data-perf=low]) #root .tabbar.glass::after { display:none; }
-@supports (backdrop-filter:url("#lex-refraction")) and (mask-composite:exclude) {
-  @media(prefers-contrast:no-preference) and (prefers-reduced-transparency:no-preference) {
-    :root:not([data-perf=low],[data-transparency=reduced]) #root .tabbar.glass::after {
-      padding:3px; backdrop-filter:url("#lex-refraction");
-    }
-  }
-}
+/* A borda óptica usa o gradiente acima, sem refratar continuamente o fundo. */
 #root .tabbar.glass { position:relative; }
 #root .trail-port { touch-action:pan-x pan-y pinch-zoom; }
 #root .score-card .ring { flex:none; }

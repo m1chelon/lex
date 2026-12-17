@@ -13,7 +13,7 @@ import { COMPARISONS } from '../content/comparisons';
 import { useVerification } from '../data/verification';
 import { PageHeader, Sheet, toast, CType } from '../ui/primitives';
 import { IExternal, IUpload, IShield, IInfo, IChevD } from '../ui/icons';
-import { useCorpusVersion } from '../App';
+import { useCorpusVersion } from '../data/useCorpusVersion';
 
 function allRefs() {
   return [

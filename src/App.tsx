@@ -9,8 +9,8 @@ import { usePlatform } from './ui/platform';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { AnimatePresence, motion, useDragControls, useIsPresent, type HTMLMotionProps, type PanInfo } from 'motion/react';
-import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { corpusVersion, initCorpus, onCorpus, prepareCorpus } from './data/corpus';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { initCorpus, prepareCorpus } from './data/corpus';
 import { hasPrimaryProgress } from './data/db';
 import { activeProfile, PRIMARY_PROFILE_ID, primaryHasName, primaryHasPreferences } from './data/profiles';
 import { CapiWardrobe } from './ui/CapiWardrobe';
@@ -20,6 +20,7 @@ import { SelectionPill } from './ui/SelectionPill';
 import { Toaster, useAsync } from './ui/primitives';
 import { haptic, isLowPerformance, reducedMotion, useSettings } from './ui/settings';
 import { Mascot } from './ui/Mascot';
+import { TucaLoading } from './ui/TucaLoading';
 import { Constellation } from './ui/Constellation';
 import { startAmbient } from './ui/ambient';
 import { PomodoroIsland } from './ui/Pomodoro';
@@ -33,24 +34,30 @@ import { VadeHome, RamoScreen, LawLibraryScreen, LawScreen, ArticleScreen, Searc
 import { Me } from './screens/Me';
 import { SessionScreen } from './screens/Session';
 import { LessonScreen } from './screens/Lesson';
-import { CompareScreen } from './screens/Compare';
-import { GlossaryScreen } from './screens/Glossary';
 import { ConceptsScreen } from './screens/Concepts';
-import { AdminScreen } from './screens/Admin';
 import { SimuladoConfig, SimuladoRun } from './screens/Simulado';
 import { ForestScreen } from './screens/Forest';
-import { PontoScreen } from './screens/Ponto';
-import { LegalScreen } from './screens/Legal';
 import { JogarScreen } from './screens/Jogar';
 import { ConcursosScreen, CursoScreen } from './screens/Cursos';
 import { DoctrineCatalog, DoctrineCourseScreen } from './screens/DoctrineCourses';
-import { TjmsContent } from './screens/TjmsContent';
 import { StudyCalendar } from './screens/StudyCalendar';
-import { PlannerScreen } from './screens/Planner';
-import { CapiShop } from './screens/CapiShop';
 import { FirstProfileScreen, ProfilesScreen } from './screens/Profiles';
 
-export function useCorpusVersion() { return useSyncExternalStore(onCorpus, corpusVersion); }
+const CompareScreen = lazy(() => import('./screens/Compare').then(m => ({ default: m.CompareScreen })));
+
+const GlossaryScreen = lazy(() => import('./screens/Glossary').then(m => ({ default: m.GlossaryScreen })));
+
+const AdminScreen = lazy(() => import('./screens/Admin').then(m => ({ default: m.AdminScreen })));
+
+const PontoScreen = lazy(() => import('./screens/Ponto').then(m => ({ default: m.PontoScreen })));
+
+const LegalScreen = lazy(() => import('./screens/Legal').then(m => ({ default: m.LegalScreen })));
+
+const PlannerScreen = lazy(() => import('./screens/Planner').then(m => ({ default: m.PlannerScreen })));
+
+const CapiShop = lazy(() => import('./screens/CapiShop').then(m => ({ default: m.CapiShop })));
+
+const TjmsContent = lazy(() => import('./screens/TjmsContent').then(m => ({ default: m.TjmsContent })));
 
 const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'home', label: 'Início', Icon: IHome },
@@ -159,14 +166,6 @@ function TabBar({ tab }: { tab: Tab }) {
   );
   return (
     <nav className="tabbar-wrap" aria-label="Navegação principal">
-      <svg width="0" height="0" aria-hidden="true" style={{ position:'absolute' }}>
-        <defs>
-          <filter id="lex-refraction" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency=".012 .025" numOctaves="1" seed="12" result="wave" />
-            <feDisplacementMap in="SourceGraphic" in2="wave" xChannelSelector="R" yChannelSelector="G" scale="16" />
-          </filter>
-        </defs>
-      </svg>
       <div className="tabbar glass fab-bar">
         <SelectionPill className="tab-pill" value={selected} />
         <div className="nav-brand"><span className="nav-mark"><IScale size={21} /></span><span>LEX</span></div>
@@ -213,13 +212,15 @@ function StudyApp() {
   const backGesture = useDragControls();
   const raf = useRef(0);
   const lastY = useRef(0);
+  const ambient = useRef<HTMLDivElement>(null);
+  const lastParallax = useRef(0);
   useEffect(() => {
     lastY.current = 0;
     delete document.documentElement.dataset.reading;
   }, [stack, tab, settings.motion]);
   const onScroll = (e: React.UIEvent) => {
     const el = e.target as HTMLElement;
-    if (!el.classList?.contains('screen') || raf.current || reducedMotion()) return;
+    if (!el.classList?.contains('screen') || raf.current || reducedMotion() || isLowPerformance()) return;
     if (el.dataset.route === 'article' || el.dataset.route === 'law') {
       const y = el.scrollTop;
       if (Math.abs(y - lastY.current) > 8 || y < 30) {
@@ -227,9 +228,16 @@ function StudyApp() {
         lastY.current = y;
       }
     }
-    raf.current = requestAnimationFrame(() => { raf.current = 0; document.documentElement.style.setProperty('--sy', String(Math.min(1200, el.scrollTop || 0))); });
+    raf.current = requestAnimationFrame(() => {
+      raf.current = 0;
+      // A variável só afeta o fundo: não invalida estilos de toda a interface.
+      const y = Math.round(Math.min(1200, el.scrollTop || 0) / 8) * 8;
+      if (lastParallax.current !== y) {
+        lastParallax.current = y;
+        ambient.current?.style.setProperty('--sy', String(y));
+      }
+    });
   };
-  useCorpusVersion();
 
   useEffect(() => {
     let active = true;
@@ -262,7 +270,9 @@ function StudyApp() {
   useEffect(() => {
     cancelAnimationFrame(raf.current);
     raf.current = 0;
-    document.documentElement.style.setProperty('--sy', '0');
+    lastParallax.current = 0;
+    ambient.current?.style.setProperty('--sy', '0');
+    return () => { cancelAnimationFrame(raf.current); raf.current = 0; };
   }, [tab, top]);
   const inSession = top?.name === 'session' || top?.name === 'lesson' || top?.name === 'simulado-run' || top?.name === 'jogar';
   const studying = top?.name === 'session' || top?.name === 'simulado-run' || top?.name === 'lesson';
@@ -276,12 +286,12 @@ function StudyApp() {
   const enter = rm ? { duration: 0 } : { duration: .26, ease, opacity: { duration: .18, ease: 'easeOut' as const } };
   const leave = { duration: rm ? 0 : .14, ease: 'easeOut' as const };
   const rail = matchMedia('(min-width: 900px), (min-width: 640px) and (max-height: 500px)').matches;
-  const shift = (px: number) => rail ? 'translateY(' + px + 'px)' : 'translateX(' + px + 'px)';
+  const shift = (px: number) => ({ x: rail ? 0 : px, y: rail ? px : 0 });
   const tabV = {
-    initial: (d: number) => ({ opacity: 0, transform: shift(d * 12) }),
-    animate: { opacity: 1, transform: 'none', transition: enter },
-    covered: { opacity: 0, transform: 'none', transition: { duration: 0 } },
-    exit: (d: number) => ({ opacity: 0, transform: rm ? 'none' : shift(d * -6), transition: leave }),
+    initial: (d: number) => ({ opacity: 0, ...shift(d * 12) }),
+    animate: { opacity: 1, x: 0, y: 0, transition: enter },
+    covered: { opacity: 0, x: 0, y: 0, transition: { duration: 0 } },
+    exit: (d: number) => ({ opacity: 0, ...shift(rm ? 0 : d * -6), transition: leave }),
   };
   const pushV = {
     initial: (d: number) => ({ opacity: 0, x: modal(top) ? 0 : d * 16, y: modal(top) ? 14 : 0 }),
@@ -293,7 +303,7 @@ function StudyApp() {
 
   return (
     <div className={`app${inSession ? '' : ' has-tabbar'}${studying ? ' study-ambient' : ''}${studying && settings.studyFocus ? ' focus-study' : ''}`} onScrollCapture={onScroll}>
-      <AmbientBackdrop />
+      <AmbientBackdrop ambientRef={ambient} />
       <a href={`#${mainId}`} className="skip-link" onClick={(event) => {
         event.preventDefault();
         document.getElementById(mainId)?.focus({ preventScroll: true });
@@ -325,7 +335,7 @@ function StudyApp() {
               }}
               onDragEnd={(_e: unknown, i: PanInfo) => { if (active && (i.offset.x > 120 || i.velocity.x > 700)) { haptic('soft'); nav.back(); } }}
             >
-              <div className="wrap" style={isModal ? { height: '100%' } : undefined}><ErrorBoundary onBack={() => nav.back()}><RouteScreen r={route} active={active} /></ErrorBoundary></div>
+              <div className="wrap" style={isModal ? { height: '100%' } : undefined}><ErrorBoundary onBack={() => nav.back()}><Suspense fallback={<TucaLoading msg="Abrindo tela" />}><RouteScreen r={route} active={active} /></Suspense></ErrorBoundary></div>
             </Screen>
           );
         })}
@@ -339,9 +349,9 @@ function StudyApp() {
   );
 }
 
-function AmbientBackdrop() {
+const AmbientBackdrop = memo(function AmbientBackdrop({ ambientRef }: { ambientRef?: React.Ref<HTMLDivElement> }) {
   return (
-    <div className="ambient" aria-hidden="true">
+    <div className="ambient" ref={ambientRef} aria-hidden="true">
       <div className="sky" />
       <div className="sky-sun" />
       <div className="sky-moon" />
@@ -356,7 +366,7 @@ function AmbientBackdrop() {
       <div className="ambient-shade" />
     </div>
   );
-}
+});
 
 /** Abertura animada: o ícone da Capi sobe com brilho, "LEX" surge letra a letra. */
 function Splash({ msg }: { msg: string }) {

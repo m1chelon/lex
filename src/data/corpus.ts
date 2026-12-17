@@ -47,6 +47,21 @@ function clearLawIndex(id: string) {
 
 let storedRows = new Map<string, StoredLaw>();
 const loading = new Map<string, Promise<boolean>>();
+// Limite global: buscar a biblioteca toda não inicia dezenas de parses e
+// transações simultâneos. Também vale entre telas que pedem normas em paralelo.
+const MAX_DOWNLOADS = 4;
+let running = 0;
+const downloadQueue: (() => void)[] = [];
+async function withDownloadSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (running >= MAX_DOWNLOADS) await new Promise<void>(resolve => { downloadQueue.push(resolve); });
+  else running++;
+  try { return await fn(); }
+  finally {
+    const next = downloadQueue.shift();
+    if (next) next(); // transfere a vaga, sem liberar para ultrapassar a fila
+    else running--;
+  }
+}
 
 async function fetchCorpusJson<T>(path: string, message: string): Promise<T> {
   const controller = new AbortController();
@@ -115,10 +130,11 @@ export async function ensureLaws(ids: string[], onProgress?: (msg: string) => vo
   await prepareCorpus();
   const online = typeof navigator === 'undefined' || navigator.onLine !== false;
   const index = await (online && manifestLoad ? manifestLoad : loadManifest());
+  const byId = new Map(index?.laws.map(law => [law.id, law]));
   const tasks: Promise<boolean>[] = [];
   const started: Promise<boolean>[] = [];
   for (const id of ids) {
-    const m = index?.laws.find((x) => x.id === id);
+    const m = byId.get(id);
     const revision = m?.provenance;
     if (!m || m.status !== 'ok' || !revision) continue;
     const have = storedRows.get(id);
@@ -127,7 +143,7 @@ export async function ensureLaws(ids: string[], onProgress?: (msg: string) => vo
       continue;
     }
     if (!loading.has(id)) {
-      const task = (async () => {
+      const task = withDownloadSlot(async () => {
         onProgress?.(`Baixando e validando ${m.short}…`);
         try {
           const doc = await fetchCorpusJson<LawDoc>(`./data/laws/${m.id}.json`, 'Norma indisponível');
@@ -147,7 +163,7 @@ export async function ensureLaws(ids: string[], onProgress?: (msg: string) => vo
           indexDoc(row.doc);
           return true;
         } catch { return false; }
-      })().finally(() => loading.delete(id));
+      }).finally(() => loading.delete(id));
       loading.set(id, task);
       started.push(task);
     }
