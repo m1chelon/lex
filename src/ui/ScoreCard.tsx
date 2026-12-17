@@ -9,9 +9,9 @@ function makeCard(label:string, pct:number, hits:number, total:number, best:numb
   canvas.height = 1080;
   const ctx = canvas.getContext('2d')!;
   const gradient = ctx.createLinearGradient(100,0,920,1080);
-  gradient.addColorStop(0,'#38558c');
-  gradient.addColorStop(.6,'#191e46');
-  gradient.addColorStop(1,'#453363');
+  gradient.addColorStop(0,'#26465a');
+  gradient.addColorStop(.6,'#151e2c');
+  gradient.addColorStop(1,'#302a24');
   ctx.fillStyle=gradient;
   ctx.fillRect(0,0,1080,1080);
   ctx.lineWidth=3;
@@ -47,6 +47,10 @@ export function ScoreCard({ answers, previous, label, complete }: { answers:bool
   const hits = answers.filter(Boolean).length;
   const pct = Math.round(hits*100/answers.length);
   const delta = previous == null ? null : pct-previous;
+  const badge = answers.length >= 5 && hits === answers.length ? 'Treino perfeito'
+    : best >= 5 ? 'Em ritmo · ' + best + ' seguidas'
+    : delta != null && delta >= 10 ? 'Em evolução · +' + delta + ' p.p.'
+    : complete ? 'Concluído' : null;
   const count = Math.min(12,answers.length);
   async function share() {
     setBusy(true);
@@ -61,6 +65,7 @@ export function ScoreCard({ answers, previous, label, complete }: { answers:bool
       link.href=URL.createObjectURL(blob);
       link.download=file.name;
       link.click();
+      toast('Cartão pronto para baixar.');
       setTimeout(()=>URL.revokeObjectURL(link.href),15000);
     } catch { toast('Não foi possível criar o cartão.'); }
     finally { setBusy(false); }
@@ -72,17 +77,17 @@ export function ScoreCard({ answers, previous, label, complete }: { answers:bool
         <h2 className="title-s">{label}</h2>
         <p className="small muted">{best>1 ? `${best} acertos seguidos · questões ${start} a ${end}` : best ? 'Primeiro acerto · questão '+start : 'Revise os erros e tente outra vez.'}</p>
       </div>
-      {complete && <span className="seal">Concluído</span>}
     </div>
+    {badge && <span className="seal lex-seal"><ModeArt mode="medal" />{badge}</span>}
     <div className="score-bars" aria-label="Percentual de acertos por trecho da partida">
       {Array.from({length:count},(_,i)=>{
         const a=Math.floor(i*answers.length/count), b=Math.floor((i+1)*answers.length/count);
         const rate = Math.round(answers.slice(a,b).filter(Boolean).length*100/(b-a));
-        return <span key={i} title={`Questões ${a+1}–${b} · ${rate}%`}><i style={{height:rate+'%',animationDelay:i*45+'ms'}} /></span>;
+        return <span key={i} role="img" aria-label={`Questões ${a+1} a ${b}, ${rate}% de acertos`} title={`Questões ${a+1}–${b} · ${rate}%`}><i style={{height:rate+'%',animationDelay:i*45+'ms'}} /></span>;
       })}
     </div>
     <div className="row between xsmall muted"><span>Início</span><span>Acertos por trecho</span><span>Fim</span></div>
     {delta != null && <p className="small comparison">Anterior · {previous}% <b>{delta>0?'+':''}{delta} p.p.</b></p>}
-    <button className="btn btn-quiet" disabled={busy} onClick={() => void share()}><ModeArt mode="medal" /> Compartilhar resultado</button>
+    <button className="btn btn-quiet" disabled={busy} onClick={() => void share()}><ModeArt mode="medal" /> {busy ? 'Preparando cartão…' : 'Compartilhar resultado'}</button>
   </section>;
 }

@@ -125,6 +125,7 @@ export function Home() {
     todayCount: stats?.todayCount ?? 0, goal: settings.dailyMinutes, lastPracticeAt: stats?.lastPracticeAt, studying: !!unfinished,
   }, now, period);
 
+  const [guide, setGuide] = useState(false);
   const [notif, setNotif] = useState(false);
   const [moodOpen, setMoodOpen] = useState(false);
   const [pomo, setPomo] = useState(false);
@@ -238,8 +239,7 @@ export function Home() {
     <div className="home">
       <header className="home-header">
         <div className="home-heading">
-          <p className="home-greeting">{greeting(period)}, {settings.name || 'estudante'}</p>
-          <h1 className="editorial-title">Seu estudo</h1>
+          <h1 className="editorial-title">{greeting(period)}, {settings.name || 'estudante'}</h1>
           {career && <p className="home-rank">{careerLabel(career)} <span aria-hidden="true">·</span> {career.xp.toLocaleString('pt-BR')} pts</p>}
         </div>
         <div className="home-status">
@@ -260,6 +260,7 @@ export function Home() {
           <div className="home-next-main">
             <CapiDesk />
             <div className="home-next-copy">
+              <span className="lex-eyebrow">{unfinished ? 'Em andamento' : goal && !goalDone ? 'Meta de hoje' : sequence ? 'Próximo artigo' : 'Seu estudo'}</span>
               <div className="home-next-title">
                 <span className="home-study-icon"><ModeArt mode="aprender" /></span>
                 <h2 id="home-study-title">{nextStudy.title}</h2>
@@ -268,11 +269,15 @@ export function Home() {
               {unfinished && questionCount > 0 && !unfinished.config.infinite && <Progress value={answeredCount / questionCount} label="Questões respondidas" />}
             </div>
             <button className="btn btn-primary home-next-action" disabled={!ready} onClick={nextStudy.action}>
-              <IPlay size={19} /> {nextStudy.label}
+              <IPlay size={19} /> {ready ? nextStudy.label : 'Preparando treino…'}
             </button>
             <button className="daily-orbit" onClick={() => nav.tab('calendar')} aria-label={`Meta diária · ${today} de ${settings.dailyMinutes} minutos. Abrir calendário`}>
               <Ring size={46} stroke={4} value={fraction}><strong>{percent}%</strong></Ring>
-              <span><b>Meta diária</b><small>{today} de {settings.dailyMinutes} min</small></span>
+              <span className="lex-goal">
+                <span><b>{fraction >= 1 ? 'Meta cumprida' : 'Meta diária'}</b><small>{today} de {settings.dailyMinutes} min</small></span>
+                <Progress value={fraction} label="Tempo de estudo hoje" />
+              </span>
+              <IChevR size={17} />
             </button>
             {goal && goalDone
               ? <p className="home-goal-status"><ICheck size={16} /> <span>Meta de hoje concluída · {plannerSubject(goal)}</span></p>
@@ -281,7 +286,7 @@ export function Home() {
                 : null}
           </div>
           <div className="home-next-links" role="group" aria-label="Organizar o estudo">
-            <button onClick={() => nav.tab('calendar')}><ModeArt mode="calendar" /> Calendário</button>
+            <button onClick={() => setGuide(true)} aria-haspopup="dialog"><ModeArt mode="memorizar-guiada" /> Guia rápido</button>
             <button onClick={() => nav.push({ name: 'planner' })}><ModeArt mode="folder" /> Planejar</button>
             <button onClick={() => nav.push({ name: 'jogar', adjust: true })}><ModeArt mode="provar" /> Ajustar treino</button>
             <button aria-label={reviews?.length ? `Revisões (${reviews.length})` : 'Revisões'} onClick={() => showShelf('review')}>
@@ -295,22 +300,22 @@ export function Home() {
         </div>
 
         <ContinueList />
-        <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Seu espaço com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
+        <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Estude com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
 
         <section className="home-guide" aria-labelledby="home-guide-title">
-          <h2 id="home-guide-title" className="title-s">O que você quer fazer?</h2>
+          <h2 id="home-guide-title" className="title-s">Atalhos</h2>
           <div className="home-guide-grid">
-            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="scale" /><strong>Ler e treinar a lei</strong><small>Lei seca por matéria</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Estudar um edital</strong><small>TJSP, TJMS e TJDFT</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><ModeArt mode="aprender" /><strong>Teoria e questões</strong><small>Doutrina, Português, Informática</small></button>
-            <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Ver meu progresso</strong><small>Mapa de acertos</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('direito'); }}><ModeArt mode="scale" /><strong>Lei seca</strong><small>Leia e treine por matéria</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('cursos'); }}><ModeArt mode="simulado" /><strong>Concursos</strong><small>TJSP, TJMS e TJDFT</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('formacao'); }}><ModeArt mode="aprender" /><strong>Cursos</strong><small>Teoria e questões</small></button>
+            <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Progresso</strong><small>Mapa de acertos</small></button>
           </div>
         </section>
 
         <FeaturedCarousel slides={[
         {
           id: 'capi', title: 'Capi', heading: 'Capi', description: line.text,
-          action: <button className="featured-action" onClick={() => { haptic('soft'); nav.push({ name: 'capi-shop' }); }}><ICart size={16} /> Loja do Capi</button>,
+          action: <button className="featured-action" onClick={() => { haptic('soft'); nav.push({ name: 'capi-shop' }); }}><ICart size={16} /> Loja da Capi</button>,
           art: <div className="capi-study-scene">
             <div className="capi-window"><i /></div>
             <div className="capi-table"><i className="capi-lamp" /></div>
@@ -318,7 +323,7 @@ export function Home() {
           </div>,
         },
         {
-          id: 'concursos', title: 'Concursos', heading: 'Treino por edital', description: 'Pratique os artigos do TJSP e do TJMS.',
+          id: 'concursos', title: 'Concursos', heading: 'Treino por edital', description: 'Treine com o edital do TJSP, TJMS ou TJDFT.',
           art: <div className="featured-cover">
             <CourseCover kind="tjsp" />
             <div className="featured-flags" aria-hidden="true"><Flag area="tjsp" width={26} wave /><Flag area="tjms" width={26} wave /><Flag area="tjdft" width={26} wave /></div>
@@ -391,6 +396,19 @@ export function Home() {
         </div>
       </Sheet>
 
+      <Sheet open={guide} onClose={() => setGuide(false)} label="Guia rápido">
+        {guide && <div className="stack lex-guide">
+          <h2 className="title-m">Seu primeiro treino</h2>
+          <video controls playsInline muted preload="none" aria-label="Treino em três passos, vídeo sem áudio" aria-describedby="lex-guide-steps" src="./primeiro-treino.mp4" />
+          <ol id="lex-guide-steps">
+            <li>Em <b>Jogar</b>, escolha um modo de treino.</li>
+            <li>Em <b>Ajustar treino</b>, escolha o conteúdo e, se disponível, a duração.</li>
+            <li>Responda e confira a explicação. Volte a <b>Revisões</b> para praticar os erros.</li>
+          </ol>
+          <button className="btn btn-primary" onClick={() => { setGuide(false); nav.push({ name: 'jogar', adjust: true }); }}>Ajustar meu treino</button>
+          <button className="btn btn-quiet" onClick={() => { setGuide(false); startTour(); }}>Conhecer o LEX com a Capi</button>
+        </div>}
+      </Sheet>
       <Sheet open={notif} onClose={() => setNotif(false)} label="Avisos" tall>
         <div className="stack" style={{ gap: 12 }}>
           <div className="title-m">Avisos</div>

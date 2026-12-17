@@ -94,7 +94,7 @@ export function FirstProfileScreen({ preserve }: { preserve: boolean }) {
       <div className="profile-welcome-card glass">
         <Mascot size={78} decorative still />
         <h1 className="title-l" id="profile-welcome-title">{preserve ? 'Personalize seu perfil' : 'Crie seu perfil no LEX'}</h1>
-        <p className="small muted">{preserve ? 'Escolha seu nome para jogar com o progresso já salvo.' : 'Escolha como a Capi vai te chamar e defina seu objetivo de estudo.'}</p>
+        <p className="small muted">{preserve ? 'Escolha seu nome para jogar com o progresso já salvo.' : 'Escolha seu objetivo e uma meta diária. Você pode mudar os dois no perfil.'}</p>
         <NewProfileForm first preserve={preserve} onCreate={switchTo} />
       </div>
     </main>

@@ -5,6 +5,7 @@ import './styles/crystal.css';
 import './styles/atelier.css';
 import './styles/platform.css';
 import './styles/experience.css';
+import './styles/lex.css';
 import { usePlatform } from './ui/platform';
 import { useGlassReflections } from './ui/GameArt';
 import { ErrorBoundary } from './ui/ErrorBoundary';

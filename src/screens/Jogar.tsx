@@ -18,13 +18,13 @@ import { IClock, ICheck, IColumns, IClose, IHistory, IPlay, ISliders, ITomato } 
 import { SimuladoFields, SimuladoHistory, useSimuladoSetup } from './Simulado';
 
 const MODES = {
-  aprender: { tint: TINT.teal, label: 'Artigos com pontos-chave destacados' },
-  memorizar: { tint: TINT.violet, label: 'Uma a três lacunas por dispositivo' },
+  aprender: { tint: TINT.teal, label: 'Leia os trechos em destaque' },
+  memorizar: { tint: TINT.violet, label: 'Complete de 1 a 3 lacunas' },
   'memorizar-guiada': { tint: TINT.teal, label: `Leia por ${GUIDED_MEMORY_SECONDS} s e complete` },
-  casos: { tint: TINT.orange, label: 'Situações práticas' },
+  casos: { tint: TINT.orange, label: 'Resolva situações práticas' },
   provar: { tint: TINT.rose, label: 'Digitação ou casos' },
   relampago: { tint: TINT.gold, label: `Até ${BLITZ_COUNT} questões rápidas` },
-  simulado: { tint: TINT.green, label: 'Prova com nota' },
+  simulado: { tint: TINT.green, label: 'Teste seu desempenho' },
 } satisfies Record<PlanMode, { tint: string; label: string }>;
 
 const AREAS = [
@@ -150,7 +150,7 @@ export function JogarScreen({ scope: preset, mode: presetMode, adjust }: { scope
                 {label.title}
               </p>
               <p className="small muted">{label.sub}</p>
-              <p key={mode} className="small jg-instruction">{label.how}{timed && ` · ${order === 'linear' || mode === 'memorizar-guiada' ? 'Sequencial' : 'Aleatório'}`}</p>
+              <p key={mode} className="small jg-instruction" role="status">{label.how}{timed && ` · ${order === 'linear' || mode === 'memorizar-guiada' ? 'Sequencial' : 'Aleatório'}`}</p>
               {sequential && canStart && (
                 <div className="jg-start" role="group" aria-labelledby="jg-start">
                   <h3 id="jg-start" className="small muted">Começar</h3>

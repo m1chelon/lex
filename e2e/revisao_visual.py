@@ -1,5 +1,6 @@
 """Exercita a build de revisão em perfis locais descartáveis, sem tocar no site público."""
 from pathlib import Path
+from base64 import b64encode
 from playwright.sync_api import sync_playwright, expect
 
 out = Path('telas')
@@ -9,6 +10,11 @@ out.mkdir(exist_ok=True)
 def capture(page, name):
     page.screenshot(path=out / f'{page.viewport_size["width"]}-{name}.png',
                     animations='disabled')
+    # Miniaturas para a revisão do layout no registro da execução. Só dados fictícios.
+    if name in ('inicio', 'questao', 'treino') and page.viewport_size['width'] in (390, 1366):
+        buf = b64encode(page.screenshot(type="jpeg", quality=54, animations="disabled")).decode()
+        for pos in range(0, len(buf), 3000):
+            print(f"LEX-{page.viewport_size['width']}-{name} {buf[pos:pos+3000]}")
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     for selector in ['.home-next', '.home-header', '.home-guide', '.tabbar', '.jg-settings', '.profile-form']:
         for item in page.locator(selector + ':visible').all():
@@ -27,6 +33,12 @@ def review(browser, width, height):
     start = page.locator('.home-next-action')
     expect(start).to_be_enabled(timeout=20000)
     capture(page, 'inicio')
+    page.get_by_role('button', name='Guia rápido').click()
+    expect(page.get_by_role('dialog', name='Guia rápido')).to_be_visible()
+    expect(page.locator('.lex-guide video')).to_have_attribute('preload', 'none')
+    capture(page, 'guia')
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('dialog', name='Guia rápido')).not_to_be_visible()
     for tab in ('calendar', 'direito', 'cursos', 'formacao', 'home'):
         page.locator(f'[data-tour="tab-{tab}"]').click()
         expect(page.locator(f'[data-tour="tab-{tab}"]')).to_have_attribute('aria-current', 'page')
@@ -38,6 +50,10 @@ def review(browser, width, height):
     start.click()
     expect(page.locator('.question-body')).to_be_visible(timeout=15000)
     capture(page, 'questao')
+    page.get_by_role('button', name='Pausar e voltar').click()
+    expect(start).to_have_text('Continuar estudo')
+    start.click()
+    expect(page.locator('.question-body')).to_be_visible()
     assert not errors, errors
     page.close()
 

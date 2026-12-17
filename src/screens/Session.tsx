@@ -120,7 +120,10 @@ export function OptionList({ options, answered, chosen, onPick }: { options: Non
         return (
           <button key={o.id} role="radio" aria-checked={chosen === o.id} className={`opt ${cls}`} disabled={answered} onClick={() => onPick(o.id)}>
             <span className="opt-key">{answered ? (o.correct ? <ICheck size={15} /> : chosen === o.id ? <IX size={15} /> : String.fromCharCode(65 + i)) : String.fromCharCode(65 + i)}</span>
-            <span className="grow">{render(o.text)}</span>
+            <span className="grow">
+              {answered && cls !== 'dim' && <strong className="lex-answer">{o.correct ? 'Resposta correta' : 'Sua resposta · incorreta'}</strong>}
+              {render(o.text)}
+            </span>
           </button>
         );
       })}
@@ -388,11 +391,11 @@ function Summary({ s, onClose, onNext }: { s: SessionState; onClose: () => void;
         <p className="muted" style={{ marginTop: 6 }}>{blitz ? `${avg} s por resposta` : duration} · {s.results.length} {s.results.length === 1 ? 'atividade' : 'atividades'}{best >= 3 ? ` · melhor sequência: ${best}` : ''}</p>
         {wrong[0] && <p className="bubble summary-tip">Capi sugere revisar {wrong[0].where || (wrong[0].articleId && getArticle(wrong[0].articleId)?.art.lab) || 'as questões em que você errou'}.</p>}
       </div>
-      <div className="row" style={{ gap: 10 }}>
-        <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{graded.length ? Math.round((ok / graded.length) * 100) : 0}%</div><div className="xsmall muted">acertos</div></div>
-        <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{ok}</div><div className="xsmall muted">{ok === 1 ? 'correta' : 'corretas'}</div></div>
-        <div className="card grow" style={{ textAlign: 'center' }}><div className="title-l">{missed}</div><div className="xsmall muted">a revisar</div></div>
-      </div>
+      {graded.length > 0 && <div className="lex-totals" aria-label="Balanço do treino" role="group">
+        <span><strong>{graded.length}</strong>Respondidas</span>
+        <span><strong>{ok}</strong>{ok === 1 ? 'Correta' : 'Corretas'}</span>
+        <span><strong>{missed}</strong>A revisar</span>
+      </div>}
       <ScoreCard answers={graded.map(r=>!!r.correct)} previous={previous} label={blitz ? 'Relâmpago' : 'Resultado do treino'}
         complete={!s.timedOut && !!s.results.length && s.results.length >= s.items.length} />
       <ProgressReport session={s} />
@@ -931,7 +934,7 @@ export function SessionScreen({ active, resume, config, plan, retryItems }: {
       <header className="question-head">
         <div className="row question-toolbar">
           <button className="icon-btn glass" aria-label="Pausar e voltar" onClick={close}><IClose /></button>
-          <div className="question-progress"><span className="small muted">{position}</span><Progress value={progress} /></div>
+          <div className="question-progress"><span className="small muted">{position}</span><Progress value={progress} label="Progresso do treino" /></div>
           {s.config.blitz ? (answer ? <span className="blitz-clock done"><IBolt size={16} /></span> : <BlitzClock key={ex.key + s.index} deadline={blitzDeadline(shownAt.current)} onTimeout={() => void submit(BLITZ_TIMEOUT)} />) : <Timer startedAt={s.startedAt} deadline={sessionDeadline(s)} onTimeout={() => setTimeExpired(true)} />}
           <button className="btn btn-quiet btn-sm focus-toggle" aria-label="Modo foco" aria-pressed={settings.studyFocus} onClick={() => setSettings({ studyFocus: !settings.studyFocus })}>Foco</button>
           {s.config.mode !== 'provar' && !s.config.blitz && <button className="icon-btn glass" onClick={() => setLevelSheet(true)} aria-label="Opções de leitura"><IText size={19} /></button>}

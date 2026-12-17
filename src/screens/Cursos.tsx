@@ -44,7 +44,7 @@ export function ConcursosScreen({ active }: { active: boolean }) {
   }, [active, version]);
   return (
     <div className="stack tab-content">
-      <SectionHeader title="Concursos" description="Escolha o edital do seu concurso: o treino segue as leis que ele cobra." icon={<span className="section-icon contests"><ModeArt mode="hammer" /></span>}
+      <SectionHeader title="Concursos" description="Cada edital tem sua própria trilha e seu próprio progresso." icon={<span className="section-icon contests"><ModeArt mode="hammer" /></span>}
         right={<button className="icon-btn glass" aria-label="Buscar no LEX" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /></button>} />
       <CatalogSearch label="Buscar concurso ou cargo" query={query} change={setQuery} />
       <Library>
