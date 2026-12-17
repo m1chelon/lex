@@ -42,10 +42,10 @@ const Flakes = memo(function Flakes() {
   })}</div>;
 });
 
-export function WeatherLayer() {
+export function WeatherLayer({ quiet }: { quiet?: boolean }) {
   const { wx, rain, light, weather: current } = useAmbient();
   const { weather } = useSettings();
-  const animate = !reducedMotion() && !isLowPerformance();
+  const animate = !quiet && !reducedMotion() && !isLowPerformance();
   const wet = wx === 'rain' || wx === 'storm';
   return <AnimatePresence initial={false}>
     {weather.on && wx && <motion.div className="wx-layer" data-sky={wx} data-light={light}

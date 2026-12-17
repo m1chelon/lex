@@ -303,7 +303,7 @@ function StudyApp() {
 
   return (
     <div className={`app${inSession ? '' : ' has-tabbar'}${studying ? ' study-ambient' : ''}${studying && settings.studyFocus ? ' focus-study' : ''}`} onScrollCapture={onScroll}>
-      <AmbientBackdrop ambientRef={ambient} />
+      <AmbientBackdrop ambientRef={ambient} quiet={!top && tab === 'home' && settings.motion !== 'full'} />
       <a href={`#${mainId}`} className="skip-link" onClick={(event) => {
         event.preventDefault();
         document.getElementById(mainId)?.focus({ preventScroll: true });
@@ -349,9 +349,9 @@ function StudyApp() {
   );
 }
 
-const AmbientBackdrop = memo(function AmbientBackdrop({ ambientRef }: { ambientRef?: React.Ref<HTMLDivElement> }) {
+const AmbientBackdrop = memo(function AmbientBackdrop({ ambientRef, quiet }: { quiet?: boolean; ambientRef?: React.Ref<HTMLDivElement> }) {
   return (
-    <div className="ambient" ref={ambientRef} aria-hidden="true">
+    <div className="ambient" data-quiet={quiet || undefined} ref={ambientRef} aria-hidden="true">
       <div className="sky" />
       <div className="sky-sun" />
       <div className="sky-moon" />
@@ -362,7 +362,7 @@ const AmbientBackdrop = memo(function AmbientBackdrop({ ambientRef }: { ambientR
       <Constellation />
       <div className="stars" />
       <div className="stars s2" />
-      <WeatherLayer />
+      <WeatherLayer quiet={quiet} />
       <div className="ambient-shade" />
     </div>
   );

@@ -240,3 +240,58 @@ dialog.tj-session .study-layout {
 @supports (content-visibility:auto) {
   .law-index > .list-item { content-visibility:auto; contain-intrinsic-size:auto 48px; }
 }
+
+/* Início em monitores: mantém a leitura de leis e as sessões em suas larguras próprias. */
+@media (min-width: 1280px) {
+  .screen[data-section=home] > .wrap { max-width: 1580px; width: 96%; }
+  .home .editorial-title { font-size: clamp(2.8rem, 3.1vw, 3.5rem); }
+  .home { gap: 22px; }
+  .home-board { gap: 18px; }
+  .home-board .continue-list .list { padding: 0; gap: 12px; background: none; box-shadow: none; perspective: none; }
+  #root .home-board .continue-item { flex: 1 0 260px; transform: none; }
+  .home-board .continue-item:only-child {
+    grid-template-columns: 52px minmax(0,1fr) auto auto;
+    gap: 12px;
+  }
+  .home-board .continue-item:only-child .continue-badge { grid-area: 1/3; }
+  .home-board .continue-item:only-child .continue-go { grid-area: 1/4; }
+}
+@media (min-width: 1510px) {
+  .home-board {
+    grid-template-columns: minmax(0,1.28fr) minmax(0,1.12fr) minmax(0,1fr);
+    grid-template-areas: "next featured guide" "search room guide";
+    grid-template-rows: 1fr auto;
+  }
+  .home-board .home-guide { grid-area: guide; grid-template-rows: auto 1fr; }
+  .home-board .home-guide-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+  .home-board .home-guide-grid button { align-content: center; gap: 7px; padding: clamp(14px,1.1vw,22px); }
+  .home-board .home-guide-grid strong { font-size: 1rem; }
+  .home-board .home-guide-grid small { font-size: .85rem; }
+  .home-board .room-link { grid-area: room; }
+  .home-board .featured-copy h2 { font-size: clamp(1.65rem,1.8vw,2.1rem); }
+  .home-board .featured-slide { gap: 12px; padding: 18px; }
+  .home-board:has(> .continue-list) {
+    grid-template-areas: "next featured guide" "next history guide" "search history room";
+    grid-template-rows: 1fr auto auto;
+  }
+  .home-board .continue-list { grid-area: history; grid-template-rows: auto 1fr; }
+  .home-board .continue-list .list { border-radius: 18px; }
+  #root .home-board .continue-item { flex-basis: 88%; }
+  .home-board .continue-item:only-child { grid-template-columns: 50px minmax(0,1fr) auto; gap: 6px; }
+  .home-board .continue-item:only-child .continue-badge { grid-area: 2/1; }
+  .home-board .continue-item:only-child .continue-go { grid-area: 1/3/span 2; }
+  .home-board .continue-item:only-child .grow { grid-row: 1/span 2; }
+  .home-board .home-next-main { padding: 22px; }
+}
+
+/* A capa em modo automático conserva o cenário e reage à interação. */
+.ambient[data-quiet] *,
+.ambient[data-quiet] .sky-sun::before,
+:root:not([data-motion=full]) .app:has(.ambient[data-quiet]) .tabbar .fab-btn,
+:root:not([data-motion=full]) .home .cover::before,
+:root:not([data-motion=full]) .home .cover-sky,
+:root:not([data-motion=full]) .home .desk-capi > svg,
+:root:not([data-motion=full]) .home :is(.capi-idle, .capi-head, .capi-gaze, .capi-ears, .capi-twitch, .capi-paw, .capi-sip, .capi-snack, .capi-sleep, .capi-steam, .capi-snowfall, .capi-shiver, .capi-breath, .capi-fog, .capi-cloud, .capi-sun, .capi-sweat, .capi-raindrops, .tuca-umbrella, .mode-art, .flag-wave, .capi-gear-carry, .capi-gear-ears, .capi-gear-watch, .capi-gear-glasses),
+:root:not([data-motion=full]) .home :is(.capi-window, .flag-wave)::after {
+  animation: none !important;
+}

@@ -26,7 +26,7 @@ export function FeaturedCarousel({ slides }: { slides: readonly [FeaturedSlide, 
   const { motion, perf } = useSettings();
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
-  const [playing, setPlaying] = useState(() => !reducedMotion() && !isLowPerformance());
+  const [playing, setPlaying] = useState(() => motion === 'full' && !reducedMotion() && !isLowPerformance());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [touching, setTouching] = useState(false);
