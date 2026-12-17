@@ -261,3 +261,12 @@
   #root :is([aria-pressed=true],[aria-current=page],.opt.correct) { outline: 2px solid Highlight; outline-offset: -3px; }
   #root .progress-fill { background: Highlight; }
 }
+/* Conter a iluminação decorativa na área reservada à arte. */
+#root .home-next-art { overflow: clip; }
+#root .home-next-main .desk-capi::after { width: 100%; }
+#root .home-next-main .desk-capi { min-width: 0; }
+#root .home-next { grid-template-columns: minmax(0,1fr); }
+:root[data-theme] #root .home-board .home-next .home-next-links {
+  border-radius: 0; border: 0; border-top: var(--lex-line); background: #152234;
+}
+#root .score-card .lex-seal { transform: none; text-align: center; }

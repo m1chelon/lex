@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 out = Path('telas')
 out.mkdir(exist_ok=True)
+issues = []
 
 
 def capture(page, name):
@@ -18,7 +19,10 @@ def capture(page, name):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     for selector in ['.home-next', '.home-header', '.home-guide', '.tabbar', '.jg-settings', '.profile-form']:
         for item in page.locator(selector + ':visible').all():
-            assert item.evaluate('e => e.scrollWidth <= e.clientWidth + 2'), (name, selector)
+            geometry = item.evaluate("""e => [e.scrollWidth, e.clientWidth, ...[...e.querySelectorAll('button,input,select')].filter(
+              b => b.getBoundingClientRect().right > e.getBoundingClientRect().right + 2).map(b=>b.className)]""")
+            if geometry[0] > geometry[1] + 2:
+                issues.append((page.viewport_size['width'], name, selector, geometry))
 
 
 def review(browser, width, height):
@@ -61,5 +65,9 @@ def review(browser, width, height):
 with sync_playwright() as runtime:
     browser = runtime.chromium.launch()
     for dims in [(390, 844), (1366, 900), (768, 1024), (320, 640)]:
-        review(browser, *dims)
+        try:
+            review(browser, *dims)
+        except Exception as error:
+            issues.append((dims, str(error)[:500]))
     browser.close()
+    assert not issues, issues
