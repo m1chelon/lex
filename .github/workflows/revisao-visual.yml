@@ -40,7 +40,6 @@ jobs:
         if: always()
         run: node e2e/previa.mjs && python e2e/testar_previa.py
       - uses: actions/upload-artifact@v6
-        if: always()
         with:
           name: LEX-abrir-no-navegador
           path: previa/LEX.html

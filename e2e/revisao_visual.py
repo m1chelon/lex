@@ -1,6 +1,5 @@
 """Exercita a build de revisão em perfis locais descartáveis, sem tocar no site público."""
 from pathlib import Path
-from base64 import b64encode
 from playwright.sync_api import sync_playwright, expect
 
 out = Path('telas')
@@ -11,11 +10,6 @@ issues = []
 def capture(page, name):
     page.screenshot(path=out / f'{page.viewport_size["width"]}-{name}.png',
                     animations='disabled')
-    # Miniaturas para a revisão do layout no registro da execução. Só dados fictícios.
-    if name in ('inicio', 'questao', 'treino') and page.viewport_size['width'] in (390, 1366):
-        buf = b64encode(page.screenshot(type="jpeg", quality=54, animations="disabled")).decode()
-        for pos in range(0, len(buf), 3000):
-            print(f"LEX-{page.viewport_size['width']}-{name} {buf[pos:pos+3000]}")
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     for selector in ['.home-next', '.home-header', '.home-guide', '.tabbar', '.jg-settings', '.profile-form']:
         for item in page.locator(selector + ':visible').all():
@@ -41,6 +35,10 @@ def review(browser, width, height):
     expect(page.get_by_role('dialog', name='Guia rápido')).to_be_visible()
     expect(page.locator('.lex-guide video')).to_have_attribute('preload', 'none')
     capture(page, 'guia')
+    player = page.locator('.lex-guide video')
+    player.evaluate("v => v.play()")
+    page.wait_for_function("document.querySelector('.lex-guide video').currentTime > 0", timeout=8000)
+    player.evaluate("v => v.pause()")
     page.keyboard.press('Escape')
     expect(page.get_by_role('dialog', name='Guia rápido')).not_to_be_visible()
     for tab in ('calendar', 'direito', 'cursos', 'formacao', 'home'):
@@ -58,6 +56,10 @@ def review(browser, width, height):
     expect(start).to_have_text('Continuar estudo')
     start.click()
     expect(page.locator('.question-body')).to_be_visible()
+    page.get_by_role('button', name='Encerrar e ver resumo').click()
+    expect(page.locator('.result-stage')).to_be_visible()
+    expect(page.locator('.lex-totals')).to_have_count(0)
+    capture(page, 'resumo-sem-respostas')
     assert not errors, errors
     page.close()
 

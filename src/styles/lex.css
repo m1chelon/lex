@@ -31,7 +31,7 @@
   --r-lg: 22px;
 }
 #root .ambient::after {
-  content: ""; position: absolute; inset: 0; width: auto; height: auto; max-width: none;
+  content: ""; position: absolute; inset: 0; width: auto; height: auto; max-width: none; max-height: none;
   z-index: 5; border-radius: 0; filter: none; opacity: 1; animation: none;
   background: linear-gradient(135deg,#101723e8,#121c2bca 54%,#101823ed);
 }
@@ -270,3 +270,33 @@
   border-radius: 0; border: 0; border-top: var(--lex-line); background: #152234;
 }
 #root .score-card .lex-seal { transform: none; text-align: center; }
+#root .jogar .jg-settings .jg-mode[aria-pressed=true] {
+  border: 1px solid var(--gold); background: linear-gradient(150deg,#493d2c,#292921);
+  box-shadow: inset 0 0 0 1px var(--gold-line);
+}
+#root .jg-mode[aria-pressed=true] .jg-mode-check { color: #20170c; background: var(--gold); width: 18px; height: 18px; }
+#root .study-layout .memory-choices .chip { border-radius: 14px; color: var(--text); line-height: 1.4; }
+#root .study-layout .exit-link { color: var(--text-2); min-height: 44px; }
+#root .app .catalog-search input { color: var(--text); }
+#root .contest-cover-copy progress { accent-color: var(--gold); }
+#root .contest-cover-copy progress::-webkit-progress-value { background: var(--gold); }
+#root .contest-cover-copy progress::-moz-progress-bar { background: var(--gold); }
+#root .tab-content .contest-catalog[data-view=estante] {
+  background-color: #162131; border-color: #ae92644a;
+}
+@media (max-width: 639px) {
+  #root .tabbar.glass.fab-bar {
+    grid-template-columns: minmax(44px,.84fr) 1.32fr minmax(44px,.75fr) minmax(44px,.94fr) 1.25fr minmax(44px,.9fr); gap: 0;
+  }
+  #root .tabbar.glass .tab-label { font-size: clamp(9px,2.82vw,12px); letter-spacing: -.025em; }
+  #root .tabbar .tab { min-width: 0; padding-inline: 1px; }
+}
+@media (max-height: 710px) and (max-width: 480px) {
+  #root .study-layout .question-head { gap: 4px; padding-block: 2px; }
+  #root .study-layout .question-body { scrollbar-width: thin; scrollbar-color: var(--text-3) transparent; }
+  #root .study-layout .question-content { gap: 8px; }
+  #root .study-layout .mascot-question h2 { padding: 8px 10px; font-size: 1rem; }
+  #root .study-layout .law-art { padding: 12px 14px; }
+  #root .study-layout .memory-choices { gap: 6px; }
+  #root .study-layout .answer-dock { padding-top: 2px; }
+}

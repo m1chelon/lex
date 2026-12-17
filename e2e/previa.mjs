@@ -12,6 +12,8 @@ for (const file of files) {
   data['./data/'+file] = gzipSync(await readFile(root+'/data/'+file)).toString('base64');
 }
 const movie = await readFile(root+'/primeiro-treino.mp4', 'base64');
+const altMovie = await readFile(root+'/primeiro-treino.webm', 'base64');
+const poster = await readFile(root+'/primeiro-treino.webp', 'base64');
 const result = await build({
   configFile: false, publicDir: false, base: './', plugins: [react()],
   build: { write: false, cssCodeSplit: false, assetsInlineLimit: 32*1024*1024,
@@ -22,6 +24,8 @@ const js = result.output.find(file => file.isEntry).code;
 const css = result.output.find(file => file.fileName.endsWith('.css')).source;
 if (!js.includes('./primeiro-treino.mp4')) throw Error('Vídeo ausente');
 const program = js.replaceAll('./primeiro-treino.mp4', 'data:video/mp4;base64,' + movie)
+  .replaceAll('./primeiro-treino.webm', 'data:video/webm;base64,' + altMovie)
+  .replaceAll('./primeiro-treino.webp', 'data:image/webp;base64,' + poster)
   .replace(/<\/script/gi, '<\\/script');
 await mkdir('previa', {recursive:true});
 await writeFile('previa/LEX.html', `<!doctype html><html lang="pt-BR"><head>

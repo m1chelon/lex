@@ -1149,8 +1149,8 @@ function MultiView({ ex, answered, onAnswer, feedback, draft, onDraft, given }: 
       </div>
       {!answered && blanks[cur] && (
         <div className="stack" style={{ gap: 8 }}>
-          <div className="xsmall muted">Lacuna {cur + 1} de {blanks.length}</div>
-          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o, i) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 42 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{i < 9 && <kbd className="choice-key" aria-hidden="true" data-key={i + 1} />}{o}</button>)}</div>
+          <div className="small muted" role="status">Lacuna {cur + 1} de {blanks.length}</div>
+          <div className="chips memory-choices" key={cur}>{blanks[cur].options.map((o, i) => <button key={o} className="chip" style={{ fontSize: 15, minHeight: 46 }} onClick={e => { fitWord(e.currentTarget); playSound("glass"); choose(o); }}>{i < 9 && <kbd className="choice-key" aria-hidden="true" data-key={i + 1} />}{o}</button>)}</div>
         </div>
       )}
       {!answered && cur > 0 && <button className="btn btn-sm btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => onDraft(filled.slice(0, -1))}>Desfazer</button>}

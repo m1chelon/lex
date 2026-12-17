@@ -273,10 +273,10 @@ export function Home() {
             </button>
             <button className="daily-orbit" onClick={() => nav.tab('calendar')} aria-label={`Meta diária · ${today} de ${settings.dailyMinutes} minutos. Abrir calendário`}>
               <Ring size={46} stroke={4} value={fraction}><strong>{percent}%</strong></Ring>
-              <span className="lex-goal">
+              <div className="lex-goal">
                 <span><b>{fraction >= 1 ? 'Meta cumprida' : 'Meta diária'}</b><small>{today} de {settings.dailyMinutes} min</small></span>
                 <Progress value={fraction} label="Tempo de estudo hoje" />
-              </span>
+              </div>
               <IChevR size={17} />
             </button>
             {goal && goalDone
@@ -295,13 +295,6 @@ export function Home() {
           </div>
         </section>
 
-        <div className="home-tools">
-          <button className="home-search glass" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /><span>Buscar no LEX</span><IChevR size={16} /></button>
-        </div>
-
-        <ContinueList />
-        <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Estude com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
-
         <section className="home-guide" aria-labelledby="home-guide-title">
           <h2 id="home-guide-title" className="title-s">Atalhos</h2>
           <div className="home-guide-grid">
@@ -311,6 +304,13 @@ export function Home() {
             <button onClick={() => { haptic('tap'); nav.tab('map'); }}><ModeArt mode="medal" /><strong>Progresso</strong><small>Mapa de acertos</small></button>
           </div>
         </section>
+
+        <div className="home-tools">
+          <button className="home-search glass" onClick={() => nav.push({ name: 'search' })}><ISearch size={20} /><span>Buscar no LEX</span><IChevR size={16} /></button>
+        </div>
+
+        <ContinueList />
+        <button className="room-link" onClick={() => nav.push({ name: 'room' })}><ModeArt mode="lamp" /><span><strong>Sala de estudos</strong><small>Estude com a Capi e o Pomodoro</small></span><IChevR size={18}/></button>
 
         <FeaturedCarousel slides={[
         {
@@ -399,7 +399,10 @@ export function Home() {
       <Sheet open={guide} onClose={() => setGuide(false)} label="Guia rápido">
         {guide && <div className="stack lex-guide">
           <h2 className="title-m">Seu primeiro treino</h2>
-          <video controls playsInline muted preload="none" aria-label="Treino em três passos, vídeo sem áudio" aria-describedby="lex-guide-steps" src="./primeiro-treino.mp4" />
+          <video controls playsInline muted preload="none" aria-label="Treino em três passos, vídeo sem áudio" aria-describedby="lex-guide-steps" poster="./primeiro-treino.webp">
+            <source src="./primeiro-treino.mp4" type="video/mp4" />
+            <source src="./primeiro-treino.webm" type="video/webm" />
+          </video>
           <ol id="lex-guide-steps">
             <li>Em <b>Jogar</b>, escolha um modo de treino.</li>
             <li>Em <b>Ajustar treino</b>, escolha o conteúdo e, se disponível, a duração.</li>
