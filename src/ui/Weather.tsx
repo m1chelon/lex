@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAmbient, wxOf, type WeatherNow } from './ambient';
-import { IChevR, ICloud, ICloudMoon, ICloudSun, IFog, IMoon, IPin, IRain, ISnow, IStorm, ISun } from './icons';
+import { ICloud, ICloudMoon, ICloudSun, IFog, IMoon, IPin, IRain, ISnow, IStorm, ISun } from './icons';
 import { locationLabel, ufOf, type UF } from './locations';
 import { Sheet, toast } from './primitives';
 import { haptic, isLowPerformance, reducedMotion, setSettings, useSettings } from './settings';
@@ -46,37 +46,26 @@ function WeatherIcon({ current, size }: { current?: WeatherNow | null; size: num
   </span>;
 }
 
-export function WeatherPanorama() {
+export function WeatherChip() {
   const { weather } = useSettings();
   const { weather: current, light } = useAmbient();
   const [open, setOpen] = useState(false);
   const place = locationLabel(weather);
-  const active = weather.on && !!place;
-  const city = weather.city?.split(' – ')[0] || (weather.uf ? place : 'Minha localização');
-  const condition = current && active ? weatherLabel(current.code) : null;
-  const caption = active ? condition ?? 'Sem dados do clima' : place ? 'Reativar clima' : 'Escolher cidade';
+  const now = weather.on && place ? current : null;
+  const action = !place ? 'Escolher cidade' : weather.on ? 'Clima e localização' : 'Reativar clima';
+  const label = now ? `${place}, ${now.t}°C, ${weatherLabel(now.code)}. Alterar local do clima` : action;
   return (
     <>
-      <button className="weather-chip weather-panorama" aria-haspopup="dialog"
+      <button className="weather-chip" aria-haspopup="dialog" title={label} aria-label={label}
         onClick={() => { haptic('soft'); setOpen(true); }}>
-        <span className="weather-landscape" aria-hidden="true">
-          <span className="horizon-orb" />
-          <span className="horizon-cloud" />
-          <span className="horizon-rain" />
-          <svg viewBox="0 0 600 100" preserveAspectRatio="none">
-            <path fill="#273e65" opacity=".45" d="M0 81L78 60 108 65 132 61 207 78 293 51 325 59 336 57 397 73 489 56 516 65 573 42 600 50V100H0Z" />
-            <path fill="#152d4a" opacity=".73" d="M0 70L90 52 182 83 262 69 320 81 354 78 413 64 467 81 498 78 570 55 600 62V100H0Z" />
-            <path fill="#0d2035" d="M0 80Q100 67 200 90T358 84Q429 76 462 89T600 73V100H0Z" />
-          </svg>
-        </span>
-        <span className="weather-reading">
-          {active && current ? <><WeatherIcon current={current} size={34} /><b>{current.t}°C</b></>
-            : light === 'night' ? <ICloudMoon size={36} /> : <ICloudSun size={36} />}
-        </span>
-        <span className="weather-place">
-          <strong>{active ? city : 'Clima local'}</strong>
-          <span>{caption.charAt(0).toUpperCase() + caption.slice(1)}<IChevR size={15} /></span>
-        </span>
+        {now ? <>
+          <WeatherIcon current={now} size={22} />
+          <b>{now.t}°C</b>
+          <span className="weather-city">{weather.city?.split(' – ')[0] || weather.uf || 'Minha localização'}</span>
+        </> : <>
+          {light === 'night' ? <ICloudMoon size={21} /> : <ICloudSun size={21} />}
+          <span>Clima</span>
+        </>}
         <Clock />
       </button>
       <WeatherSheet open={open} onClose={() => setOpen(false)} />

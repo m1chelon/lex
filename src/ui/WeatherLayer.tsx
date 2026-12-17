@@ -21,7 +21,7 @@ const Drops = memo(function Drops({ intensity, windy }: { intensity: Rain; windy
         const duration = speed * (1.8 - .8 * depth);
         const style = {
           left: `${r() * 108 - 4}%`, animationDuration: `${duration}s`,
-          animationDelay: `${-r() * duration}s`, opacity: .12 + .35 * depth,
+          animationDelay: `${-r() * duration}s`, opacity: .28 + .48 * depth,
           width: `${.75 + depth * .65}px`, height: `${length * (.65 + depth * .65)}px`,
           '--drop-drift': `-${windy ? 16 + depth * 8 : 6 + depth * 4}vw`,
           '--drop-angle': `${windy ? 9 + depth * 6 : 3 + depth * 4}deg`,
@@ -54,6 +54,7 @@ export function WeatherLayer({ quiet }: { quiet?: boolean }) {
       transition={{ duration: animate ? .85 : 0, ease: 'easeInOut' }}>
       <div className="wx-light" />
       {(wx === 'cloudy' || wx === 'fog' || wx === 'storm') && <div className="wx-clouds"><i /><i /></div>}
+      {!animate && wet && <div className="wx-rain-still" />}
       {animate && wet && <Drops intensity={rain ?? 'rain'} windy={(current?.wind ?? 0) >= 25} />}
       {animate && wx === 'snow' && <Flakes />}
     </motion.div>}

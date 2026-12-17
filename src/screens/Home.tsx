@@ -1,4 +1,4 @@
-import { CapiDesk } from './StudyRoom';
+import { Mascot } from '../ui/Mascot';
 import { ModeArt } from '../ui/GameArt';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Ring, Progress, Segmented, Sheet, useLiveAsync } from '../ui/primitives';
@@ -8,7 +8,7 @@ import { ICheck, IChevR, IClock, IFlame, IPlay, ILayers, IBell, ITrophy, ICompar
 import { TILE } from '../ui/IconTile';
 import { CourseCover, type CoverKind } from '../ui/CourseCover';
 import { SubjectGlyph } from '../ui/ramo';
-import { WeatherPanorama } from '../ui/Weather';
+import { WeatherChip } from '../ui/Weather';
 import { ContinueList } from '../ui/ContinueList';
 import { getPending, updateAppBadge, type Pending } from '../learn/pending';
 import { MoodSheet } from '../ui/Wellbeing';
@@ -123,6 +123,12 @@ export function Home() {
     todayCount: stats?.todayCount ?? 0, goal: settings.dailyMinutes, lastPracticeAt: stats?.lastPracticeAt, studying: !!unfinished,
   }, now, period);
 
+  const [greet, setGreet] = useState(false);
+  useEffect(() => {
+    if (!greet) return;
+    const timer = setTimeout(() => setGreet(false), 1600);
+    return () => clearTimeout(timer);
+  }, [greet]);
   const [guide, setGuide] = useState(false);
   const [notif, setNotif] = useState(false);
   const [moodOpen, setMoodOpen] = useState(false);
@@ -248,15 +254,17 @@ export function Home() {
             </button>
             <button className="icon-btn glass" onClick={() => { haptic('soft'); nav.tab('me'); }} aria-label="Abrir seu perfil"><IUser /></button>
           </div>
+          <WeatherChip />
         </div>
       </header>
-      <WeatherPanorama />
 
       <div className="home-board">
         <section className="home-next" aria-labelledby="home-study-title" data-tour="today">
           <div className="home-next-art" aria-hidden="true"><CourseCover kind={unfinished?.config.area ?? planConfig?.area ?? settings.area} eager /></div>
           <div className="home-next-main">
-            <CapiDesk />
+            <button className="home-mascot" aria-label="Cumprimentar a Capi" onClick={() => { haptic('soft'); setGreet(true); }}>
+              <Mascot size={172} mood={greet ? 'cheer' : line.mood} scene decorative />
+            </button>
             <div className="home-next-copy">
               <span className="lex-eyebrow">{unfinished ? 'Em andamento' : goal && !goalDone ? 'Meta de hoje' : sequence ? 'Próximo artigo' : 'Seu estudo'}</span>
               <div className="home-next-title">

@@ -78,7 +78,10 @@ export function deriveAmbient(now: Date, weather: WeatherNow | null): Ambient {
   const sunrise = weather?.sunrise;
   const sunset = weather?.sunset;
   const knownSun = sunrise !== undefined && sunset !== undefined && Math.abs(time - sunrise) < 86400000;
-  const day = knownSun ? time >= sunrise && time < sunset : weather?.day;
+  // A última observação pode ser anterior ao nascer ou ao pôr do sol.
+  const fresh = weather && time - weather.at < TTL;
+  const day = knownSun ? time >= sunrise && time < sunset : fresh ? weather.day
+    : weather?.timezone ? hour >= 5 && hour < 18 : undefined;
   const twilight = knownSun && Math.min(Math.abs(time - sunrise), Math.abs(time - sunset)) < 35 * 60000;
   const period = day === undefined ? periodOf(now) : day ? (hour < 12 ? 'manha' : 'tarde') : (hour < 12 ? 'madrugada' : 'noite');
   return {
@@ -206,6 +209,8 @@ export function startAmbient() {
   window.addEventListener('online', () => { resolvingUf = null; syncLocation(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      const current = state.weather;
+      update(current && Date.now() - current.at < TTL * 6 ? current : null);
       void updateDeviceLocation();
       void refreshWeather();
     }

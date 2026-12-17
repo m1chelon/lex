@@ -62,11 +62,11 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
       </linearGradient>}
     </defs>
     <circle cx="60" cy="63" r="55" fill={ref('halo')} />
-    {!portrait && night && <g fill={tone.rim} opacity=".78">
+    {!portrait && !effect && night && <g fill={tone.rim} opacity=".78">
       <path d="M105 12c-3 7 1 14 8 15-5 3-12 0-13-5-1-4 1-8 5-10Z" />
       <circle cx="97" cy="14" r="1" /><circle cx="114" cy="16" r="1" />
     </g>}
-    {!portrait && !night && <path d={period === 'manha' ? 'M10 25h12m-10-3a4 4 0 0 1 8 0m-4-8v-3' : 'M105 9v4m0 14v4m-10-11h4m12 0h4m-6 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'}
+    {!portrait && !effect && !night && <path d={period === 'manha' ? 'M10 25h12m-10-3a4 4 0 0 1 8 0m-4-8v-3' : 'M105 9v4m0 14v4m-10-11h4m12 0h4m-6 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'}
       stroke={tone.rim} strokeWidth="1.6" strokeLinecap="round" fill="none" opacity=".72" />}
     {effect === 'fog' && <g className={animated ? 'capi-fog' : undefined} stroke="#d0ddeb" strokeWidth="2.4" strokeLinecap="round" opacity=".65">
       <path d="M6 35h17m-20 6h12m83-3h18m-23 5h16M3 70h14m81-12h17" />
@@ -131,7 +131,7 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
           {gear('ears')}
           {gear('head')}
         </g>
-        {gear('carry')}
+        {!rainy && !ritual && gear('carry')}
         {!reaction && ritual && <RegionalRitual ritual={ritual} animated={animated && mood !== 'sleep'} />}
       </g>
     </g>
@@ -142,7 +142,7 @@ export function CapybaraArt({ id, mood, period, look, gender, scene, animated, i
     {(effect === 'warm' || effect === 'sun') && <path className={animated ? 'capi-sweat' : undefined}
       d="M83 45c-3.3 4.2-3.9 6.2-1.2 7.2 2.8 1.1 4.4-1.9 1.2-7.2Z"
       fill="#addef3" stroke="#6c9cbf" strokeWidth=".65" opacity=".75" />}
-    {rainy && <g className={animated ? (wind || rain === 'heavy' ? 'tuca-umbrella capi-umbrella-wind' : 'tuca-umbrella') : undefined}>
+    {rainy && <g data-prop="umbrella" className={animated ? (wind || rain === 'heavy' ? 'tuca-umbrella capi-umbrella-wind' : 'tuca-umbrella') : undefined}>
       <path d="M105 89 94 17m11 72q2 8-4 7" stroke="#bac6ee" strokeWidth="2.3" strokeLinecap="round" fill="none" />
       <path d="M51 21Q81-12 114 18c-6-3-12-3-17 1-5-3-11-3-17 1-6-3-11-3-16 1-4-3-9-3-13 0Z"
         fill={ref('umbrella')} stroke="#bec7ff" strokeWidth="1.2" strokeLinejoin="round" />

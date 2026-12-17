@@ -304,7 +304,7 @@ function StudyApp() {
 
   return (
     <div className={`app${inSession ? '' : ' has-tabbar'}${studying ? ' study-ambient' : ''}${studying && settings.studyFocus ? ' focus-study' : ''}`} onScrollCapture={onScroll}>
-      <AmbientBackdrop ambientRef={ambient} quiet={settings.motion !== 'full'} />
+      <AmbientBackdrop ambientRef={ambient} quiet={rm || (studying && settings.motion !== 'full')} />
       <a href={`#${mainId}`} className="skip-link" onClick={(event) => {
         event.preventDefault();
         document.getElementById(mainId)?.focus({ preventScroll: true });
