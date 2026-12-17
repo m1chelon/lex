@@ -75,7 +75,7 @@ export function WeatherPanorama() {
         </span>
         <span className="weather-place">
           <strong>{active ? city : 'Clima local'}</strong>
-          <span>{caption}<IChevR size={15} /></span>
+          <span>{caption.charAt(0).toUpperCase() + caption.slice(1)}<IChevR size={15} /></span>
         </span>
         <Clock />
       </button>

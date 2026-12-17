@@ -52,7 +52,10 @@ def review(browser, width, height):
     page.locator('.weather-places button').first.click()
     expect(sky).to_contain_text('24°C')
     expect(sky).to_contain_text('Campo Grande')
-    expect(sky).to_contain_text('chuva' if width in (390,1366) else 'parcialmente nublado')
+    expect(sky).to_contain_text('Chuva' if width in (390,1366) else 'Parcialmente nublado')
+    expect(page.locator('.ambient .sky-moon')).not_to_be_visible()
+    assert page.evaluate("""() => [...document.querySelectorAll('.home h1, .home h2, .home button, .home p')]
+        .every(e=>getComputedStyle(e).fontFamily.includes('Google Sans'))""")
     capture(page, 'clima')
     sky.click()
     page.locator('.weather-disable').click()

@@ -36,7 +36,7 @@
   background: linear-gradient(135deg,#101723e8,#121c2bca 54%,#101823ed);
 }
 #root .study-ambient .ambient::after { background: #101722f5; }
-#root .ambient :is(.sky-sun,.sky-moon) { opacity: .32; }
+
 #root :is(.nav-mark,.nav-brand,.caps,.home-rank,.lex-eyebrow) { color: var(--gold); }
 #root .screen :is(.editorial-title,.page-title,.title-l,.title-m,.display,.home-next-copy h2) {
   font-family: var(--font-serif); letter-spacing: -.022em;
@@ -318,7 +318,7 @@
 #root .app:has(.home):not(.study-ambient) .ambient::after {
   background: linear-gradient(145deg,#101723bb,#121c2b61 47%,#101823bf);
 }
-#root .app:has(.home) .ambient :is(.sky-sun,.sky-moon) { opacity: .74; }
+#root .app:has(.home) .ambient .sky-moon { display: none; }
 #root .weather-panorama {
   --top: var(--sky-top); --horizon: var(--sky-line);
   display: flex; position: relative; isolation: isolate; overflow: hidden; width: 100%; min-height: 84px;
@@ -366,15 +366,18 @@
 }
 :root[data-wx=snow] .horizon-rain { background: radial-gradient(circle,white 1.2px,transparent 2px) 0 0/21px 17px; }
 @media (prefers-reduced-motion:no-preference) {
-  :root[data-wx]:not([data-motion=reduced],[data-perf=low]) .horizon-rain { animation: lex-fall 2s linear infinite; }
+  :root:is([data-wx=rain],[data-wx=storm],[data-wx=snow]):not([data-motion=reduced],[data-perf=low]) .horizon-rain {
+    top: -17px; height: calc(100% + 17px); animation: lex-fall .8s linear infinite;
+  }
+  :root[data-wx=snow] .horizon-rain { --fall: 17px; animation-duration: 2.5s; }
 }
-@keyframes lex-fall { to { transform: translateY(13px); } }
+@keyframes lex-fall { to { transform: translateY(var(--fall,13px)); } }
 .weather-reading { display: flex; align-items: center; gap: 10px; flex: none; }
 .weather-reading b { font-size: clamp(1.65rem,3vw,2.3rem); line-height: 1.1; letter-spacing: -.045em; }
 .weather-place { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .weather-place strong { font-size: clamp(1.04rem,2vw,1.35rem); line-height: 1.22; }
 .weather-place > span { display: inline-flex; align-items: center; gap: 3px; font-size: .92rem; font-weight: 500; line-height: 1.28; }
-.weather-place > span::first-letter { text-transform: uppercase; }
+
 .weather-place svg { flex: none; }
 #root .weather-panorama .clock {
   margin-left: auto; padding: 6px 10px; color: #fff; background: #0b192bd1;
